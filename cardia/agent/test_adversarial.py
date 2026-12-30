@@ -1727,3 +1727,35 @@ def test_deleted_tombstone_scrubbed_and_not_revivable():
     # clean path still works for a live patient
     pid2 = _patient()
     assert clinical.ingest_with_safety(pid2, NORM, 300)["band"] == "low"
+
+def test_decision_flip_to_inconclusive_cancels_referral_pathway():
+    """afib_confirmed -> inconclusive left referral/treatment tasks open
+    and the referral row pending/sendable (verified live): a withdrawn
+    confirmation still drove referral care. Any non-confirmed label now
+    cancels the downstream pathway. Corrupt referral history also
+    crashed referral_transition with a raw JSONDecodeError."""
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    rid = r["recording_id"]
+    core.clinician_decision(rid, "afib_confirmed", actor="dr1")
+    ref = clinical.create_referral(rid, "Cardiology")
+    core.clinician_decision(rid, "inconclusive", actor="dr1")
+    c = core.db()
+    open_kinds = {t["kind"] for t in core.queue(limit=50)
+                  if t["recording_id"] == rid}
+    assert "referral_12lead_echo_labs" not in open_kinds
+    assert "treatment_check" not in open_kinds
+    assert "rerecord" in open_kinds
+    assert c.execute("SELECT state FROM referrals WHERE id=?",
+                     (ref["referral_id"],)).fetchone()[0] == "cancelled"
+    with pytest.raises(core.InputError):
+        clinical.referral_transition(ref["referral_id"], "sent", "dr1")
+    # re-confirmation after rerecord path creates a fresh pathway
+    core.clinician_decision(rid, "afib_confirmed", actor="dr1")
+    ref2 = clinical.create_referral(rid, "Cardiology")
+    c.execute("UPDATE referrals SET history='not json' WHERE id=?",
+              (ref2["referral_id"],)); c.commit()
+    with pytest.raises(core.InputError):
+        clinical.referral_transition(ref2["referral_id"], "sent", "dr1")
+    assert c.execute("SELECT state FROM referrals WHERE id=?",
+                     (ref2["referral_id"],)).fetchone()[0] == "pending"

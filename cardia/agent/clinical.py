@@ -646,7 +646,17 @@ def referral_transition(referral_id, nxt, actor, tenant_id="default"):
             raise core.InputError("cross-tenant referral denied")
         if nxt not in REFERRAL_TRANSITIONS.get(r["state"], []):
             raise core.InputError(f"illegal referral transition {r['state']} -> {nxt}")
-        hist = json.loads(r["history"]) + [{"state": nxt, "at": time.time(), "actor": actor}]
+        try:
+            hist = json.loads(r["history"])
+        except (ValueError, TypeError):
+            hist = None
+        if not isinstance(hist, list) or not all(
+                isinstance(h, dict) for h in hist):
+            # Corrupt history must not crash raw or be silently
+            # overwritten: the transition trail is the evidence.
+            raise core.InputError(
+                "referral history corrupt; transition refused, state unchanged")
+        hist = hist + [{"state": nxt, "at": time.time(), "actor": actor}]
         c.execute("UPDATE referrals SET state=?, updated=?, history=? WHERE id=?",
                   (nxt, time.time(), json.dumps(hist), referral_id))
         core.audit(c, actor, "referral_" + nxt, referral_id, ""); c.commit()

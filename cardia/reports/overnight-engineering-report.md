@@ -1167,3 +1167,28 @@ audit rows remain by design, backups are not purged by this path,
 and restore-time erasure replay does not exist yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 4850/4900 + inconclusive flip cancels referral; suite 235
+Fresh 4850: Normal 33 low/2 bord/2 high/13 unrd; fresh 4900: Normal
+38 low/1 bord/2 high/9 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe decision-flip found withdrawn-diagnosis referral
+leak, fixed: clinician_decision afib_confirmed -> inconclusive left
+referral_12lead_echo_labs + treatment_check tasks open and the
+referral row pending, still transitionable to sent (verified live on
+real AFib trace); only the not_afib branch cancelled downstream work.
+Any non-confirmed label now cancels referral/treatment tasks and
+active referrals before creating rerecord/closure state;
+re-confirmation creates a fresh pathway. Corrupt referral history
+JSON also crashed referral_transition with raw JSONDecodeError; now
+clean InputError, state unchanged, history never silently overwritten.
+Regression test added. Suite 235.
+Research check: closed-loop referral practice (IHI/NPSF framework;
+CMS closing-the-loop) - every referral needs an owner, tracked state
+and explicit closure with reason communicated; a referral whose
+clinical basis was withdrawn must be visibly cancelled, not left
+sendable. Honest limit: cancellation is internal state only - no
+external specialist system exists to notify, and a referral already
+sent outside Cardia cannot be recalled by this code.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

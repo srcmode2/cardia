@@ -844,12 +844,11 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
                     "Clinician-confirmed AFib: arrange referral per protocol; considerations 12-lead ECG, echo, labs, stroke-risk assessment; anticoagulation decision by clinician")
         _task(c, recording_id, rec["patient_id"], "treatment_check", 4.0, now + DEFAULT_PROTOCOL["treatment_check_days"]*86400,
               "Verify anticoagulation started / adherence; escalate if not")
-    elif label == "inconclusive":
-        c.execute("UPDATE recordings SET state='awaiting_rerecord', updated=? WHERE id=?", (now, recording_id))
-        nxt = _task(c, recording_id, rec["patient_id"], "rerecord", 2.0, now + DEFAULT_PROTOCOL["inconclusive_rerecord_days"]*86400, "Repeat recording (inconclusive)")
     else:
-        c.execute("UPDATE recordings SET state='closed_not_afib', updated=? WHERE id=?", (now, recording_id))
-        # decision flip: cancel downstream referral/treatment tasks, no orphans
+        # Any non-confirmed label withdraws the confirmed-AFib pathway:
+        # flip afib_confirmed -> inconclusive previously left referral +
+        # treatment tasks open and the referral row sendable (verified
+        # live), so a withdrawn diagnosis still drove referral care.
         c.execute("""UPDATE tasks SET state='cancelled', done=? WHERE recording_id=?
                      AND state='open' AND kind IN ('referral_12lead_echo_labs','treatment_check')""",
                   (now, recording_id))
@@ -857,6 +856,11 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
             c.execute("UPDATE referrals SET state='cancelled', updated=? WHERE recording_id=? AND state IN ('pending','sent','acknowledged','appointment_booked')", (now, recording_id))
         except Exception:
             pass
+        if label == "inconclusive":
+            c.execute("UPDATE recordings SET state='awaiting_rerecord', updated=? WHERE id=?", (now, recording_id))
+            nxt = _task(c, recording_id, rec["patient_id"], "rerecord", 2.0, now + DEFAULT_PROTOCOL["inconclusive_rerecord_days"]*86400, "Repeat recording (inconclusive)")
+        else:
+            c.execute("UPDATE recordings SET state='closed_not_afib', updated=? WHERE id=?", (now, recording_id))
     c.commit()
     return {"recording_id": recording_id, "label": label, "next_task": nxt}
 
