@@ -582,6 +582,10 @@ def complete_task(task_id, note=""):
         raise InputError(f"task is {t['state']}; cannot complete")
     if t["state"] != "open":
         raise InputError(f"task is {t['state']}, cannot complete")
+    if t["kind"] == "governance_hold":
+        rec = c.execute("SELECT * FROM recordings WHERE id=?", (t["recording_id"],)).fetchone()
+        if rec and rec["state"] == "on_hold_governance":
+            raise InputError("governance hold task cannot close while recording is held; release the hold instead")
     if t["kind"] in ("urgent_symptom_review", "clinician_confirm"):
         out = c.execute("SELECT 1 FROM outcomes WHERE recording_id=?", (t["recording_id"],)).fetchone()
         if not out:

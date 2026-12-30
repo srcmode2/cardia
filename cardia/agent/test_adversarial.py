@@ -135,3 +135,15 @@ def test_governed_reopen_corrects_mistaken_flip():
     core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr-test")
     assert c.execute("SELECT state FROM recordings WHERE id=?",
                      (r["recording_id"],)).fetchone()[0] == "referral_pending"
+
+def test_governance_hold_task_cannot_close_and_verifier_clean():
+    from agent import integrity
+    pid = core.add_patient("Hold Task", 70)
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    c = core.db()
+    t = c.execute("SELECT id FROM tasks WHERE recording_id=? AND kind='governance_hold'",
+                  (r["recording_id"],)).fetchone()
+    with pytest.raises(core.InputError):
+        core.complete_task(t["id"])
+    issues = integrity.verify()["issues"]
+    assert not [i for i in issues if i["check"] in ("held_scored", "provenance_missing")]

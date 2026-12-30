@@ -6,11 +6,17 @@ from . import core
 
 def verify(tenant_id="default"):
     c = core.db(); issues = []
-    recs = c.execute("SELECT id,band,state FROM recordings WHERE tenant_id=?",
+    recs = c.execute("SELECT id,band,state,detail FROM recordings WHERE tenant_id=?",
                      (tenant_id,)).fetchall()
     prov = {r["recording_id"] for r in c.execute(
         "SELECT recording_id FROM inference_provenance")}
-    missing_prov = [r["id"] for r in recs if r["id"] not in prov]
+    def _no_inference(r):
+        # held (governance) and out-of-envelope unreadable never ran inference:
+        # absent provenance is correct, not a gap
+        if r["band"] == "held": return True
+        try: return json.loads(r["detail"] or "{}").get("fs_envelope", {}).get("scored") is False
+        except Exception: return False
+    missing_prov = [r["id"] for r in recs if r["id"] not in prov and not _no_inference(r)]
     if missing_prov:
         issues.append({"check": "provenance_missing", "count": len(missing_prov),
                        "note": "pre-registry recordings; not reconstructed"})
@@ -35,6 +41,12 @@ def verify(tenant_id="default"):
     if scored_unreadable:
         issues.append({"check": "unreadable_scored", "count": scored_unreadable,
                        "severity": "critical: quality gate bypass"})
+    held_scored = c.execute("""SELECT COUNT(*) n FROM recordings
+        WHERE tenant_id=? AND band='held' AND afib_score IS NOT NULL""",
+        (tenant_id,)).fetchone()["n"]
+    if held_scored:
+        issues.append({"check": "held_scored", "count": held_scored,
+                       "severity": "critical: governance hold bypass"})
     undecided_high = c.execute("""SELECT COUNT(*) n FROM recordings r
         LEFT JOIN outcomes o ON o.recording_id=r.id WHERE r.tenant_id=?
         AND r.band='high' AND o.recording_id IS NULL""", (tenant_id,)).fetchone()["n"]
