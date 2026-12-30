@@ -210,9 +210,11 @@ def phone_hash(phone):
     Normalises to digits (+ kept); HMAC key from CARDIA_PHONE_HASH_KEY or
     CARDIA_PHI_KEY. Without a key, plain SHA-256 (labelled weak in docs:
     phone space is enumerable, set a key in production)."""
-    if not phone: return None
+    if phone is None or phone == "": return None
+    if not isinstance(phone, str):
+        raise InputError("phone must be a string")
     import hmac, re
-    norm = re.sub(r"[^0-9+]", "", str(phone))
+    norm = re.sub(r"[^0-9+]", "", phone)
     if norm.startswith("00"): norm = "+" + norm[2:]
     if not norm.strip("+"): return None
     key = os.environ.get("CARDIA_PHONE_HASH_KEY") or _PHI_KEY
@@ -316,6 +318,14 @@ def clean_text(value, field, max_len):
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
         raise InputError(f"{field} must not contain control characters")
     return value
+
+def validate_entity_id(value, field="patient_id"):
+    """Non-string ids silently matched nothing and reported an empty
+    patient/clinic; an id is a short clean string or it is an error.
+    Unknown string ids keep their existing empty/404 semantics."""
+    if not isinstance(value, str) or not value.strip() or len(value) > 64:
+        raise InputError(f"{field} must be a non-empty string up to 64 chars")
+    return clean_text(value, field, 64)
 
 def require_actor(actor):
     """Accountability: clinical actions need a named, clean actor.
@@ -622,6 +632,7 @@ def release_governance_hold(recording_id, actor="clinician"):
     """Release a held recording once consent granted + age known.
     Scores the stored waveform in place: same recording id, full audit.
     Refuses if governance reasons remain; never bypasses the gate."""
+    require_actor(actor)  # releasing a hold scores a held trace: attributable
     c = db(); now = time.time()
     # Serialize check-then-act: concurrent decisions must not both pass
     # the state guard and duplicate history/referral tasks (2026-12-31).
@@ -988,6 +999,7 @@ def _summarise_alerts(rows):
     }
 
 def patient_alert_summary(patient_id, tenant_id=None):
+    patient_id = validate_entity_id(patient_id)
     tenant_id = validate_tenant_optional(tenant_id)
     """Per-patient aggregation: how many windows, how many alerts, and
     whether this patient is an alert concentrator. Clinical env only."""

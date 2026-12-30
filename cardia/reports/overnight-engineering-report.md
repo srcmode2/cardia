@@ -834,3 +834,29 @@ pilot gate. No real clinic identity/SSO system exists yet; actor
 strings remain caller-asserted, stated honestly.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 3550/3600 + governance-release actor fail-safe; suite 222
+Fresh 3550: Normal 48 low/0 bord/1 high/1 unrd; fresh 3600: Normal
+47 low/0 bord/0 high/3 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe governance/accountability surfaces found leaks,
+fixed: release_governance_hold accepted empty/newline/int/None/huge
+actor and scored the held trace anyway, storing the forged actor in
+governance_hold_released_by and the audit trail - the one action that
+turns an unscored held recording into a scored screening result was
+unattributable. Now require_actor at entry, checked before any
+scoring; bad actor leaves the recording held and unscored (asserted).
+patient_alert_summary and patient_timeline with non-string patient
+id silently reported an empty patient (same silent-empty class as
+tenant); now validate_entity_id, unknown string ids keep empty
+semantics for deleted-patient timelines. phone_hash coerced int 123
+to the hash of "123" (duplicate-detection identity confusion); now
+string-or-None only. Regression test added. Suite 222.
+Research check: 21 CFR Part 11 / ALCOA+ data-integrity practice -
+audit trails must record who did what and when, attributable to a
+unique named person; a release action with no actor is not an
+examinable record. Cardia actor strings remain caller-asserted, no
+clinic identity/SSO system exists yet, stated honestly; Part 11
+compliance is a property of the operated system, not claimed here.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

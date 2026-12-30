@@ -1399,3 +1399,38 @@ def test_phi_access_actor_purpose_and_tenant_fail_safe():
     assert clinical.programme_report()["states"]
     assert isinstance(clinical.duplicate_candidates(), list)
     assert isinstance(clinical.audit_export(), list)
+
+def test_governance_release_actor_and_entity_id_fail_safe():
+    """Hold release scored a held trace with empty/forged/non-string
+    actor (unattributable in detail + audit); alert-summary/timeline
+    with non-string patient id silently reported an empty patient;
+    phone_hash coerced int 123 to the hash of "123"."""
+    for bad_actor in ("", "  ", "dr\nFORGED", None, 123, "x" * 5000):
+        pid = core.add_patient("Held", 70)  # consent unknown -> held
+        r = clinical.ingest_with_safety(pid, NORM, 300)
+        assert r["band"] == "held"
+        clinical.set_consent(pid, "granted", "v1", "nurse")
+        with pytest.raises(core.InputError):
+            core.release_governance_hold(r["recording_id"], actor=bad_actor)
+        # still held, unscored: bad actor must not release or score it
+        row = core.db().execute(
+            "SELECT band, afib_score FROM recordings WHERE id=?",
+            (r["recording_id"],)).fetchone()
+        assert row["band"] == "held" and row["afib_score"] is None
+    # clean release still works on real data, actor recorded
+    out = core.release_governance_hold(r["recording_id"], actor="dr_amina")
+    assert out["band"] == "low"
+    assert out["governance_hold_released_by"] == "dr_amina"
+    for bad_pid in (123, None, "", "  ", "x\ny", "x" * 65):
+        with pytest.raises(core.InputError):
+            core.patient_alert_summary(bad_pid)
+        with pytest.raises(core.InputError):
+            clinical.patient_timeline(bad_pid)
+    # unknown string id keeps empty semantics (deleted-patient timeline)
+    assert clinical.patient_timeline("unknown-id")["events"] == []
+    assert core.patient_alert_summary("unknown-id")["windows"] == 0
+    for bad_phone in (123, True, 7.5, ["+254700000000"]):
+        with pytest.raises(core.InputError):
+            core.phone_hash(bad_phone)
+    assert core.phone_hash(None) is None and core.phone_hash("") is None
+    assert core.phone_hash("+254 700 000 000") == core.phone_hash("+254700000000")
