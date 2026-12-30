@@ -65,7 +65,7 @@ def rhythm_features(x, fs=300):
     cv = float(np.std(rr) / np.mean(rr))
     rmssd = float(np.sqrt(np.mean(drr**2)))
     hist, _ = np.histogram(rr, bins=12, range=(0.3, 1.5))
-    p = hist / hist.sum()
+    p = hist / hist.sum() if hist.sum() else np.zeros_like(hist, dtype=float)  # all RR outside 0.3-1.5s: entropy 0, unchanged value, no NaN warning
     ent = float(-np.sum(p[p > 0] * np.log2(p[p > 0])))
     signs = np.sign(drr)
     tpr = float(np.mean(signs[1:] * signs[:-1] < 0)) if len(signs) > 2 else 0.0

@@ -697,23 +697,25 @@ def reopen_decision(recording_id, reason, actor="clinician"):
 
 
 def complete_task(task_id, note=""):
+    # BEGIN IMMEDIATE: concurrent completers must not both audit/flip
     c = db(); now = time.time()
+    c.execute("BEGIN IMMEDIATE")
     t = c.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
-    if not t: raise ValueError("unknown task")
+    if not t: c.rollback(); raise ValueError("unknown task")
     if t["state"] == "done":
-        return {"task_id": task_id, "state": "done", "idempotent_replay": True}
+        c.rollback(); return {"task_id": task_id, "state": "done", "idempotent_replay": True}
     if t["state"] != "open":
-        raise InputError(f"task is {t['state']}; cannot complete")
+        c.rollback(); raise InputError(f"task is {t['state']}; cannot complete")
     if t["state"] != "open":
-        raise InputError(f"task is {t['state']}, cannot complete")
+        c.rollback(); raise InputError(f"task is {t['state']}, cannot complete")
     if t["kind"] == "governance_hold":
         rec = c.execute("SELECT * FROM recordings WHERE id=?", (t["recording_id"],)).fetchone()
         if rec and rec["state"] == "on_hold_governance":
-            raise InputError("governance hold task cannot close while recording is held; release the hold instead")
+            c.rollback(); raise InputError("governance hold task cannot close while recording is held; release the hold instead")
     if t["kind"] in ("urgent_symptom_review", "clinician_confirm"):
         out = c.execute("SELECT 1 FROM outcomes WHERE recording_id=?", (t["recording_id"],)).fetchone()
         if not out:
-            raise InputError("clinical review task cannot close without a recorded clinician decision")
+            c.rollback(); raise InputError("clinical review task cannot close without a recorded clinician decision")
     c.execute("UPDATE tasks SET state='done', done=? WHERE id=? AND state='open'", (now, task_id))
     audit(c, "agent", "task_completed", task_id, note)
     if t["kind"] == "referral_12lead_echo_labs":
@@ -724,6 +726,7 @@ def sweep(now=None):
     """Autonomous escalation: overdue open tasks get priority bump + audit.
     Run on a schedule (cron/systemd) in deployment."""
     now = now or time.time(); c = db(); escalated = []
+    c.execute("BEGIN IMMEDIATE")  # concurrent sweeps: one escalates
     for t in c.execute("SELECT * FROM tasks WHERE state='open' AND due<?", (now,)).fetchall():
         overdue_days = (now - t["due"]) / 86400
         tier = 3 if overdue_days > 7 else 2 if overdue_days > 2 else 1

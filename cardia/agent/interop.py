@@ -163,6 +163,9 @@ def fhir_bundle(screening, patient_ref):
                             ("heart-rate", "heart_rate_bpm", "/min"),
                             ("signal-quality", "quality_score", "1")):
         if screening.get(key) is not None:
+            v = screening[key]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not _finite(v):
+                raise InteropError(f"{key} must be finite numeric")
             components.append({
                 "code": {"coding": [{"system": "urn:cardia:screening",
                                      "code": code}]},

@@ -35,7 +35,11 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
     and never written to audit/logs. Failures retry-bounded via
     clinical.notification_failed semantics (3 attempts, then escalated)."""
     from .clinical import notification_failed
-    c = core.db(); _ensure(c); c.commit()
+    c = core.db(); _ensure(c)
+    # recover stale claims (dispatcher died mid-send) after 10 min
+    c.execute("""UPDATE notifications SET state='failed_retry_pending'
+                 WHERE state='sending' AND updated<?""", (time.time()-600,))
+    c.commit()
     rows = c.execute(
         """SELECT n.*, p.phone FROM notifications n
            JOIN patients p ON p.id=n.patient_id
@@ -47,6 +51,15 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
         provider = _PROVIDERS.get(n["channel"])
         if provider is None:
             skipped.append({"notification_id": n["id"], "reason": "no_provider_configured"})
+            continue
+        # atomic claim: concurrent dispatchers must not double-send
+        cur = c.execute("""UPDATE notifications SET state='sending', updated=?
+                           WHERE id=? AND state IN
+                             ('queued_no_provider','failed_retry_pending')""",
+                        (time.time(), n["id"]))
+        c.commit()
+        if cur.rowcount != 1:
+            skipped.append({"notification_id": n["id"], "reason": "claimed_by_other_dispatcher"})
             continue
         dest = core._dec(n["phone"])
         if not dest:
@@ -60,7 +73,8 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
             failed.append(notification_failed(n["id"], f"{type(e).__name__}", actor))
             continue
         c.execute("""UPDATE notifications SET state='sent', provider_message_id=?,
-                     updated=? WHERE id=?""", (str(mid), time.time(), n["id"]))
+                     updated=? WHERE id=? AND state='sending'""",
+                  (str(mid), time.time(), n["id"]))
         core.audit(c, actor, "notification_sent", n["id"], n["channel"])
         c.commit()
         sent.append({"notification_id": n["id"], "provider_message_id": str(mid)})

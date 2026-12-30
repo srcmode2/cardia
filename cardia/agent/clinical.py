@@ -540,8 +540,16 @@ def notification_failed(notification_id, error, actor="system"):
     cols = {r[1] for r in c.execute("PRAGMA table_info(notifications)")}
     if "attempts" not in cols:
         c.execute("ALTER TABLE notifications ADD COLUMN attempts INT DEFAULT 0")
+    c.commit(); c.execute("BEGIN IMMEDIATE")
     n = c.execute("SELECT * FROM notifications WHERE id=?", (notification_id,)).fetchone()
-    if not n: raise ValueError("unknown notification")
+    if not n:
+        c.rollback(); raise ValueError("unknown notification")
+    if n["state"] in ("sent", "failed_escalated"):
+        # terminal: late/duplicate failure reports must not resurrect
+        c.rollback()
+        return {"notification_id": notification_id, "state": n["state"],
+                "attempts": n["attempts"] or 0, "idempotent_replay": True,
+                "note": "terminal notification state unchanged"}
     attempts = (n["attempts"] or 0) + 1
     state = "failed_escalated" if attempts >= 3 else "failed_retry_pending"
     c.execute("UPDATE notifications SET state=?, attempts=?, updated=? WHERE id=?",

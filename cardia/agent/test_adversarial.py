@@ -512,3 +512,49 @@ def test_hl7_segment_injection_and_nonfinite():
     assert msg.count("\r") == 6  # 6 segments, no injected segment
     with pytest.raises(interop.InteropError):
         interop.hl7_oru({**base, "heart_rate_bpm": float("inf")}, "P1")
+
+def test_concurrent_complete_and_sweep_single_effect():
+    from concurrent.futures import ThreadPoolExecutor
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, NORMAL, 300)
+    c = core.db()
+    t = c.execute("SELECT id FROM tasks WHERE recording_id=? AND state='open' LIMIT 1",
+                  (r["recording_id"],)).fetchone()
+    if t:
+        with ThreadPoolExecutor(6) as ex:
+            res = list(ex.map(lambda i: core.complete_task(t["id"]), range(6)))
+        assert sum(1 for x in res if not x.get("idempotent_replay")) == 1
+        n = core.db().execute("SELECT COUNT(*) FROM audit WHERE action='task_completed' AND entity=?",
+                              (t["id"],)).fetchone()[0]
+        assert n == 1
+    with ThreadPoolExecutor(4) as ex:
+        outs = list(ex.map(lambda i: core.sweep(now=9999999999), range(4)))
+    ids = [e["task_id"] for o in outs for e in o["escalated"]]
+    assert len(ids) == len(set(ids)), "concurrent sweeps double-escalated"
+
+def test_concurrent_dispatch_no_double_send():
+    from concurrent.futures import ThreadPoolExecutor
+    from agent import notify
+    pid = _patient()
+    c = core.db()
+    c.execute("UPDATE patients SET phone=? WHERE id=?", ("+254700000000", pid)); c.commit()
+    clinical.queue_notification(pid, "appointment_reminder", when="tomorrow")
+    sent = []
+    class P:
+        def send(self, channel, dest, body):
+            sent.append(dest); return "mid-1"
+    notify.register_provider("sms", P())
+    try:
+        with ThreadPoolExecutor(4) as ex:
+            list(ex.map(lambda i: notify.dispatch_outbox(), range(4)))
+    finally:
+        notify._PROVIDERS.pop("sms", None)
+    assert len(sent) == 1, sent
+
+def test_fhir_rejects_nonfinite_and_nonnumeric():
+    from . import interop
+    for bad in (float("inf"), float("nan"), "0.9", True):
+        with pytest.raises(interop.InteropError):
+            interop.fhir_bundle({"band": "high", "afib_score": bad}, "P1")
+    ok = interop.fhir_bundle({"band": "high", "afib_score": 0.9}, "P1")
+    assert ok["entry"][0]["resource"]["component"][0]["valueQuantity"]["value"] == 0.9
