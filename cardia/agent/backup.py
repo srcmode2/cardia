@@ -4,6 +4,8 @@ import hashlib, os, sqlite3
 from . import core
 
 def backup(dest):
+    if os.path.abspath(dest) == os.path.abspath(core.DB):
+        raise core.InputError("backup destination must not be the live database")
     src = core.db()
     dst = sqlite3.connect(dest)
     with dst:
@@ -13,7 +15,8 @@ def backup(dest):
             "sha256": hashlib.sha256(open(dest, "rb").read()).hexdigest()}
 
 def verify_restore(path):
-    c = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    from urllib.parse import quote
+    c = sqlite3.connect(f"file:{quote(os.path.abspath(path))}?mode=ro", uri=True)
     ok = c.execute("PRAGMA integrity_check").fetchone()[0]
     counts = {t: c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
               for t in ("patients", "recordings", "tasks", "audit")}

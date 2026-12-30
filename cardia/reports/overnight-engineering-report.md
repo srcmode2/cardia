@@ -172,3 +172,20 @@ Register 30 PASS / 17 PARTIAL / 3 BLOCKED unchanged honestly.
 Register 30 PASS / 17 PARTIAL / 3 BLOCKED unchanged honestly;
 PARTIALs need external inputs (clinical owner, Postgres/Docker
 execution, samples, PPB/DHA/DPIA, prospective validation).
+
+## Continuation batch 2026-12-31 (adversarial + fresh real data)
+- Adversarial probe (real AFib trace): patient deletion left referral
+  orphaned; acknowledge succeeded on done tasks; deleting unknown
+  patient lied success. Fixed: deletion cascades referrals +
+  notifications, unknown patient raises, ack only open tasks with
+  named actor. Integrity verifier now orphan-checks referrals/
+  notifications. Regression tests added.
+- Fresh real-data batch offset 300-350/class (n=150; noisy exhausted):
+  Normal 44 low/6 unreadable/0 high; AFib 43 high/1 borderline/
+  6 unreadable/0 missed low; Other 3 high/12 borderline/31 low/
+  4 unreadable. Integrity issues 0, audit chain breaks 0.
+- engine2 entropy divide-by-zero warning guarded with identical
+  output value (feature semantics unchanged; locked thresholds).
+- Consistency scan: no HR>150, no stale repeat schedule, no
+  CHA2DS2-VASc-as-current outside historical/test contexts.
+Register 30 PASS / 17 PARTIAL / 3 BLOCKED unchanged honestly.

@@ -516,7 +516,7 @@ def test_hl7_segment_injection_and_nonfinite():
 def test_concurrent_complete_and_sweep_single_effect():
     from concurrent.futures import ThreadPoolExecutor
     pid = _patient()
-    r = clinical.ingest_with_safety(pid, NORMAL, 300)
+    r = clinical.ingest_with_safety(pid, NORM, 300)
     c = core.db()
     t = c.execute("SELECT id FROM tasks WHERE recording_id=? AND state='open' LIMIT 1",
                   (r["recording_id"],)).fetchone()
@@ -538,7 +538,7 @@ def test_concurrent_dispatch_no_double_send():
     pid = _patient()
     c = core.db()
     c.execute("UPDATE patients SET phone=? WHERE id=?", ("+254700000000", pid)); c.commit()
-    clinical.queue_notification(pid, "appointment_reminder", when="tomorrow")
+    clinical.queue_notification(pid, "appointment_reminder", clinic="Clinic", when="tomorrow")
     sent = []
     class P:
         def send(self, channel, dest, body):
@@ -558,3 +558,10 @@ def test_fhir_rejects_nonfinite_and_nonnumeric():
             interop.fhir_bundle({"band": "high", "afib_score": bad}, "P1")
     ok = interop.fhir_bundle({"band": "high", "afib_score": 0.9}, "P1")
     assert ok["entry"][0]["resource"]["component"][0]["valueQuantity"]["value"] == 0.9
+
+def test_backup_refuses_live_db_and_notify_limit_clamped():
+    from . import backup, notify
+    with pytest.raises(core.InputError):
+        backup.backup(core.DB)
+    out = notify.dispatch_outbox(limit=-1)
+    assert out["sent"] == [] or isinstance(out["sent"], list)

@@ -40,6 +40,7 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
     c.execute("""UPDATE notifications SET state='failed_retry_pending'
                  WHERE state='sending' AND updated<?""", (time.time()-600,))
     c.commit()
+    limit = max(1, min(int(limit), 500))
     rows = c.execute(
         """SELECT n.*, p.phone FROM notifications n
            JOIN patients p ON p.id=n.patient_id
