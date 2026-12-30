@@ -1307,3 +1307,53 @@ def test_eligibility_implausible_age_and_nonbool_exclusions_unknown():
         assert core.governance_hold_reasons({**base, "age": age}, "clinical")
     assert core.governance_hold_reasons({**base, "age": 70, "known_afib": "no"}, "clinical")
     assert core.governance_hold_reasons({**base, "age": 70}, "clinical") == []
+
+def test_sweep_now_and_actor_and_risk_weight_fail_safe():
+    """sweep(now=inf) escalated every task to tier 3, NaN silently none;
+    corrupt age/risk inflated queue priority; empty/newline actors made
+    decisions/acks/deletions unattributable; corrupt rhythm_flags
+    crashed the queue."""
+    import json as _json
+    # risk_weight: implausible age = unknown (+0.2), never >=75 or young;
+    # non-bool risk = unknown, never present
+    assert core.risk_weight({"age": float("inf"), "risk": {}}) == 2.2
+    assert core.risk_weight({"age": 200, "risk": {}}) == 2.2
+    assert core.risk_weight({"age": float("nan"), "risk": {}}) == 2.2
+    assert core.risk_weight({"age": 70, "risk": {"hypertension": "no"}}) == 2.5
+    assert core.risk_weight({"age": 70, "risk": {"prior_stroke": "false"}}) == 2.5
+    assert core.risk_weight({"age": 80, "risk": {"hypertension": True}}) == 3.2
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    assert r["band"] == "high"
+    for bad_now in (float("inf"), float("-inf"), float("nan"), True):
+        with pytest.raises(core.InputError):
+            core.sweep(now=bad_now)
+    assert core.sweep(now=0)["escalated"] == []  # epoch 0 is not "now"
+    q = core.queue()
+    tid = [t for t in q if t["kind"] == "clinician_confirm"][0]["id"]
+    for bad_actor in ("", "  ", "dr\nFORGED", "x" * 65, None, 123):
+        with pytest.raises(core.InputError):
+            clinical.acknowledge_task(tid, bad_actor)
+        with pytest.raises(core.InputError):
+            core.clinician_decision(r["recording_id"], "not_afib", actor=bad_actor)
+        with pytest.raises(core.InputError):
+            core.complete_task(tid, actor=bad_actor)
+        with pytest.raises(core.InputError):
+            clinical.delete_patient_data(pid, bad_actor)
+    with pytest.raises(core.InputError):
+        clinical.delete_patient_data(pid, "admin", legal_hold="false")
+    # corrupt rhythm_flags structure must not crash the clinician queue
+    c = core.db()
+    c.execute("UPDATE recordings SET detail=? WHERE id=?",
+              (_json.dumps({"reasoning": {"rhythm_flags": ["x", 123, None]}}),
+               r["recording_id"])); c.commit()
+    row = [t for t in core.queue() if t["id"] == tid][0]
+    assert row["rhythm_flags"] == [] and row["ectopy_pattern_observed"] is False
+    # reopen: newline reason/actor rejected, clean path still works
+    core.clinician_decision(r["recording_id"], "not_afib", actor="dr")
+    with pytest.raises(core.InputError):
+        core.reopen_decision(r["recording_id"], "reason text\nFORGED", actor="dr")
+    with pytest.raises(core.InputError):
+        core.reopen_decision(r["recording_id"], "reason text here", actor="dr\nx")
+    assert core.reopen_decision(r["recording_id"], "reason text here",
+                                actor="dr")["state"] == "awaiting_clinician"

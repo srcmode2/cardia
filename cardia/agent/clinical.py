@@ -327,6 +327,9 @@ def retention_sweep(retention_days=3650, legal_hold_ids=(), now=None):
 
 def delete_patient_data(patient_id, actor, legal_hold=False):
     """Task 16/18: controlled deletion, blocked under legal hold, audited."""
+    core.require_actor(actor)
+    if not isinstance(legal_hold, bool):
+        raise core.InputError("legal_hold must be true/false")
     if legal_hold:
         raise core.InputError("legal hold: deletion blocked")
     c = core.db(); c.execute("BEGIN IMMEDIATE")
@@ -358,9 +361,9 @@ def delete_patient_data(patient_id, actor, legal_hold=False):
 
 def acknowledge_task(task_id, actor):
     """Task acknowledgement: urgent work is not handled by notification alone."""
+    core.require_actor(actor)  # newline actor was stored verbatim
+    # in acknowledged_by and shown in the queue (forgeable ownership)
     c = core.db()
-    if not actor or not str(actor).strip():
-        raise core.InputError("acknowledging actor required")
     # Atomic claim: concurrent acknowledgers must not both win/audit.
     c.execute("BEGIN IMMEDIATE")
     t = c.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()

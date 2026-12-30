@@ -288,14 +288,18 @@ def risk_weight(patient):
     except ValueError:
         risk = {}
     if not isinstance(risk, dict): risk = {}
-    if isinstance(age, bool) or not isinstance(age, (int, float)):
-        age = None  # unknown age raises weight below, never crashes
+    if isinstance(age, bool) or not isinstance(age, (int, float)) \
+            or age != age or age in (float("inf"), float("-inf")) \
+            or not (0 <= age <= 130):
+        age = None  # implausible age is unknown: raises weight, never
+        # counts as >=75 (inf/200) or as known-young (NaN comparisons)
     w = 1.0
-    if (age or 0) >= 75: w += 1.0
-    elif (age or 0) >= 65: w += 0.5
+    if age is not None and age >= 75: w += 1.0
+    elif age is not None and age >= 65: w += 0.5
     for k in ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular"):
-        if risk.get(k): w += 0.4 if k != "prior_stroke" else 1.0
-        elif k not in risk: w += 0.2  # unknown is not zero-risk
+        if risk.get(k) is True: w += 0.4 if k != "prior_stroke" else 1.0
+        elif risk.get(k) is not False: w += 0.2  # unknown/non-bool
+        # ("no"/"false"/1) is not zero-risk and never counts as present
     if age is None: w += 0.2
     # Round: sequential 0.2 additions give 1.9999999999999998 for five
     # unknown factors, silently missing the >=2.0 repeat threshold.
@@ -312,6 +316,15 @@ def clean_text(value, field, max_len):
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
         raise InputError(f"{field} must not contain control characters")
     return value
+
+def require_actor(actor):
+    """Accountability: clinical actions need a named, clean actor.
+    Empty/newline actors made decisions, completions and deletions
+    unattributable or forgeable in queue/audit views."""
+    clean_text(actor, "actor", 64)
+    if not isinstance(actor, str) or not actor.strip():
+        raise InputError("actor required (named clinician/system actor)")
+    return actor
 
 def validate_recording(samples, fs):
     if isinstance(fs, (bool, np.bool_)) \
@@ -713,6 +726,10 @@ def queue(limit=100, offset=0, tenant_id=None):
             flags = (json.loads(detail or "{}").get("reasoning") or {}).get("rhythm_flags") or []
         except (ValueError, AttributeError):
             flags = []
+        if not isinstance(flags, list):
+            flags = []
+        flags = [f for f in flags if isinstance(f, dict)]  # corrupt
+        # detail structure must not crash the clinician queue
         r["rhythm_flags"] = flags
         r["ectopy_pattern_observed"] = any(
             f.get("flag") == "ectopy_pattern_observed" for f in flags)
@@ -721,7 +738,7 @@ def queue(limit=100, offset=0, tenant_id=None):
 
 def clinician_decision(recording_id, label, note="", actor="clinician"):
     """Human owns diagnosis. Append-only outcomes; guarded transitions."""
-    clean_text(actor, "actor", 64); clean_text(note, "note", 2000)
+    require_actor(actor); clean_text(note, "note", 2000)
     if label not in ("afib_confirmed", "not_afib", "inconclusive"):
         raise InputError("label must be afib_confirmed, not_afib or inconclusive")
     c = db(); now = time.time()
@@ -780,8 +797,10 @@ def reopen_decision(recording_id, reason, actor="clinician"):
     in append-only outcome_history and audit, current outcome cleared so
     a fresh decision is required, downstream referral work cancelled,
     recording returns to awaiting_clinician with a confirm task."""
-    if not reason or len(str(reason).strip()) < 10:
+    require_actor(actor); clean_text(reason, "reason", 2000)
+    if not isinstance(reason, str) or len(reason.strip()) < 10:
         raise InputError("reopen requires a documented reason (min 10 chars)")
+    reason = reason.strip()
     c = db(); now = time.time()
     # Serialize check-then-act: concurrent decisions must not both pass
     # the state guard and duplicate history/referral tasks (2026-12-31).
@@ -812,16 +831,16 @@ def reopen_decision(recording_id, reason, actor="clinician"):
     c.execute("UPDATE recordings SET state='awaiting_clinician', updated=? WHERE id=?",
               (now, recording_id))
     audit(c, actor, "decision_reopened", recording_id,
-          f"from_state={rec['state']} prev_label={prev_label} reason={str(reason).strip()[:200]}")
+          f"from_state={rec['state']} prev_label={prev_label} reason={reason[:200]}")
     tid = _task(c, recording_id, rec["patient_id"], "clinician_confirm", 5.0,
-                now + 86400, "Reopened for clinician re-review: " + str(reason).strip()[:200])
+                now + 86400, "Reopened for clinician re-review: " + reason[:200])
     c.commit()
     return {"recording_id": recording_id, "state": "awaiting_clinician",
             "previous_label": prev_label, "next_task": tid}
 
 
 def complete_task(task_id, note="", actor="agent"):
-    clean_text(actor, "actor", 64); clean_text(note, "note", 2000)
+    require_actor(actor); clean_text(note, "note", 2000)
     # BEGIN IMMEDIATE: concurrent completers must not both audit/flip
     c = db(); now = time.time()
     c.execute("BEGIN IMMEDIATE")
@@ -853,9 +872,10 @@ def sweep(now=None, tenant_id=None):
     tenant_id=None is the system scheduler (all tenants); the API passes
     the caller's tenant so one clinic's admin cannot escalate or even
     see another clinic's overdue tasks."""
-    if now is not None and (isinstance(now, bool) or not isinstance(now, (int, float))):
-        raise InputError("now must be epoch seconds")
-    now = now or time.time(); c = db(); escalated = []
+    now = validate_now(now)  # inf escalated EVERY task to tier 3,
+    # NaN silently escalated none; both corrupt the danger queue
+    now = time.time() if now is None else now
+    c = db(); escalated = []
     c.execute("BEGIN IMMEDIATE")  # concurrent sweeps: one escalates
     q = "SELECT * FROM tasks WHERE state='open' AND due<?"
     args = [now]
@@ -949,6 +969,10 @@ def _summarise_alerts(rows):
             flags = (json.loads(r["detail"] or "{}").get("reasoning") or {}).get("rhythm_flags") or []
         except (ValueError, AttributeError):
             flags = []
+        if not isinstance(flags, list):
+            flags = []
+        flags = [f for f in flags if isinstance(f, dict)]  # corrupt
+        # detail structure must not crash the clinician queue
         ectopy += any(f.get("flag") == "ectopy_pattern_observed" for f in flags)
     return {
         "windows": len(rows), "readable_windows": readable,

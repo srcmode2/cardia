@@ -780,3 +780,31 @@ must hold for clinician review, never default to adult. Prospective
 validation in the intended population still does not exist.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 3400 + sweep/actor/risk-weight fail-safe; suite 220
+Fresh 3400: Normal 47 low/0 bord/1 high/2 unrd (n=50; other classes
+exhausted). Integrity 0, breaks 0.
+Adversarial probe queue/escalation/accountability found corrupt-value
+leaks, fixed: sweep(now=inf) escalated EVERY open task to tier 3
+(priority +3, audit spam), sweep(now=NaN) silently escalated none,
+sweep(now=0) meant now. sweep now uses validate_now (finite only,
+epoch 0 preserved). risk_weight read inf/200 age as >=75 (+1.0),
+NaN age as known-young, and risk "no"/"false"/1 as present - corrupt
+values inflated danger-queue priority; implausible age and non-bool
+risk are now unknown (+0.2), matching CHA2DS2-VA handling. Empty or
+newline actors were accepted for clinician decision, task completion,
+acknowledgement (stored verbatim in acknowledged_by, shown in queue),
+reopen (newline reason forged task detail) and patient deletion;
+all now require a named clean actor via core.require_actor, reopen
+reason clean-text, delete legal_hold must be boolean. Corrupt
+rhythm_flags structure (list of non-dicts) crashed core.queue with
+AttributeError; non-dict flags filtered, queue survives corrupt
+detail. Regression test added. Suite 220.
+Research check: clinical alert/escalation safety practice - escalation
+must be a visible, owned, time-bound rule with named actor and audit
+trail; mass-escalation or silent non-escalation both destroy trust in
+the danger queue (alert fatigue / missed urgent work). No real clinic
+queue, roster or escalation policy exists yet; SLA tiers remain
+protocol-draft values awaiting clinical owner.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
