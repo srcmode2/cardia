@@ -37,3 +37,10 @@ Errors: 401 bad/missing key, 403 role, 404 unknown id, 422 invalid input.
 - Every recording response stamps `model_version`, `protocol_version`,
   `preprocessing_version`, `thresholds_locked`, `environment`,
   `validation_report`.
+
+## Continuation additions 2026-12-31
+- `GET /programme/integrity` (clinician/readonly/admin, tenant-scoped):
+  read-only integrity verifier verdict + issues, never repairs silently.
+- Input bounds: unknown fields rejected (422) on all write models;
+  samples capped 300,000; fs 1-10000; due_days 1-90; note/reason capped.
+- `X-Request-ID` echoed/generated on every response for traceability.
