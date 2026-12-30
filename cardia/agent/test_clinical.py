@@ -67,3 +67,15 @@ def test_unresolved_and_disagreement(pid):
     d = clinical.disagreement_report()
     assert d["high_band_rejected_by_clinician"]["not_afib"] >= 1
     assert d["matrix"]["high"]["not_afib"] >= 1
+
+def test_referral_lifecycle(pid):
+    r = clinical.ingest_with_safety(pid, load("A00004"), 300)
+    with pytest.raises(core.InputError):
+        clinical.create_referral(r["recording_id"], "County hospital cardiology")
+    core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr_test")
+    ref = clinical.create_referral(r["recording_id"], "County hospital cardiology")
+    with pytest.raises(core.InputError):
+        clinical.referral_transition(ref["referral_id"], "completed", "dr_test")
+    for s in ("sent", "acknowledged", "appointment_booked", "attended", "completed"):
+        out = clinical.referral_transition(ref["referral_id"], s, "dr_test")
+    assert out["state"] == "completed" and len(out["history"]) == 6

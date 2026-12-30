@@ -316,3 +316,58 @@ def disagreement_report(tenant_id="default"):
             "high_band_rejected_by_clinician": rate("high", "not_afib"),
             "low_band_confirmed_afib": rate("low", "afib_confirmed"),
             "note": "decided cases only; verification bias possible; AI band never overwrites clinician label"}
+
+REFERRAL_TRANSITIONS = {
+    "pending": ["sent", "cancelled"],
+    "sent": ["acknowledged", "failed", "cancelled"],
+    "acknowledged": ["appointment_booked", "failed"],
+    "appointment_booked": ["attended", "missed", "cancelled"],
+    "missed": ["appointment_booked", "unreachable", "cancelled"],
+    "failed": ["pending", "cancelled"],
+    "unreachable": ["pending", "cancelled"],
+    "attended": ["completed"],
+    "completed": [], "cancelled": [],
+}
+def _referrals_ensure(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS referrals(id TEXT PRIMARY KEY,
+        recording_id TEXT, patient_id TEXT, tenant_id TEXT, destination TEXT,
+        state TEXT, due REAL, created REAL, updated REAL, history TEXT)""")
+def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
+    """Referral only after clinician confirmation; destination explicit."""
+    import uuid as _uuid
+    c = core.db(); _referrals_ensure(c)
+    rec = c.execute("SELECT * FROM recordings WHERE id=?", (recording_id,)).fetchone()
+    if not rec: raise ValueError("unknown recording")
+    if (rec["tenant_id"] or "default") != tenant_id:
+        raise core.InputError("cross-tenant referral denied")
+    out = c.execute("SELECT clinician_label FROM outcomes WHERE recording_id=?",
+                    (recording_id,)).fetchone()
+    if not out or out["clinician_label"] != "afib_confirmed":
+        raise core.InputError("referral requires clinician-confirmed AFib")
+    if not destination: raise core.InputError("destination required, not invented")
+    rid = _uuid.uuid4().hex[:12]; now = time.time()
+    hist = [{"state": "pending", "at": now}]
+    c.execute("INSERT INTO referrals VALUES(?,?,?,?,?,?,?,?,?,?)",
+              (rid, recording_id, rec["patient_id"], tenant_id, destination,
+               "pending", now + due_days*86400, now, now, json.dumps(hist)))
+    core.audit(c, "agent", "referral_created", rid, destination); c.commit()
+    return {"referral_id": rid, "state": "pending", "due": now + due_days*86400}
+def referral_transition(referral_id, nxt, actor, tenant_id="default"):
+    c = core.db(); _referrals_ensure(c)
+    r = c.execute("SELECT * FROM referrals WHERE id=?", (referral_id,)).fetchone()
+    if not r: raise ValueError("unknown referral")
+    if (r["tenant_id"] or "default") != tenant_id:
+        raise core.InputError("cross-tenant referral denied")
+    if nxt not in REFERRAL_TRANSITIONS.get(r["state"], []):
+        raise core.InputError(f"illegal referral transition {r['state']} -> {nxt}")
+    hist = json.loads(r["history"]) + [{"state": nxt, "at": time.time(), "actor": actor}]
+    c.execute("UPDATE referrals SET state=?, updated=?, history=? WHERE id=?",
+              (nxt, time.time(), json.dumps(hist), referral_id))
+    core.audit(c, actor, "referral_" + nxt, referral_id, ""); c.commit()
+    return {"referral_id": referral_id, "state": nxt, "history": hist}
+def referral_overdue(tenant_id="default", now=None):
+    now = now or time.time(); c = core.db(); _referrals_ensure(c)
+    rows = c.execute("""SELECT * FROM referrals WHERE tenant_id=? AND due<?
+        AND state NOT IN ('completed','cancelled') ORDER BY due""",
+        (tenant_id, now)).fetchall()
+    return [dict(r) for r in rows]
