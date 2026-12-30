@@ -115,3 +115,9 @@ Concurrent lanes active in same tree; counts verified solo at 104 passed.
 Register unchanged 30 PASS / 17 PARTIAL / 3 BLOCKED: PARTIALs need
 external inputs (Postgres/Docker execution, samples, clinical owner,
 PPB/DHA/DPIA, prospective validation). Locked thresholds untouched.
+
+## Test isolation batch 2026-12-31
+Per-test DB isolation (conftest tmp_path + dynamic CARDIA_DB + core.DB patch),
+stats test seeds own real CinC records, leak regression test added.
+Full suite 107 passed; two concurrent suite runs 39/39 each, no shared-DB races.
+Register counts unchanged honestly: 30 PASS / 17 PARTIAL / 3 BLOCKED.
