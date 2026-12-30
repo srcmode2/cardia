@@ -412,3 +412,10 @@ not pending: 14-day patch, AF record 6.8% vs 5.4% at 2.5y (RR 1.26),
 SAFER single-lead still ongoing. Detection != outcome benefit stands;
 targeted clinician-supervised framing unchanged. Locked thresholds
 untouched, real data only.
+
+## Batch fresh 1500 + job payload identity
+Fresh offset 1500: Normal 42 low/1 bord/1 high/6 unrd, Other 32/8/
+6 high/4. Integrity 0, audit breaks 0. Adversarial: enqueue payload
+hash excluded lead_config, so same idempotency key with a different
+lead was silently suppressed as duplicate (lead context lost). Hash
+now includes lead_config; regression test added. Suite 198.

@@ -33,10 +33,13 @@ def _ensure(c):
               "ON jobs(tenant_id, idempotency_key)")
     c.execute("CREATE INDEX IF NOT EXISTS idx_jobs_state ON jobs(state, created)")
 
-def _payload_hash(patient_id, samples, fs, symptoms):
+def _payload_hash(patient_id, samples, fs, symptoms, lead_config=None):
+    # lead_config is part of payload identity: same key + different lead
+    # is a different recording context, not a duplicate to suppress.
     return hashlib.sha256(json.dumps(
         {"patient_id": patient_id, "samples": samples, "fs": fs,
-         "symptoms": symptoms}, sort_keys=True, default=str).encode()).hexdigest()
+         "symptoms": symptoms, "lead_config": lead_config},
+        sort_keys=True, default=str).encode()).hexdigest()
 
 def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="default",
                    idempotency_key=None, lead_config=None):
@@ -78,8 +81,8 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
             if not prev_hash and prev["payload"] not in (None, "{}"):
                 pp = json.loads(prev["payload"])
                 prev_hash = _payload_hash(pp.get("patient_id"), pp.get("samples"),
-                                          pp.get("fs"), pp.get("symptoms"))
-            if prev_hash and prev_hash != _payload_hash(patient_id, samples, fs, symptoms):
+                                          pp.get("fs"), pp.get("symptoms"), pp.get("lead_config"))
+            if prev_hash and prev_hash != _payload_hash(patient_id, samples, fs, symptoms, lead_config):
                 c.rollback()
                 raise core.InputError(
                     "idempotency key reused with different payload")
@@ -88,7 +91,7 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
         c.execute("INSERT INTO jobs(id,kind,payload,state,attempts,max_attempts,last_error,result,created,updated,tenant_id,idempotency_key,payload_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (jid, "ingest", json.dumps(payload), "pending", 0, 3, None, None,
                    time.time(), time.time(), tenant_id, key,
-                   _payload_hash(patient_id, samples, fs, symptoms)))
+                   _payload_hash(patient_id, samples, fs, symptoms, lead_config)))
         c.commit()
     except Exception:
         c.rollback(); raise

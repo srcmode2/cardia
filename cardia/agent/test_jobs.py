@@ -118,3 +118,16 @@ def test_offline_envelope_preserves_symptoms_and_lead():
     assert jobs.run_worker_once()["state"] == "done"
     kinds = [t["kind"] for t in core.queue(limit=50)]
     assert "urgent_symptom_review" in kinds  # offline syncope not dropped
+
+def test_enqueue_same_key_different_lead_not_duplicate():
+    import numpy as np, pytest
+    from agent import core, jobs
+    sig = list(np.loadtxt("data/ecg_normal_real.csv", delimiter=",",
+                          skiprows=1)[:9000])
+    a = jobs.enqueue_ingest("p1", sig, 300, idempotency_key="leadk",
+                            lead_config="lead_i")
+    assert jobs.enqueue_ingest("p1", sig, 300, idempotency_key="leadk",
+                               lead_config="lead_i")["duplicate"]
+    with pytest.raises(core.InputError):
+        jobs.enqueue_ingest("p1", sig, 300, idempotency_key="leadk",
+                            lead_config="v5")
