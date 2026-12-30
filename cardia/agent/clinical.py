@@ -235,3 +235,26 @@ def episode_transition(current, nxt):
     if nxt not in EPISODE_TRANSITIONS.get(current, []):
         raise core.InputError(f"illegal episode transition {current} -> {nxt}")
     return {"from": current, "to": nxt, "at": time.time()}
+
+def patient_timeline(patient_id):
+    """History that never confuses AI prediction with confirmed diagnosis.
+    Every entry is typed: ai_screening | clinician_decision | task | audit."""
+    c = core.db(); events = []
+    for r in c.execute("SELECT * FROM recordings WHERE patient_id=? ORDER BY created", (patient_id,)):
+        d = dict(r)
+        events.append({"type": "ai_screening", "at": d.get("created"), "recording_id": d["id"],
+                       "band": d.get("band"), "score": d.get("afib_score"),
+                       "model_version": (json.loads(d["detail"]).get("model_version") if d.get("detail") else None),
+                       "label": "AI screening result - NOT a diagnosis"})
+    try:
+        for r in c.execute("SELECT recording_id,clinician_label,actor,created FROM outcome_history "
+                           "WHERE recording_id IN (SELECT id FROM recordings WHERE patient_id=?) "
+                           "ORDER BY created", (patient_id,)):
+            events.append({"type": "clinician_decision", "at": r["created"],
+                           "recording_id": r["recording_id"], "label": r["clinician_label"],
+                           "actor": r["actor"], "note": "clinician conclusion, separate from AI output"})
+    except Exception:
+        pass
+    events.sort(key=lambda e: e["at"] or 0)
+    return {"patient_id": patient_id, "events": events,
+            "rule": "ai_screening entries never overwrite clinician_decision entries"}
