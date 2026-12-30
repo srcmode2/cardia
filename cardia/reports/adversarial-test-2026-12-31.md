@@ -89,3 +89,18 @@ Found and fixed, each with regression test:
    previous_label=None). Now requires an outcome to correct.
 6. set_consent invalid status raised AssertionError; now InputError.
 Suite: 134 passed. Locked thresholds 0.05/0.05/0.15 untouched.
+
+## Concurrency batch (suite 141 -> 156 with parallel lanes)
+- Referral create/transition: check-then-act race (flaky single-active
+  test) fixed with BEGIN IMMEDIATE; duplicate-transition race test added.
+- complete_task + sweep: BEGIN IMMEDIATE; concurrent completers audit
+  once, concurrent sweeps escalate each task once.
+- Notification dispatch: atomic claim (state='sending', stale-claim
+  recovery 10min); concurrent dispatchers cannot double-send.
+  notification_failed terminal guard (sent/escalated never resurrect).
+- Schema migration races: concurrent fresh-DB connections duplicate-
+  column hardened in core/jobs/notify/clinical.
+- Consent withdrawal now cancels failed_retry_pending notifications
+  (dispatch could send after withdrawal); delete_patient_data atomic.
+- Concurrent job workers: single recording verified.
+Locked thresholds untouched, real data only.
