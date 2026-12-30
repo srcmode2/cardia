@@ -38,6 +38,9 @@ ROUTE_ROLES = [
     ("POST", "/tasks/", {"clinician", "admin"}),
     ("POST", "/sweep", {"admin"}),
     ("GET", "/stats", {"clinician", "readonly", "admin"}),
+    ("GET", "/patients/", {"clinician", "admin"}),
+    ("GET", "/programme/", {"clinician", "readonly", "admin"}),
+    ("POST", "/referrals", {"clinician", "admin"}),
 ]
 _hits = defaultdict(deque)
 
@@ -191,3 +194,47 @@ def ready():
 def clinician_workspace():
     import os as _os
     return FileResponse(_os.path.join(_os.path.dirname(__file__), "..", "static", "clinician.html"))
+
+
+@app.get("/patients/{pid}/timeline")
+def timeline(pid: str, request: Request):
+    tenant = getattr(request.state, "tenant", "default")
+    c = core.db()
+    p = c.execute("SELECT tenant_id FROM patients WHERE id=?", (pid,)).fetchone()
+    if not p or (p["tenant_id"] or "default") != tenant:
+        raise HTTPException(404, "unknown patient")
+    return clinical.patient_timeline(pid)
+
+@app.get("/recordings/{rid}/provenance")
+def provenance(rid: str, request: Request):
+    try:
+        return clinical.provenance(rid, getattr(request.state, "tenant", "default"))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+@app.get("/programme/unresolved")
+def unresolved(request: Request):
+    return clinical.unresolved_findings(getattr(request.state, "tenant", "default"))
+
+@app.get("/programme/disagreement")
+def disagreement(request: Request):
+    return clinical.disagreement_report(getattr(request.state, "tenant", "default"))
+
+@app.get("/programme/facility")
+def facility(request: Request):
+    return clinical.facility_metrics(getattr(request.state, "tenant", "default"))
+
+class Referral(BaseModel):
+    recording_id: str
+    destination: str
+    due_days: int = 7
+
+@app.post("/referrals", status_code=201)
+def create_referral(r: Referral, request: Request):
+    try:
+        return clinical.create_referral(r.recording_id, r.destination, r.due_days,
+                                        getattr(request.state, "tenant", "default"))
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
