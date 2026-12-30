@@ -56,7 +56,7 @@ def db():
     # versioned migrations (task 14): additive columns, recorded once
     c.execute("CREATE TABLE IF NOT EXISTS schema_migrations(version INT PRIMARY KEY, applied REAL)")
     cols = {t: {r[1] for r in c.execute(f"PRAGMA table_info({t})")}
-            for t in ("patients", "recordings", "tasks")}
+            for t in ("patients", "recordings", "tasks", "audit")}
     for table, col, typ in [("patients", "tenant_id", "TEXT DEFAULT 'default'"),
                             ("patients", "consent_status", "TEXT DEFAULT 'unknown'"),
                             ("patients", "consent_version", "TEXT"),
@@ -65,10 +65,16 @@ def db():
                             ("recordings", "symptoms", "TEXT"),
                             ("recordings", "device", "TEXT"), ("recordings", "site", "TEXT"),
                             ("recordings", "worker", "TEXT"),
-                            ("tasks", "tenant_id", "TEXT DEFAULT 'default'")]:
+                            ("tasks", "tenant_id", "TEXT DEFAULT 'default'"),
+                            ("audit", "tenant_id", "TEXT DEFAULT 'default'")]:
         if col not in cols[table]:
             c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
     c.execute("INSERT OR IGNORE INTO schema_migrations VALUES(2,?)", (time.time(),))
+    for idx in ("CREATE INDEX IF NOT EXISTS idx_tasks_open ON tasks(state,priority,due)",
+                "CREATE INDEX IF NOT EXISTS idx_rec_patient ON recordings(patient_id)",
+                "CREATE INDEX IF NOT EXISTS idx_rec_tenant ON recordings(tenant_id,band)",
+                "CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit(entity)"):
+        c.execute(idx)
     c.commit()
     return c
 

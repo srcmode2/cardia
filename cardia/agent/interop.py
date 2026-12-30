@@ -106,7 +106,10 @@ def hl7_oru(screening, patient_ref, control_id=None, now=None):
             ("HR", "Heart rate", "heart_rate_bpm", "bpm"),
             ("QUALITY", "Signal quality score", "quality_score", "")):
         if screening.get(key) is not None:
-            segs.append(f"OBX|{n}|NM|{code}^{label}^L||{screening[key]}|{unit}|||||F")
+            v = screening[key]
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                raise InteropError(f"{key} must be numeric")
+            segs.append(f"OBX|{n}|NM|{code}^{label}^L||{v:.6g}|{unit}|||||F")
             n += 1
     segs.append("NTE|1||Screening result only - not a diagnosis. Clinician "
                 "confirmation on the ECG trace required. HL7 profile unverified.")
@@ -129,6 +132,11 @@ def parse_hl7_ack(text):
     raise InteropError("not an HL7 ACK: no MSA segment")
 
 # ---------------------------------------------------------------- 35: FHIR
+def _check_ref(ref):
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", str(ref)):
+        raise InteropError("patient_ref must be a simple identifier")
+    return ref
+
 def fhir_bundle(screening, patient_ref):
     """FHIR R4 Bundle: Observation (screening flag) + DiagnosticReport
     (preliminary). Deliberately NO Condition resource: a screening flag
@@ -137,6 +145,7 @@ def fhir_bundle(screening, patient_ref):
         raise InteropError("screening band required")
     if not patient_ref:
         raise InteropError("patient_ref required")
+    _check_ref(patient_ref)
     flag_text = {"high": "Screening positive - clinician confirmation required",
                  "borderline": "Screening borderline - repeat/clinician review",
                  "low": "Screening negative - does not exclude paroxysmal AFib",

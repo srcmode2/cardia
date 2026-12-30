@@ -127,6 +127,11 @@ def get_queue(request: Request, limit: int = 100, offset: int = 0):
 @app.post("/recordings/{rid}/decision")
 def decide(rid: str, d: Decision, request: Request):
     actor = getattr(request.state, "actor", "clinician")
+    tenant = getattr(request.state, "tenant", "default")
+    c = core.db()
+    rec = c.execute("SELECT tenant_id FROM recordings WHERE id=?", (rid,)).fetchone()
+    if rec and (rec["tenant_id"] or "default") != tenant:
+        raise HTTPException(404, "unknown recording")
     try:
         return core.clinician_decision(rid, d.label, d.note, actor=actor)
     except AssertionError:
@@ -137,7 +142,12 @@ def decide(rid: str, d: Decision, request: Request):
         raise HTTPException(404, str(e))
 
 @app.post("/tasks/{tid}/complete")
-def complete(tid: str):
+def complete(tid: str, request: Request):
+    tenant = getattr(request.state, "tenant", "default")
+    c = core.db()
+    t = c.execute("SELECT tenant_id FROM tasks WHERE id=?", (tid,)).fetchone()
+    if t and (t["tenant_id"] or "default") != tenant:
+        raise HTTPException(404, "unknown task")
     try:
         return core.complete_task(tid)
     except ValueError as e:

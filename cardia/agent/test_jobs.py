@@ -1,0 +1,21 @@
+import os, tempfile
+os.environ.setdefault("CARDIA_DB", tempfile.mktemp(suffix=".db"))
+import pytest
+from scipy.io import loadmat
+from agent import core, jobs
+def load(n): return loadmat(f"data/training2017/{n}.mat")["val"][0].astype(float).tolist()
+def test_async_job_and_offline():
+    pid = core.add_patient("Job Test", age=70)
+    j = jobs.enqueue_ingest(pid, load("A00004"), 300)
+    out = jobs.run_worker_once()
+    assert out["state"] == "done"
+    env = jobs.offline_envelope(pid, load("A00001"), 300, "device-1")
+    jobs.accept_offline(env)
+    assert jobs.run_worker_once()["state"] == "done"
+    bad = dict(env); bad["body"] = bad["body"] + "x"
+    with pytest.raises(core.InputError):
+        jobs.accept_offline(bad)
+def test_dead_letter():
+    j = jobs.enqueue_ingest("nonexistent", load("A00001"), 300)
+    for _ in range(3): out = jobs.run_worker_once()
+    assert out["state"] == "dead_letter"

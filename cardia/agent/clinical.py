@@ -10,7 +10,7 @@ SYMPTOMS = URGENT_SYMPTOMS + ("breathlessness", "palpitations", "dizziness", "fa
 def validate_symptoms(symptoms):
     symptoms = symptoms or {}
     for k, v in symptoms.items():
-        if k not in SYMPTOMS or v not in (True, False, None):
+        if k not in SYMPTOMS or not (v is None or type(v) is bool):
             raise core.InputError(f"symptom {k} must be boolean/null among {SYMPTOMS}")
     return symptoms
 
@@ -35,6 +35,9 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
     if patient is None: raise core.InputError("unknown patient_id")
     if (patient["tenant_id"] or "default") != tenant_id:
         raise core.InputError("cross-tenant patient access denied")
+    elig = eligibility(dict(patient))
+    if elig["eligible"] is False:
+        raise core.InputError("not eligible for screening: " + elig["reason"])
     if patient["consent_status"] in ("declined", "withdrawn"):
         raise core.InputError("consent declined: screening not authorised")
     res = core.ingest(patient_id, samples, fs, source, idempotency_key)
@@ -78,6 +81,8 @@ def set_consent(patient_id, status, version, actor):
     """Task 16."""
     assert status in ("granted", "declined", "withdrawn", "unknown")
     c = core.db()
+    if not c.execute("SELECT 1 FROM patients WHERE id=?", (patient_id,)).fetchone():
+        raise ValueError("unknown patient")
     c.execute("UPDATE patients SET consent_status=?, consent_version=? WHERE id=?",
               (status, version, patient_id))
     core.audit(c, actor, "consent_" + status, patient_id, version or "")
@@ -145,3 +150,52 @@ def bleeding_checklist(record):
     out["unknown"] = [f for f in fields if record.get(f) is None]
     out["note"] = "clinician assessment required; no autonomous recommendation"
     return out
+
+def referral_v2(patient, recording, meds=None, allergies=None, renal=None,
+                contraindications=None):
+    """Task 07: missing data explicit, never invented."""
+    def show(label, v): return f"{label}: {v if v else 'UNKNOWN - not recorded'}"
+    return "\n".join([
+        "CARDIA SCREENING REFERRAL v2 (screening result, not a diagnosis)",
+        show("Patient", patient.get("name")), show("Age", patient.get("age")),
+        show("Recording", recording.get("recording_id")),
+        show("Band", recording.get("band")),
+        show("Medications", meds), show("Allergies", allergies),
+        show("Renal function", renal), show("Contraindications", contraindications),
+        "Requested: 12-lead ECG, labs, echo; clinician anticoagulation decision.",
+        "Waveform available in Cardia for clinician review."])
+
+def anticoagulation_decision_record(state, clinician, note=""):
+    """Task 08: verify clinician decision exists; never initiate treatment."""
+    assert state in ("discussed", "decision_made", "deferred",
+                     "contraindication_documented", "prescription_recorded",
+                     "verification_pending", "monitoring_arranged")
+    return {"state": state, "clinician": clinician, "note": note,
+            "recorded": time.time(),
+            "boundary": "clinician decision only; system does not prescribe"}
+
+def retention_sweep(retention_days=3650, legal_hold_ids=(), now=None):
+    """Task 18: report-only by default; deletion audited, legal hold respected."""
+    now = now or time.time()
+    c = core.db()
+    cutoff = now - retention_days * 86400
+    rows = c.execute("SELECT id FROM recordings WHERE created<?", (cutoff,)).fetchall()
+    eligible = [r["id"] for r in rows if r["id"] not in set(legal_hold_ids)]
+    return {"eligible_for_review": eligible, "legal_hold_skipped":
+            [r["id"] for r in rows if r["id"] in set(legal_hold_ids)],
+            "action": "none taken; authorised deletion required"}
+
+def delete_patient_data(patient_id, actor, legal_hold=False):
+    """Task 16/18: controlled deletion, blocked under legal hold, audited."""
+    if legal_hold:
+        raise core.InputError("legal hold: deletion blocked")
+    c = core.db()
+    recs = [r["id"] for r in c.execute(
+        "SELECT id FROM recordings WHERE patient_id=?", (patient_id,))]
+    for rid in recs:
+        c.execute("DELETE FROM waveforms WHERE recording_id=?", (rid,))
+    c.execute("DELETE FROM recordings WHERE patient_id=?", (patient_id,))
+    c.execute("UPDATE patients SET name='[deleted]', phone=NULL WHERE id=?", (patient_id,))
+    core.audit(c, actor, "patient_data_deleted", patient_id, f"{len(recs)} recordings")
+    c.commit()
+    return {"patient_id": patient_id, "recordings_deleted": len(recs)}
