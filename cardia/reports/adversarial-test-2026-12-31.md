@@ -71,3 +71,21 @@ out-of-envelope scoring must close before any pilot. Not clinical validation.
 - Route-role shadowing fixed (clinician reopen/release/consent).
 Remaining: /clinician shell role, app-level tenant isolation, protocol
 DRAFT, prospective validation, PPB/DHA/DPIA. Not clinical validation.
+
+## Round: governance hold/release/reopen (real AFib/normal traces)
+Found and fixed, each with regression test:
+1. CRITICAL replay bypass: idempotent replay with urgent symptoms overwrote
+   on_hold_governance -> awaiting_clinician; release then impossible and a
+   definitive decision + referral succeeded on an unscored held trace.
+   Replay now preserves hold; clinician_decision refuses held band in any state.
+2. Tenant leak/loss: tasks created by release/decision/reopen were stamped
+   default tenant (clinic queue empty, default queue saw them). _task now
+   stamps tenant from recording/patient at creation, audit included.
+3. Release parity: low-band release skipped 1-in-20 audit sampling and
+   high-risk repeat +2/+4 that ingest creates. Now applied on release.
+4. Release eligibility: under-age/known-AFib/pacemaker now governance-hold
+   reasons, so release cannot bypass validated-population eligibility.
+5. Reopen required no previous decision (closed_routine reopened with
+   previous_label=None). Now requires an outcome to correct.
+6. set_consent invalid status raised AssertionError; now InputError.
+Suite: 134 passed. Locked thresholds 0.05/0.05/0.15 untouched.

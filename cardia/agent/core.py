@@ -138,6 +138,14 @@ def audit(c, actor, action, entity, detail="", tenant_id=None):
     # Tamper-evident chain: each entry hashes the previous entry hash +
     # its own fields. Legacy rows (pre-chain) stay unchained and are
     # reported by the verifier, never silently backfilled.
+    # Serialize chain append: take write lock before reading prev hash,
+    # else concurrent writers fork the chain (found 2026-12-31 probe:
+    # 3 breaks / 40 concurrent writes). If caller already holds a write
+    # transaction on this connection, BEGIN fails and lock is already ours.
+    try:
+        c.execute("BEGIN IMMEDIATE")
+    except Exception:
+        pass
     prev = c.execute("SELECT entry_hash FROM audit WHERE entry_hash IS NOT NULL "
                      "ORDER BY id DESC LIMIT 1").fetchone()
     prev_hash = prev["entry_hash"] if prev else "GENESIS"

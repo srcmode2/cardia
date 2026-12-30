@@ -328,3 +328,15 @@ def test_release_cannot_bypass_eligibility():
     clinical.set_consent(pid, "granted", "v1", "worker1")
     with pytest.raises(core.InputError):  # under validated age: still held
         core.release_governance_hold(r["recording_id"])
+
+def test_concurrent_audit_chain_no_fork():
+    from concurrent.futures import ThreadPoolExecutor
+    pid = _patient()
+    def w(i):
+        c = core.db(); core.audit(c, f"actor{i}", "note", pid, f"e{i}")
+        c.commit(); c.close()
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(w, range(40)))
+    from . import integrity
+    v = integrity.verify()
+    assert v["audit_chain_breaks"] == 0, v
