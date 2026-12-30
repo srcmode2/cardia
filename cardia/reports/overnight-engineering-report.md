@@ -287,3 +287,26 @@ max_seconds bounded (0,600] (was unbounded: 9.2M-sample read).
 Concurrency verified: 20 concurrent acknowledgers 1 winner/19 replays/
 1 audit row; consent grant/withdraw race ends safe, notification never
 resurrected after withdrawal. Locked thresholds untouched.
+
+## Batch 2026-12-31 notification terminal states + acquisition robustness
+Late notification_failed on a consent-cancelled notification resurrected it
+to failed_retry_pending; cancelled_consent is now terminal. Dispatch
+rechecks consent after atomic claim, immediately before send; stale-claim
+recovery tenant-scoped; provider message id cleaned/capped.
+classify_acquisition no longer crashes on non-numeric samples and rejects
+bool/NaN fs. Locked thresholds untouched, real data only.
+
+## Batch 2026-12-31 provenance + bounded views + fresh 750
+- Fresh CinC offset 750 (n=100; AFib/Noisy exhausted): Normal 35 low/
+  1 borderline/3 high/11 unreadable; Other 38 low/4 borderline/5 high/
+  3 unreadable. Integrity 0, audit breaks 0. Locked thresholds.
+- Adversarial/consistency: provenance thresholds_locked now derived from
+  recorded inference columns, not current protocol (history cannot be
+  redressed); unresolved/timeline/alert-aggregation responses capped
+  with totals + truncated flags (count/overdue are totals, not page);
+  corrupt recording detail JSON no longer 500s timeline.
+- Research wide check: ESC2024 opportunistic >=65, systematic >=75 or
+  >=65+stroke-risk, >=30s ECG physician confirmation; USPSTF Grade I.
+  Consistent with intended-use doc (targeted >=65, >=30s preferred,
+  physician reference). Sources: PMC12258508, PMC13721880.
+Suite 182 passed solo at batch end. Register 30/17/3 honest.

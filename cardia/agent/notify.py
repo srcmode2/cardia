@@ -41,7 +41,8 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
     c = core.db(); _ensure(c)
     # recover stale claims (dispatcher died mid-send) after 10 min
     c.execute("""UPDATE notifications SET state='failed_retry_pending'
-                 WHERE state='sending' AND updated<?""", (time.time()-600,))
+                 WHERE tenant_id=? AND state='sending' AND updated<?""",
+              (tenant_id, time.time()-600))
     c.commit()
     limit = max(1, min(int(limit), 500))
     # consent rechecked at dispatch: withdrawal after queueing must
@@ -74,6 +75,19 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
         if cur.rowcount != 1:
             skipped.append({"notification_id": n["id"], "reason": "claimed_by_other_dispatcher"})
             continue
+        # Consent rechecked after claim, immediately before send:
+        # withdrawal racing the dispatcher must not send.
+        consent = c.execute(
+            "SELECT consent_status FROM patients WHERE id=?",
+            (n["patient_id"],)).fetchone()
+        if not consent or (consent["consent_status"] or "unknown") != "granted":
+            c.execute("""UPDATE notifications SET state='cancelled_consent',
+                         updated=? WHERE id=? AND state='sending'""",
+                      (time.time(), n["id"]))
+            c.commit()
+            skipped.append({"notification_id": n["id"],
+                            "reason": "consent_not_granted_at_dispatch"})
+            continue
         dest = core._dec(n["phone"])
         if not dest:
             failed.append(notification_failed(n["id"], "no destination on record", actor))
@@ -85,12 +99,13 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
         except Exception as e:  # provider failure: retry-bounded, visible
             failed.append(notification_failed(n["id"], f"{type(e).__name__}", actor))
             continue
+        mid = core._audit_clean(str(mid), 128)
         c.execute("""UPDATE notifications SET state='sent', provider_message_id=?,
                      updated=? WHERE id=? AND state='sending'""",
-                  (str(mid), time.time(), n["id"]))
+                  (mid, time.time(), n["id"]))
         core.audit(c, actor, "notification_sent", n["id"], n["channel"])
         c.commit()
-        sent.append({"notification_id": n["id"], "provider_message_id": str(mid)})
+        sent.append({"notification_id": n["id"], "provider_message_id": mid})
     return {"sent": sent, "failed": failed, "skipped_no_provider": skipped,
             "configured_channels": configured_channels(),
             "note": "sent = provider accepted; delivery/clinical closure not implied"}

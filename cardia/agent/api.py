@@ -265,13 +265,13 @@ def clinician_workspace():
 
 
 @app.get("/patients/{pid}/timeline")
-def timeline(pid: str, request: Request):
+def timeline(pid: str, request: Request, limit: int = 1000):
     tenant = getattr(request.state, "tenant", "default")
     c = core.db()
     p = c.execute("SELECT tenant_id FROM patients WHERE id=?", (pid,)).fetchone()
     if not p or (p["tenant_id"] or "default") != tenant:
         raise HTTPException(404, "unknown patient")
-    return clinical.patient_timeline(pid)
+    return clinical.patient_timeline(pid, limit=limit)
 
 @app.get("/recordings/{rid}/provenance")
 def provenance(rid: str, request: Request):
@@ -281,8 +281,8 @@ def provenance(rid: str, request: Request):
         raise HTTPException(404, str(e))
 
 @app.get("/programme/unresolved")
-def unresolved(request: Request):
-    return clinical.unresolved_findings(getattr(request.state, "tenant", "default"))
+def unresolved(request: Request, limit: int = 500):
+    return clinical.unresolved_findings(getattr(request.state, "tenant", "default"), limit=limit)
 
 @app.get("/programme/disagreement")
 def disagreement(request: Request):

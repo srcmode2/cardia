@@ -356,7 +356,13 @@ def episode_transition(current, nxt):
         raise core.InputError(f"illegal episode transition {current} -> {nxt}")
     return {"from": current, "to": nxt, "at": time.time()}
 
-def patient_timeline(patient_id):
+def _detail_model_version(detail):
+    try:
+        return json.loads(detail).get("model_version") if detail else None
+    except Exception:
+        return None  # corrupt detail must not 500 the timeline
+
+def patient_timeline(patient_id, limit=1000):
     """History that never confuses AI prediction with confirmed diagnosis.
     Every entry is typed: ai_screening | clinician_decision | task | audit."""
     c = core.db(); events = []
@@ -366,7 +372,7 @@ def patient_timeline(patient_id):
         events.append({"type": "governance_hold" if held else "ai_screening",
                        "at": d.get("created"), "recording_id": d["id"],
                        "band": d.get("band"), "score": d.get("afib_score"),
-                       "model_version": (json.loads(d["detail"]).get("model_version") if d.get("detail") else None),
+                       "model_version": _detail_model_version(d.get("detail")),
                        "environment": d.get("environment") or "clinical",
                        "label": ("Held: consent/age incomplete, screening not run" if held
                                  else "Research recording - not a clinical screening result"
@@ -382,7 +388,13 @@ def patient_timeline(patient_id):
     except Exception:
         pass
     events.sort(key=lambda e: e["at"] or 0)
+    limit = max(1, min(int(limit), 5000))
+    total = len(events)
+    if total > limit:
+        events = events[-limit:]  # most recent; truncation never silent
     return {"patient_id": patient_id, "events": events,
+            "events_total": total, "events_returned": len(events),
+            "truncated": total > len(events),
             "rule": "ai_screening entries never overwrite clinician_decision entries"}
 
 def provenance(recording_id, tenant_id="default"):
@@ -402,28 +414,40 @@ def provenance(recording_id, tenant_id="default"):
     d["hashes_match_current_models"] = (
         d["quality_model_sha256"] == core.MODELS["quality"].digest and
         d["afib_model_sha256"] == core.MODELS["afib"].digest)
-    d["thresholds_locked"] = dict(DEFAULT_PROTOCOL["thresholds_locked"])
+    # Recorded at inference, never today's protocol dressed as history.
+    d["thresholds_locked"] = {"quality": d.get("quality_threshold"),
+                              "borderline": d.get("borderline_threshold"),
+                              "high": d.get("high_threshold")}
     return d
 
-def unresolved_findings(tenant_id="default", now=None):
+def unresolved_findings(tenant_id="default", now=None, limit=500):
     """Findings not yet clinically closed: high/borderline/unreadable
     without clinician decision, plus open referral/treatment tasks.
     Age in days so nothing silently ages out."""
     now = now or time.time(); c = core.db()
+    limit = max(1, min(int(limit), 5000))
+    base = """FROM recordings r LEFT JOIN outcomes o ON o.recording_id=r.id
+        WHERE r.tenant_id=? AND COALESCE(r.environment,'clinical')='clinical' AND r.state NOT IN ('closed_routine','closed_not_afib','in_care')"""
+    total = c.execute(f"SELECT COUNT(*) n {base}", (tenant_id,)).fetchone()["n"]
+    overdue_total = c.execute(
+        f"""SELECT COUNT(*) n {base} AND EXISTS (SELECT 1 FROM tasks t
+            WHERE t.recording_id=r.id AND t.state='open' AND t.due<?)""",
+        (tenant_id, now)).fetchone()["n"]
     rows = c.execute("""SELECT r.id recording_id, r.patient_id, r.band,
         r.afib_score, r.state, r.created, r.site,
         (SELECT COUNT(*) FROM tasks t WHERE t.recording_id=r.id AND t.state='open') open_tasks,
         (SELECT MIN(t.due) FROM tasks t WHERE t.recording_id=r.id AND t.state='open') earliest_due
         FROM recordings r LEFT JOIN outcomes o ON o.recording_id=r.id
         WHERE r.tenant_id=? AND COALESCE(r.environment,'clinical')='clinical' AND r.state NOT IN ('closed_routine','closed_not_afib','in_care')
-        ORDER BY r.created""", (tenant_id,)).fetchall()
+        ORDER BY r.created LIMIT ?""", (tenant_id, limit)).fetchall()
     out = []
     for r in rows:
         d = dict(r); d["age_days"] = round((now - d["created"]) / 86400, 2)
         d["overdue"] = bool(d["earliest_due"] and d["earliest_due"] < now)
         out.append(d)
-    return {"tenant": tenant_id, "unresolved": out, "count": len(out),
-            "overdue_count": sum(d["overdue"] for d in out)}
+    return {"tenant": tenant_id, "unresolved": out, "count": total,
+            "returned": len(out), "truncated": total > len(out),
+            "overdue_count": overdue_total}
 
 def disagreement_report(tenant_id="default"):
     """Clinician vs AI band: disagreement is signal, never hidden.
@@ -574,10 +598,14 @@ def classify_acquisition(samples, fs, band=None):
     """Distinct failure conditions, distinct workflow responses.
     unsupported_format / incomplete / unreadable / ambiguous / valid."""
     import numpy as _np
-    if not isinstance(fs, (int, float)) or not (50 <= fs <= 2000):
+    if type(fs) not in (int, float) or not (50 <= fs <= 2000):
         return {"class": "unsupported_format", "action": "reject: unsupported sampling rate",
                 "score_allowed": False}
-    x = _np.asarray(samples, dtype=float)
+    try:
+        x = _np.asarray(samples, dtype=float)
+    except (TypeError, ValueError):
+        return {"class": "unsupported_format", "action": "reject: non-numeric samples",
+                "score_allowed": False}
     if x.ndim != 1:
         return {"class": "unsupported_format", "action": "reject: not single-lead 1-D",
                 "score_allowed": False}
@@ -620,7 +648,7 @@ def notification_failed(notification_id, error, actor="system"):
     n = c.execute("SELECT * FROM notifications WHERE id=?", (notification_id,)).fetchone()
     if not n:
         c.rollback(); raise ValueError("unknown notification")
-    if n["state"] in ("sent", "failed_escalated"):
+    if n["state"] in ("sent", "failed_escalated", "cancelled_consent"):
         # terminal: late/duplicate failure reports must not resurrect
         c.rollback()
         return {"notification_id": notification_id, "state": n["state"],

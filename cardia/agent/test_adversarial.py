@@ -877,3 +877,44 @@ def test_boundaries_double_release_reopen_delete_aftermath():
 
 def _patient_age(age):
     return core.add_patient("Adv", age, consent_status="granted")
+
+def test_cancelled_notification_not_resurrected_and_classify_robust():
+    pid = core.add_patient("Notify Cancel", 70, phone="+254700000009",
+                           consent_status="granted", consent_version="v1")
+    n = clinical.queue_notification(pid, "appointment_reminder",
+                                    when="tomorrow", clinic="Clinic")
+    clinical.set_consent(pid, "withdrawn", "v1", "nurse")
+    out = clinical.notification_failed(n["notification_id"], "late failure")
+    assert out["state"] == "cancelled_consent"
+    row = core.db().execute("SELECT state FROM notifications WHERE id=?",
+                            (n["notification_id"],)).fetchone()
+    assert row[0] == "cancelled_consent"
+    for samples, fs in ((["a"] * 2000, 300), ("abc", 300),
+                        ([0.1] * 2000, True), ([0.1] * 2000, float("nan"))):
+        assert clinical.classify_acquisition(samples, fs)["score_allowed"] is False
+
+def test_provenance_thresholds_are_recorded_not_current():
+    pid = _patient(); r = clinical.ingest_with_safety(pid, AFIB, 300)
+    prov = clinical.provenance(r["recording_id"])
+    assert prov["thresholds_locked"] == {"quality": 0.05, "borderline": 0.05, "high": 0.15}
+    c = core.db()
+    c.execute("UPDATE inference_provenance SET high_threshold=0.99 WHERE recording_id=?",
+              (r["recording_id"],)); c.commit()
+    # History must show what was recorded, not today's locked protocol.
+    assert clinical.provenance(r["recording_id"])["thresholds_locked"]["high"] == 0.99
+
+def test_unbounded_views_capped_with_totals():
+    pid = _patient()
+    for _ in range(3):
+        clinical.ingest_with_safety(pid, AFIB, 300)
+    un = clinical.unresolved_findings(limit=2)
+    assert un["count"] == 3 and un["returned"] == 2 and un["truncated"] is True
+    assert clinical.unresolved_findings(limit=-5)["returned"] == 1  # clamp, not unlimited
+    tl = clinical.patient_timeline(pid, limit=2)
+    assert tl["events_total"] == 3 and tl["events_returned"] == 2 and tl["truncated"] is True
+    agg = core.alert_aggregation(per_patient_limit=1)
+    assert agg["per_patient_total"] == 1 and len(agg["per_patient"]) == 1
+    # corrupt detail JSON must not 500 the timeline
+    c = core.db()
+    c.execute("UPDATE recordings SET detail='{corrupt' WHERE patient_id=?", (pid,)); c.commit()
+    assert clinical.patient_timeline(pid)["events"][0]["model_version"] is None

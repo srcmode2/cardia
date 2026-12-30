@@ -921,7 +921,7 @@ def patient_alert_summary(patient_id, tenant_id=None):
             "note": "windows are recordings, not independent patients; "
                     "alert concentration per patient is the operational unit"}
 
-def alert_aggregation(tenant_id=None):
+def alert_aggregation(tenant_id=None, per_patient_limit=100):
     """Programme view: per-patient windows/alerts + concentration shares.
     MIT-BIH: 23/41 non-AF records had >=1 high window, 11/41 >=5 — this
     view makes that flood visible before it reaches the queue."""
@@ -944,7 +944,9 @@ def alert_aggregation(tenant_id=None):
         "patients_with_5plus_alerts": sum(p["alerts_high"] >= 5 for p in patients),
         "max_alerts_one_patient": max((p["alerts_high"] for p in patients), default=0),
         "top_patient_alert_share": share(1), "top5_patient_alert_share": share(5),
-        "per_patient": patients,
+        "per_patient": patients[:max(1, min(int(per_patient_limit), 1000))],
+        "per_patient_total": len(patients),
+        "per_patient_truncated": len(patients) > max(1, min(int(per_patient_limit), 1000)),
         "note": "concentration shares are of high-band alerts; a high share "
                 "means review capacity should target those patients first, "
                 "not that alerts are false",
