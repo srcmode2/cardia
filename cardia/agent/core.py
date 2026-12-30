@@ -273,10 +273,10 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, e
                res.get("afib_score"), res["band"], res.get("heart_rate_bpm"),
                state, json.dumps(res), now, now, environment, MODEL_VERSION, PROTOCOL_VERSION))
     raw = np.asarray(samples, dtype=np.float32).tobytes()
-    c.execute("INSERT INTO waveforms VALUES(?,?,?,?)",
+    c.execute("INSERT INTO waveforms(recording_id,fs,sha256,compressed) VALUES(?,?,?,?)",
               (rid, fs, hashlib.sha256(raw).hexdigest(), zlib.compress(raw, 6)))
     if idempotency_key:
-        c.execute("INSERT INTO idempotency VALUES(?,?,?,?)",
+        c.execute("INSERT INTO idempotency(patient_id,key,payload_hash,recording_id) VALUES(?,?,?,?)",
                   (patient_id, idempotency_key, payload_hash, rid))
     c.execute("INSERT OR REPLACE INTO inference_provenance VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (rid, MODEL_VERSION, MODELS["quality"].digest, MODELS["afib"].digest,

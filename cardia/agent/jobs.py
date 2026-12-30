@@ -16,7 +16,7 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
     payload = {"patient_id": patient_id, "samples": samples, "fs": fs,
                "symptoms": symptoms, "tenant_id": tenant_id,
                "idempotency_key": idempotency_key or jid}
-    c.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?,?,?)",
+    c.execute("INSERT INTO jobs(id,kind,payload,state,attempts,max_attempts,last_error,result,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)",
               (jid, "ingest", json.dumps(payload), "pending", 0, 3, None, None,
                time.time(), time.time()))
     c.commit(); return {"job_id": jid, "state": "pending"}

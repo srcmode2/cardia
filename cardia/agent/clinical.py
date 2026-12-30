@@ -353,7 +353,7 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
     if not destination: raise core.InputError("destination required, not invented")
     rid = _uuid.uuid4().hex[:12]; now = time.time()
     hist = [{"state": "pending", "at": now}]
-    c.execute("INSERT INTO referrals VALUES(?,?,?,?,?,?,?,?,?,?)",
+    c.execute("INSERT INTO referrals(id,recording_id,patient_id,tenant_id,destination,state,due,created,updated,history) VALUES(?,?,?,?,?,?,?,?,?,?)",
               (rid, recording_id, rec["patient_id"], tenant_id, destination,
                "pending", now + due_days*86400, now, now, json.dumps(hist)))
     core.audit(c, "agent", "referral_created", rid, destination); c.commit()
@@ -413,7 +413,7 @@ def queue_notification(patient_id, template, channel="sms", tenant_id="default",
         raise core.InputError("cross-tenant notification denied")
     msg = render_message(template, channel=channel, **vars)
     nid = _uuid.uuid4().hex[:12]; now = time.time()
-    c.execute("INSERT INTO notifications VALUES(?,?,?,?,?,?,?,?,?)",
+    c.execute("INSERT INTO notifications(id,patient_id,tenant_id,channel,template,body,state,created,updated) VALUES(?,?,?,?,?,?,?,?,?)",
               (nid, patient_id, tenant_id, channel, template, msg["body"],
                "queued_no_provider", now, now))
     core.audit(c, "agent", "notification_queued", nid, template); c.commit()
