@@ -41,6 +41,7 @@ ROUTE_ROLES = [
     ("GET", "/patients/", {"clinician", "admin"}),
     ("GET", "/programme/", {"clinician", "readonly", "admin"}),
     ("POST", "/referrals", {"clinician", "admin"}),
+    ("POST", "/release-hold", {"clinician", "admin"}),
 ]
 _hits = defaultdict(deque)
 
@@ -79,6 +80,8 @@ class Patient(BaseModel):
     sex: Optional[str] = None
     phone: Optional[str] = None
     risk: Optional[dict] = None
+    consent_status: str = "unknown"
+    consent_version: Optional[str] = None
 
 class Recording(BaseModel):
     model_config = {"extra": "forbid"}
@@ -100,7 +103,7 @@ class Decision(BaseModel):
 @app.post("/patients", status_code=201)
 def create_patient(p: Patient, request: Request):
     try:
-        return {"patient_id": core.add_patient(p.name, p.age, p.sex, p.phone, p.risk, tenant_id=getattr(request.state, "tenant", "default"))}
+        return {"patient_id": core.add_patient(p.name, p.age, p.sex, p.phone, p.risk, tenant_id=getattr(request.state, "tenant", "default"), consent_status=p.consent_status, consent_version=p.consent_version)}
     except core.InputError as e:
         raise HTTPException(422, str(e))
 
@@ -237,6 +240,21 @@ def create_referral(r: Referral, request: Request):
     try:
         return clinical.create_referral(r.recording_id, r.destination, r.due_days,
                                         getattr(request.state, "tenant", "default"))
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
+@app.post("/recordings/{rid}/release-hold")
+def release_hold(rid: str, request: Request):
+    tenant = getattr(request.state, "tenant", "default")
+    c = core.db()
+    rec = c.execute("SELECT tenant_id FROM recordings WHERE id=?", (rid,)).fetchone()
+    if not rec or (rec["tenant_id"] or "default") != tenant:
+        raise HTTPException(404, "unknown recording")
+    try:
+        return core.release_governance_hold(rid, actor=getattr(request.state, "actor", "clinician"))
     except core.InputError as e:
         raise HTTPException(422, str(e))
     except ValueError as e:

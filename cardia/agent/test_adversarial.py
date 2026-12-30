@@ -1,13 +1,14 @@
 """Adversarial regressions 2026-12-31, real PhysioNet traces only."""
 import os, numpy as np, pytest
-os.environ.setdefault("CARDIA_DB", "/tmp/cardia_adv_test.db")
+import tempfile
+os.environ["CARDIA_DB"] = tempfile.mktemp(suffix=".db")
 from . import core, clinical
 
 AFIB = list(np.loadtxt("data/ecg_afib_real.csv", delimiter=",", skiprows=1))
 NORM = list(np.loadtxt("data/ecg_normal_real.csv", delimiter=",", skiprows=1))
 
 def _patient(tenant="default"):
-    return core.add_patient("Adv", 70, tenant_id=tenant)
+    return core.add_patient("Adv", 70, tenant_id=tenant, consent_status="granted")
 
 def test_tenant_patient_ingest_and_isolation():
     pid = _patient("clinicA")
@@ -67,3 +68,38 @@ def test_idempotency_fs_and_waveform_tamper_and_low_fs():
     finally:
         c.execute("UPDATE waveforms SET compressed=? WHERE recording_id=?",
                   (orig, r["recording_id"])); c.commit()
+
+def test_consent_unknown_holds_not_scores_then_release():
+    pid = core.add_patient("No Consent Yet", 70)  # consent unknown
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    assert r["band"] == "held" and r["state"] == "on_hold_governance"
+    assert r["afib_score"] is None and r["quality_score"] is None
+    assert any("consent" in x for x in r["governance_hold"])
+    c = core.db()
+    assert c.execute("SELECT COUNT(*) FROM inference_provenance WHERE recording_id=?",
+                     (r["recording_id"],)).fetchone()[0] == 0  # no inference ran
+    assert c.execute("SELECT COUNT(*) FROM tasks WHERE recording_id=? AND kind='governance_hold' AND state='open'",
+                     (r["recording_id"],)).fetchone()[0] == 1
+    with pytest.raises(core.InputError):
+        core.release_governance_hold(r["recording_id"])  # still no consent
+    clinical.set_consent(pid, "granted", "v1", "worker1")
+    out = core.release_governance_hold(r["recording_id"], actor="dr-test")
+    assert out["band"] == "high" and out["state"] == "awaiting_clinician"
+    assert c.execute("SELECT COUNT(*) FROM inference_provenance WHERE recording_id=?",
+                     (r["recording_id"],)).fetchone()[0] == 1
+
+def test_age_unknown_holds_even_with_consent():
+    pid = core.add_patient("Age Unknown", None, consent_status="granted")
+    r = clinical.ingest_with_safety(pid, AFIB, 300, symptoms={"syncope": True})
+    assert r["band"] == "held" and r["state"] == "on_hold_governance"
+    assert any("age" in x for x in r["governance_hold"])
+    # urgent symptoms still escalate; hold state not overwritten
+    assert r.get("urgent_escalation")
+    c = core.db()
+    assert c.execute("SELECT state FROM recordings WHERE id=?",
+                     (r["recording_id"],)).fetchone()[0] == "on_hold_governance"
+
+def test_research_env_not_governance_held():
+    pid = core.add_patient("Research Subject", None)  # own approvals govern
+    r = clinical.ingest_with_safety(pid, AFIB, 300, environment="research")
+    assert r["band"] == "high"

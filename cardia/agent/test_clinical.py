@@ -8,7 +8,7 @@ def load(n): return loadmat(f"data/training2017/{n}.mat")["val"][0].astype(float
 
 @pytest.fixture(scope="module")
 def pid(): return core.add_patient("Safety Test", age=78, sex="F",
-                                  risk={"hypertension": True, "prior_stroke": True})
+                                  risk={"hypertension": True, "prior_stroke": True}, consent_status="granted")
 
 def test_urgent_symptom_not_suppressed_by_low_score(pid):
     r = clinical.ingest_with_safety(pid, load("A00001"), 300,

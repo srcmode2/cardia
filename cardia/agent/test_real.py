@@ -9,7 +9,7 @@ def load(name):
     return loadmat(f"data/training2017/{name}.mat")["val"][0].astype(float).tolist()
 
 pid = core.add_patient("Test Patient (real-record test)", age=72,
-                       risk={"hypertension": True})
+                       risk={"hypertension": True}, consent_status="granted")
 for name, truth in [("A00001", "Normal"), ("A00004", "AFib"),
                     ("A00008", "Other"), ("A00022", "Noisy")]:
     r = core.ingest(pid, load(name), 300, source=f"CinC2017/{name}")

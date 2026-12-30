@@ -13,7 +13,7 @@ def load(name):
 
 @pytest.fixture(scope="module")
 def pid():
-    return core.add_patient("Suite Patient", age=72, risk={"hypertension": True})
+    return core.add_patient("Suite Patient", age=72, risk={"hypertension": True}, consent_status="granted")
 
 def test_normal_record_low(pid):
     r = core.ingest(pid, load("A00001"), 300, source="CinC2017/A00001")
@@ -110,7 +110,7 @@ def test_low_band_safety_gate(pid):
     assert r["safety_flags"] and r["state"] == "awaiting_clinician"
 
 def test_scoped_idempotency_no_cross_patient_leak(pid):
-    other = core.add_patient("Other Patient", age=70)
+    other = core.add_patient("Other Patient", age=70, consent_status="granted")
     a = core.ingest(pid, load("A00001"), 300, idempotency_key="shared-key")
     b = core.ingest(other, load("A00004"), 300, idempotency_key="shared-key")
     assert a["recording_id"] != b["recording_id"]

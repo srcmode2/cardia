@@ -69,8 +69,9 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
                    " (independent of screening score; facility escalation protocol applies)")
         c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='urgent_symptom_review'",
                   (tenant_id, rid))
-        c.execute("UPDATE recordings SET state='awaiting_clinician' WHERE id=?", (rid,))
-        res["state"] = "awaiting_clinician"
+        if res["band"] != "held":  # governance hold state is not overwritten
+            c.execute("UPDATE recordings SET state='awaiting_clinician' WHERE id=?", (rid,))
+            res["state"] = "awaiting_clinician"
         res["urgent_escalation"] = urgent
     # Task 03: reproducible 1-in-20 low-band audit sampling
     if environment == "clinical" and res["band"] == "low" and int(hashlib.sha256(rid.encode()).hexdigest(), 16) % DEFAULT_PROTOCOL["low_band_audit_every"] == 0:

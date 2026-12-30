@@ -170,15 +170,17 @@ def phone_hash(phone):
     return "sha256:" + hashlib.sha256(norm.encode()).hexdigest()
 
 RISK_KEYS = ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular")
-def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='default'):
+def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='default', consent_status='unknown', consent_version=None):
     risk = risk or {}
     for k, v in risk.items():
         if k not in RISK_KEYS or not isinstance(v, bool):
             raise InputError(f"risk.{k} must be a boolean among {RISK_KEYS}")
+    if consent_status not in ("granted", "declined", "withdrawn", "unknown"):
+        raise InputError("consent_status must be granted/declined/withdrawn/unknown")
     c = db(); pid = uuid.uuid4().hex[:12]
-    c.execute("INSERT INTO patients(id,name,age,sex,phone,risk,created,phone_hash,tenant_id) VALUES(?,?,?,?,?,?,?,?,?)",
+    c.execute("INSERT INTO patients(id,name,age,sex,phone,risk,created,phone_hash,tenant_id,consent_status,consent_version) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
               (pid, _enc(name), age, sex, _enc(phone), json.dumps(risk or {}), time.time(),
-               phone_hash(phone), tenant_id))
+               phone_hash(phone), tenant_id, consent_status, consent_version))
     audit(c, "agent", "patient_added", pid, "")  # no PHI in audit
     c.commit()
     return pid
@@ -241,6 +243,49 @@ def analyze(samples, fs=300):
                        "borderline": "clinician review; repeat recording",
                        "low": "routine; re-screen per program schedule"}[band]}
 
+def governance_hold_reasons(patient, environment):
+    """Clinical screening requires granted consent AND known age.
+    Unknown is not consent and not adult: hold, never screen silently.
+    Research/development are governed by their own approvals, not this gate."""
+    if environment != "clinical":
+        return []
+    reasons = []
+    if (patient["consent_status"] or "unknown") != "granted":
+        reasons.append(f"consent_status={patient['consent_status'] or 'unknown'} (granted required)")
+    if patient["age"] is None:
+        reasons.append("age unknown (validated population is adults; age required)")
+    return reasons
+
+def _pathway_tasks(c, rid, patient_id, patient, res, safety, now):
+    """Autonomous next step for a scored clinical recording. Returns state."""
+    state = {"unreadable": "awaiting_rerecord", "low": "closed_routine",
+             "borderline": "awaiting_clinician", "high": "awaiting_clinician"}[res["band"]]
+    if safety and state == "closed_routine":
+        state = "awaiting_clinician"
+    prio = risk_weight(patient) * (3 if res["band"] == "high" else 2 if res["band"] == "borderline" else 1)
+    if safety and res["band"] in ("low", "unreadable"):
+        state = "awaiting_clinician"
+        _task(c, rid, patient_id, "clinician_confirm", max(prio, 4.0), now + 86400,
+              "Safety gate: " + "; ".join(safety) + " \u2014 clinician review")
+    if res["band"] == "unreadable":
+        fails = c.execute("SELECT COUNT(*) n FROM recordings WHERE patient_id=? AND band='unreadable'",
+                          (patient_id,)).fetchone()["n"]
+        if fails >= DEFAULT_PROTOCOL["repeated_unreadable_threshold"]:
+            _task(c, rid, patient_id, "clinician_confirm", max(prio, 4.0), now + 86400,
+                  "Repeated unreadable traces: clinician/operator review, alternative ECG route (12-lead)")
+        else:
+            _task(c, rid, patient_id, "rerecord", prio, now + 86400, res["action"])
+    elif res["band"] in ("high", "borderline"):
+        sla_h = DEFAULT_PROTOCOL["review_sla_hours"][res["band"]]
+        _task(c, rid, patient_id, "clinician_confirm", prio,
+              now + sla_h*3600, res["action"])
+        if res["band"] == "borderline":
+            for d in DEFAULT_PROTOCOL["repeat_days_borderline"]:
+                _task(c, rid, patient_id, "repeat_recording", prio,
+                      now + d*86400, f"Repeat ECG day +{d} (borderline protocol)")
+    return state
+
+
 def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, environment="clinical"):
     """Agent intake: analyze, set state, create the next task autonomously.
     Idempotency: same key returns the original recording, never duplicates."""
@@ -264,6 +309,35 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, e
             return {"recording_id": rec["id"], "state": rec["state"],
                     **json.loads(rec["detail"]), "idempotent_replay": True}
     rid = uuid.uuid4().hex[:12]
+    hold = governance_hold_reasons(patient, environment)
+    if hold:
+        # Store waveform for later release; do NOT score. No band, no
+        # AFib/quality score, no inference provenance (none ran).
+        validate_recording(samples, fs)
+        res = {"band": "held", "afib_score": None, "quality_score": None,
+               "state": "on_hold_governance", "governance_hold": hold,
+               "action": "obtain granted consent and/or record age, then release hold",
+               "model_version": MODEL_VERSION, "protocol_version": PROTOCOL_VERSION,
+               "preprocessing_version": PREPROCESSING_VERSION,
+               "thresholds_locked": dict(DEFAULT_PROTOCOL["thresholds_locked"]),
+               "environment": environment,
+               "validation_report": "docs/model-card-and-validation-report.md",
+               "safety_flags": []}
+        c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                  (rid, patient_id, source, fs, len(samples), None, None,
+                   "held", None, "on_hold_governance", json.dumps(res), now, now,
+                   environment, MODEL_VERSION, PROTOCOL_VERSION))
+        raw = np.asarray(samples, dtype=np.float32).tobytes()
+        c.execute("INSERT INTO waveforms(recording_id,fs,sha256,compressed) VALUES(?,?,?,?)",
+                  (rid, fs, hashlib.sha256(raw).hexdigest(), zlib.compress(raw, 6)))
+        if idempotency_key:
+            c.execute("INSERT INTO idempotency(patient_id,key,payload_hash,recording_id) VALUES(?,?,?,?)",
+                      (patient_id, idempotency_key, payload_hash, rid))
+        audit(c, "agent", "governance_hold", rid, "; ".join(hold))
+        _task(c, rid, patient_id, "governance_hold", 3.0, now + 86400,
+              "Governance hold, screening not run: " + "; ".join(hold))
+        c.commit()
+        return {"recording_id": rid, **res}
     res = analyze(samples, fs)
     rhy = res.pop("_rhy", None)
     res["model_version"] = MODEL_VERSION
@@ -307,31 +381,63 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, e
     if environment != "clinical":
         c.commit()
         return {"recording_id": rid, "state": state, **res}
-    prio = risk_weight(patient) * (3 if res["band"] == "high" else 2 if res["band"] == "borderline" else 1)
-    if safety and res["band"] in ("low", "unreadable"):
-        state = "awaiting_clinician"
-        c.execute("UPDATE recordings SET state=? WHERE id=?", (state, rid))
-        _task(c, rid, patient_id, "clinician_confirm", max(prio, 4.0), now + 86400,
-              "Safety gate: " + "; ".join(safety) + " — clinician review")
-    if res["band"] == "unreadable":
-        fails = c.execute("SELECT COUNT(*) n FROM recordings WHERE patient_id=? AND band='unreadable'",
-                          (patient_id,)).fetchone()["n"]
-        if fails >= DEFAULT_PROTOCOL["repeated_unreadable_threshold"]:
-            _task(c, rid, patient_id, "clinician_confirm", max(prio, 4.0), now + 86400,
-                  "Repeated unreadable traces: clinician/operator review, alternative ECG route (12-lead)")
-        else:
-            _task(c, rid, patient_id, "rerecord", prio, now + 86400, res["action"])
-    elif res["band"] in ("high", "borderline"):
-        sla_h = DEFAULT_PROTOCOL["review_sla_hours"][res["band"]]
-        _task(c, rid, patient_id, "clinician_confirm", prio,
-              now + sla_h*3600, res["action"])
-        if res["band"] == "borderline":
-            # repeat protocol: paroxysmal AFib hides in single snapshots
-            for d in DEFAULT_PROTOCOL["repeat_days_borderline"]:
-                _task(c, rid, patient_id, "repeat_recording", prio,
-                      now + d*86400, f"Repeat ECG day +{d} (borderline protocol)")
+    state = _pathway_tasks(c, rid, patient_id, patient, res, safety, now)
+    c.execute("UPDATE recordings SET state=? WHERE id=?", (state, rid))
     c.commit()
     return {"recording_id": rid, "state": state, **res}
+
+def release_governance_hold(recording_id, actor="clinician"):
+    """Release a held recording once consent granted + age known.
+    Scores the stored waveform in place: same recording id, full audit.
+    Refuses if governance reasons remain; never bypasses the gate."""
+    c = db(); now = time.time()
+    rec = c.execute("SELECT * FROM recordings WHERE id=?", (recording_id,)).fetchone()
+    if not rec: raise ValueError("unknown recording")
+    if rec["state"] != "on_hold_governance":
+        raise InputError(f"recording is {rec['state']}, not on governance hold")
+    patient = c.execute("SELECT * FROM patients WHERE id=?", (rec["patient_id"],)).fetchone()
+    hold = governance_hold_reasons(patient, rec["environment"] or "clinical")
+    if hold:
+        raise InputError("governance hold remains: " + "; ".join(hold))
+    wf = get_waveform(recording_id)
+    res = analyze(wf["samples"], wf["fs"])
+    rhy = res.pop("_rhy", None)
+    res.update({"model_version": MODEL_VERSION, "protocol_version": PROTOCOL_VERSION,
+                "preprocessing_version": PREPROCESSING_VERSION,
+                "thresholds_locked": dict(DEFAULT_PROTOCOL["thresholds_locked"]),
+                "environment": rec["environment"] or "clinical",
+                "validation_report": "docs/model-card-and-validation-report.md",
+                "governance_hold_released_by": actor})
+    hr = res.get("heart_rate_bpm") or 0
+    qrs_w = (rhy or {}).get("qrs_width_s", 0)
+    safety = []
+    lo, hi = DEFAULT_PROTOCOL["low_band_safety_hr_bpm"]
+    if hr and (hr > hi or hr < lo): safety.append(f"heart rate {hr:.0f} bpm outside {lo}-{hi}")
+    if qrs_w and qrs_w > DEFAULT_PROTOCOL["wide_qrs_s"]: safety.append(f"wide QRS {qrs_w*1000:.0f} ms")
+    fs_lo, fs_hi = DEFAULT_PROTOCOL["supported_fs_hz"]
+    if not (fs_lo <= wf["fs"] <= fs_hi): safety.append(f"fs {wf['fs']} outside validated {fs_lo}-{fs_hi} Hz envelope")
+    res["safety_flags"] = safety
+    res["reasoning"] = reason(dict(patient), res, rhy)
+    c.execute("""UPDATE recordings SET quality_score=?, afib_score=?, band=?, hr=?,
+                 detail=?, updated=? WHERE id=?""",
+              (res["quality_score"], res.get("afib_score"), res["band"],
+               res.get("heart_rate_bpm"), json.dumps(res), now, recording_id))
+    payload_hash = hashlib.sha256(
+        np.asarray(wf["samples"], dtype=np.float64).tobytes()
+        + f"|fs={wf['fs']}|env={res['environment']}".encode()).hexdigest()
+    c.execute("INSERT OR REPLACE INTO inference_provenance VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              (recording_id, MODEL_VERSION, MODELS["quality"].digest, MODELS["afib"].digest,
+               META["quality_reject_t"], META["afib_borderline_t"], META["afib_high_t"],
+               payload_hash, wf["fs"], len(wf["samples"]), res["band"],
+               res["quality_score"], res.get("afib_score"), now))
+    c.execute("""UPDATE tasks SET state='done', done=? WHERE recording_id=?
+                 AND kind='governance_hold' AND state='open'""", (now, recording_id))
+    audit(c, actor, "governance_hold_released", recording_id, f"band={res['band']}")
+    state = _pathway_tasks(c, recording_id, rec["patient_id"], patient, res, safety, now)
+    c.execute("UPDATE recordings SET state=? WHERE id=?", (state, recording_id))
+    c.commit()
+    return {"recording_id": recording_id, "state": state, **res}
+
 
 def _task(c, rid, pid, kind, prio, due, detail):
     tid = uuid.uuid4().hex[:12]

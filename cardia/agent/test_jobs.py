@@ -5,7 +5,7 @@ from scipy.io import loadmat
 from agent import core, jobs
 def load(n): return loadmat(f"data/training2017/{n}.mat")["val"][0].astype(float).tolist()
 def test_async_job_and_offline():
-    pid = core.add_patient("Job Test", age=70)
+    pid = core.add_patient("Job Test", age=70, consent_status="granted")
     j = jobs.enqueue_ingest(pid, load("A00004"), 300)
     out = jobs.run_worker_once()
     assert out["state"] == "done"

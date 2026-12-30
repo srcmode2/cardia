@@ -55,7 +55,7 @@ def adversarial_agent(pid):
 # ---------- Agent 2: Clinical pathway agent ----------
 def pathway_agent():
     pid = core.add_patient("Pathway Agent Patient", age=80, sex="M",
-                           risk={"hypertension": True, "diabetes": True})
+                           risk={"hypertension": True, "diabetes": True}, consent_status="granted")
     r = core.ingest(pid, load("A00004").tolist(), 300)
     check("pathway", "high band awaits clinician", r["state"] == "awaiting_clinician")
     check("pathway", "reasoning present with differential",
@@ -117,7 +117,7 @@ def queue_agent():
 
 if __name__ == "__main__":
     pid = core.add_patient("Tester Agent Patient", age=70,
-                           risk={"hypertension": True})
+                           risk={"hypertension": True}, consent_status="granted")
     adversarial_agent(pid)
     pathway_agent()
     load_agent(pid)
