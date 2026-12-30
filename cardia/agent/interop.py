@@ -218,7 +218,7 @@ def intake_bp_cuff(reading):
     _extra = set(reading) - {"systolic", "diastolic", "pulse_bpm",
                              "irregular_pulse", "device"}
     if _extra:
-        raise InteropError(f"cuff reading unknown fields: {sorted(_extra)}")
+        raise InteropError(f"cuff reading unknown fields: {sorted(_extra, key=str)}")
     for k in ("systolic", "diastolic", "pulse_bpm", "irregular_pulse"):
         if k not in reading:
             raise InteropError(f"cuff reading missing {k}")
@@ -267,7 +267,7 @@ def render_message(template_key, channel="sms", locale="en", **vars):
     if locale != "en":
         raise InteropError(f"locale {locale!r} not yet translated - do not "
                            "machine-translate clinical messages")
-    if template_key not in _TEMPLATES:
+    if not isinstance(template_key, str) or template_key not in _TEMPLATES:
         raise InteropError(f"unknown template {template_key!r}")
     # Notify layer passes ref/clinic/when for every template; only
     # variables outside that known set are rejected.
@@ -296,10 +296,12 @@ class DeliveryTracker:
              "delivered": {"read"}, "read": set(),
              "failed": {"queued"}}
     def __init__(self, message_id):
+        if not isinstance(message_id, str) or not message_id or len(message_id) > 128:
+            raise InteropError("message_id must be non-empty text up to 128 chars")
         self.message_id = message_id
         self.state = "queued"; self.retries = 0; self.history = []
     def transition(self, to, at=None):
-        if to not in self._NEXT[self.state]:
+        if not isinstance(to, str) or to not in self._NEXT[self.state]:
             raise InteropError(f"invalid delivery transition {self.state}->{to}")
         if self.state == "failed" and to == "queued":
             self.retries += 1

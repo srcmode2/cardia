@@ -1163,3 +1163,30 @@ def test_provider_channel_canonical_and_referral_text_types():
         {"band": "high", "reasoning": {"assessment": None,
                                        "red_flags": None}})
     assert "not a diagnosis" in letter2
+
+def test_referral_fields_csv_columns_interop_types():
+    from agent.pipeline import parse_csv, referral_letter
+    from agent import interop
+    letter = referral_letter(
+        {"name": "A"}, {"band": "high\nFORGED", "afib_score": "0.9\nF2",
+                        "reasoning": {"stroke_risk": {
+                            "status": "calculated", "score": "2\nF3",
+                            "components": ["htn\nF4"],
+                            "missing_inputs": ["age\nF5"]}}})
+    assert all(not l.startswith(("FORGED", "F2", "F3", "F4", "F5"))
+               for l in letter.splitlines())
+    # underscore numerals are a Python float quirk, not device CSV;
+    # two non-monotonic columns must never silently drop a lead
+    for bad in ("\n".join(["1_0"] * 150),
+                "\n".join(f"{i % 3},{i % 5}" for i in range(150))):
+        with pytest.raises(core.InputError):
+            parse_csv(bad)
+    assert parse_csv("\n".join(f"{i % 3},{i}" for i in range(150)))[:3] == [0, 1, 2]
+    for fn in (lambda: interop.DeliveryTracker({"x": 1}),
+               lambda: interop.DeliveryTracker("m").transition(["sent"]),
+               lambda: interop.render_message(["x"], clinic="C", ref="R"),
+               lambda: interop.intake_bp_cuff(
+                   {"systolic": 120, "diastolic": 80, "pulse_bpm": 70,
+                    "irregular_pulse": True, 1: 2, "x": 3})):
+        with pytest.raises(interop.InteropError):
+            fn()

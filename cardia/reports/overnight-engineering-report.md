@@ -577,3 +577,30 @@ regardless of size; KMPDC facility registration requires ODPC
 certificate from Jan 2025. Vendor/clinic controller-processor
 roles + DPIA remain pilot gates. Locked thresholds untouched.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh 2700/2750 + referral/CSV/interop type safety; suite 210
+Fresh 2700: Normal 41 low/0 bord/0 high/9 unrd. 2750: Normal
+45/0/1 high/4 unrd. Integrity 0, breaks 0. Other/AFib/Noisy
+exhausted; Normal continues (5050 total).
+Adversarial probe pipeline/interop found leaks, fixed: referral_letter
+band/score/HR/RR-CV/CHA score/components/missing inputs were
+interpolated raw - embedded newlines forged clinical letter lines;
+all fields now _clean_line capped. parse_csv accepted Python
+underscore numerals (1_0=10.0) and silently dropped the second of
+two non-monotonic columns (possible second lead); underscore tokens
+rejected, two-column only accepted with a monotonic time column
+(first or second), otherwise InputError. DeliveryTracker accepted
+dict message_id and raised TypeError on unhashable transition;
+render_message TypeError on unhashable template_key; intake_bp_cuff
+TypeError sorting mixed-type unknown keys. All now InteropError.
+Regression test added. Suite 210.
+Research check: STARD-AI (Sounderajah et al, Nat Med 2025) 40-item
+checklist for AI diagnostic accuracy: dataset source/annotation,
+device+software version, acquisition/preprocessing replication,
+training/validation/external sample sizes, pre-specified cut-offs,
+end-user expertise, indeterminate/missing handling, fairness/error
+analysis. Cardia reports already separate OOF/external/indeterminate
+(unreadable) and lock thresholds; prospective consecutive cohort,
+annotator/reference detail and demographic fairness remain gaps -
+not clinical validation. Locked thresholds untouched, real data.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

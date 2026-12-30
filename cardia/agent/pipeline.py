@@ -20,6 +20,7 @@ def parse_csv(text):
         parts = [p for p in re.split(r"[,;\t ]+", line.strip()) if p != ""]
         nums = []
         for p in parts:
+            if "_" in p: nums = None; break
             try: nums.append(float(p))
             except ValueError: nums = None; break
         if nums:
@@ -45,7 +46,12 @@ def parse_csv(text):
     col0 = np.array([r[0] for r in rows]); col1 = np.array([r[1] for r in rows])
     if np.all(np.diff(col0) > 0):  # time column first
         return col1.tolist()
-    return col0.tolist()
+    if np.all(np.diff(col1) > 0):  # time column second
+        return col0.tolist()
+    raise InputError(
+        "CSV has two non-monotonic columns; cannot tell signal from a "
+        "second lead - export a single lead (optionally with time), "
+        "extra leads are never silently dropped")
 
 def _clean_line(v, cap=200):
     # Referral is a clinical document: embedded newlines/control chars
@@ -63,23 +69,23 @@ def referral_letter(patient, recording_detail, outcome_label="afib_confirmed"):
     sr = r.get("stroke_risk", {})
     sr = sr if isinstance(sr, dict) else {}
     _comps = sr.get("components", [])
-    _comps = [str(c) for c in _comps] if isinstance(_comps, (list, tuple)) else []
+    _comps = [_clean_line(c, 80) for c in _comps] if isinstance(_comps, (list, tuple)) else []
     _missing = sr.get("missing_inputs")
-    _missing = [str(m) for m in _missing] if isinstance(_missing, (list, tuple)) else []
+    _missing = [_clean_line(m, 80) for m in _missing] if isinstance(_missing, (list, tuple)) else []
     lines = [
         "CARDIA SCREENING REFERRAL (screening result, not a diagnosis)",
         f"Patient: {_clean_line(patient.get('name',''))}  Age: {_clean_line(patient.get('age','unknown'), 16)}",
-        f"Single-lead ECG: band={recording_detail.get('band')} "
-        f"score={recording_detail.get('afib_score')} "
-        f"HR={recording_detail.get('heart_rate_bpm')} bpm "
-        f"RR-CV={recording_detail.get('rr_cv')}",
+        f"Single-lead ECG: band={_clean_line(recording_detail.get('band'), 32)} "
+        f"score={_clean_line(recording_detail.get('afib_score'), 32)} "
+        f"HR={_clean_line(recording_detail.get('heart_rate_bpm'), 32)} bpm "
+        f"RR-CV={_clean_line(recording_detail.get('rr_cv'), 32)}",
         f"Clinician confirmation: {outcome_label}",
         f"Assessment: {_clean_line(r.get('assessment',''), 500)}",
-        (f"CHA2DS2-VA (ESC 2024, provisional): {sr.get('score')} "
+        (f"CHA2DS2-VA (ESC 2024, provisional): {_clean_line(sr.get('score'), 16)} "
          f"{'; '.join(_comps)}"
          if sr.get('status') == 'calculated' else
          f"CHA2DS2-VA (ESC 2024): INCOMPLETE assessment, partial "
-         f"{sr.get('partial_score')} from recorded factors "
+         f"{_clean_line(sr.get('partial_score'), 16)} from recorded factors "
          f"({'; '.join(_comps) or 'none'}); "
          f"do not treat as zero risk"),
     ]
