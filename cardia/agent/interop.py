@@ -57,9 +57,16 @@ def ingest_wfdb(path, channel=0, sampfrom=0, max_seconds=600):
         samples = samples / 1000.0
     if len(samples) == 0 or not all(_finite(v) for v in samples[:1000]):
         raise InteropError("signal empty or non-finite")
+    # Lead from header channel name (e.g. MLII, V5): pass to
+    # core.ingest(lead_config=...) so it is recorded + validated there.
+    from .protocol import normalize_lead_config
+    try:
+        lead_config = normalize_lead_config(header.sig_name[channel])[0]
+    except ValueError:
+        lead_config = "unknown"
     return {
         "samples": samples.tolist(), "fs": fs, "unit": "mV",
-        "source": "wfdb",
+        "source": "wfdb", "lead_config": lead_config,
         "metadata": {
             "record_name": header.record_name, "n_sig": header.n_sig,
             "sig_names": list(header.sig_name), "units": list(header.units),
@@ -221,7 +228,7 @@ _TEMPLATES = {
     "rerecord_request": "Hello. We need one more heart recording to finish "
                         "your screening. Please visit {clinic}. Ref: {ref}",
     "appointment_reminder": "Hello. Reminder: your clinic appointment is "
-                            "{when} at {clinic}. Ref: {ref}",
+                            "{when} at {clinic}.",
     "repeat_recording": "Hello. Your screening plan includes another heart "
                         "recording on {when}. Please visit {clinic}. Ref: {ref}",
 }

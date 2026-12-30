@@ -27,7 +27,7 @@ def eligibility(patient):
 
 def ingest_with_safety(patient_id, samples, fs=300, source="upload",
                        idempotency_key=None, symptoms=None, tenant_id="default",
-                       device=None, site=None, worker=None, environment="clinical"):
+                       device=None, site=None, worker=None, environment="clinical", lead_config=None):
     """Tasks 01/02/11: urgent symptoms and extreme HR create same-day tasks
     regardless of AFib band. Tenant stamped on recording/tasks."""
     symptoms = validate_symptoms(symptoms)
@@ -41,7 +41,7 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
         raise core.InputError("not eligible for screening: " + elig["reason"])
     if patient["consent_status"] in ("declined", "withdrawn"):
         raise core.InputError("consent declined: screening not authorised")
-    res = core.ingest(patient_id, samples, fs, source, idempotency_key, environment=environment)
+    res = core.ingest(patient_id, samples, fs, source, idempotency_key, environment=environment, lead_config=lead_config)
     if res.get("idempotent_replay"):
         urgent = [s for s in URGENT_SYMPTOMS if symptoms.get(s)]
         if urgent and environment == "clinical":
