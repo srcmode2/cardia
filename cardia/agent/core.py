@@ -50,6 +50,12 @@ def db():
       payload_hash TEXT, recording_id TEXT, PRIMARY KEY(patient_id, key));
     CREATE TABLE IF NOT EXISTS outcome_history(id INTEGER PRIMARY KEY AUTOINCREMENT,
       recording_id TEXT, clinician_label TEXT, note TEXT, actor TEXT, created REAL);
+    CREATE TABLE IF NOT EXISTS inference_provenance(
+      recording_id TEXT PRIMARY KEY, model_version TEXT,
+      quality_model_sha256 TEXT, afib_model_sha256 TEXT,
+      quality_threshold REAL, borderline_threshold REAL, high_threshold REAL,
+      input_sha256 TEXT, fs INT, n_samples INT, band TEXT,
+      quality_score REAL, afib_score REAL, created REAL);
     """)
     c.execute("PRAGMA journal_mode=WAL"); c.execute("PRAGMA busy_timeout=5000")
     c.execute("PRAGMA foreign_keys=ON")
@@ -217,6 +223,11 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None):
     if idempotency_key:
         c.execute("INSERT INTO idempotency VALUES(?,?,?,?)",
                   (patient_id, idempotency_key, payload_hash, rid))
+    c.execute("INSERT OR REPLACE INTO inference_provenance VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              (rid, MODEL_VERSION, MODELS["quality"].digest, MODELS["afib"].digest,
+               META["quality_reject_t"], META["afib_borderline_t"], META["afib_high_t"],
+               payload_hash, fs, len(samples), res["band"],
+               res["quality_score"], res.get("afib_score"), now))
     audit(c, "agent", "recording_ingested", rid, f"band={res['band']} safety={safety}")
     # autonomous next step
     prio = risk_weight(patient) * (3 if res["band"] == "high" else 2 if res["band"] == "borderline" else 1)

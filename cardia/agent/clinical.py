@@ -258,3 +258,23 @@ def patient_timeline(patient_id):
     events.sort(key=lambda e: e["at"] or 0)
     return {"patient_id": patient_id, "events": events,
             "rule": "ai_screening entries never overwrite clinician_decision entries"}
+
+def provenance(recording_id, tenant_id="default"):
+    """Model provenance per inference: exact model hashes + locked
+    thresholds that produced this band. Verifiable against meta."""
+    c = core.db()
+    rec = c.execute("SELECT tenant_id FROM recordings WHERE id=?", (recording_id,)).fetchone()
+    if not rec: raise ValueError("unknown recording")
+    if (rec["tenant_id"] or "default") != tenant_id:
+        raise core.InputError("cross-tenant provenance access denied")
+    row = c.execute("SELECT * FROM inference_provenance WHERE recording_id=?",
+                    (recording_id,)).fetchone()
+    if not row:
+        return {"recording_id": recording_id, "provenance": None,
+                "note": "recorded before provenance registry; not reconstructed"}
+    d = dict(row)
+    d["hashes_match_current_models"] = (
+        d["quality_model_sha256"] == core.MODELS["quality"].digest and
+        d["afib_model_sha256"] == core.MODELS["afib"].digest)
+    d["thresholds_locked"] = {"quality": 0.05, "borderline": 0.05, "high": 0.15}
+    return d

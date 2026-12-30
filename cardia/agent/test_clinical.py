@@ -48,3 +48,13 @@ def test_programme_report_and_audit_export(pid):
 def test_bleeding_checklist_unknowns():
     out = clinical.bleeding_checklist({"prior_bleed": True})
     assert "renal_impairment" in out["unknown"]
+
+def test_provenance_registry(pid):
+    r = clinical.ingest_with_safety(pid, load("A00004"), 300)
+    p = clinical.provenance(r["recording_id"])
+    assert p["model_version"] == core.MODEL_VERSION
+    assert p["hashes_match_current_models"] is True
+    assert (p["quality_threshold"], p["borderline_threshold"], p["high_threshold"]) == (0.05, 0.05, 0.15)
+    assert len(p["input_sha256"]) == 64 and p["band"] == "high"
+    with pytest.raises(core.InputError):
+        clinical.provenance(r["recording_id"], tenant_id="other")
