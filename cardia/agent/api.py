@@ -167,7 +167,7 @@ def stats(request: Request):
     out = core.stats(tenant_id=tenant)
     c = core.db()
     out["tenant_recordings"] = c.execute(
-        "SELECT COUNT(*) n FROM recordings WHERE tenant_id=?", (tenant,)).fetchone()["n"]
+        "SELECT COUNT(*) n FROM recordings WHERE tenant_id=? AND COALESCE(environment,'clinical')='clinical'", (tenant,)).fetchone()["n"]
     out["tenant"] = tenant
     return out
 

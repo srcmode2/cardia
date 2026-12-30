@@ -400,6 +400,9 @@ def stats(tenant_id=None):
     if conf:
         out["high_band_ppv"] = float(np.mean([r["clinician_label"] == "afib_confirmed" for r in conf]))
         out["high_band_confirmed_n"] = len(conf)
-    out["open_tasks"] = c.execute("SELECT COUNT(*) n FROM tasks WHERE state='open'" + (" AND tenant_id=?" if tenant_id is not None else ""), args).fetchone()["n"]
+    out["open_tasks"] = c.execute(
+        "SELECT COUNT(*) n FROM tasks t JOIN recordings r ON r.id=t.recording_id "
+        "WHERE t.state='open' AND COALESCE(r.environment,'clinical')='clinical'"
+        + (" AND t.tenant_id=?" if tenant_id is not None else ""), args).fetchone()["n"]
     out["model_cv"] = {"quality_auc": META["quality_auc_cv"], "afib_auc": META["afib_auc_cv"]}
     return out

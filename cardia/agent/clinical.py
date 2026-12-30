@@ -130,15 +130,16 @@ def programme_report(tenant_id="default"):
     def q(sql, *a): return [dict(r) for r in c.execute(sql, a)]
     return {
         "unreadable_by_site": q("""SELECT COALESCE(site,'unknown') site, COUNT(*) n,
-            SUM(band='unreadable') unreadable FROM recordings WHERE tenant_id=?
+            SUM(band='unreadable') unreadable FROM recordings WHERE tenant_id=? AND COALESCE(environment,'clinical')='clinical'
             GROUP BY site""", tenant_id),
         "unreadable_by_device": q("""SELECT COALESCE(device,'unknown') device, COUNT(*) n,
-            SUM(band='unreadable') unreadable FROM recordings WHERE tenant_id=?
+            SUM(band='unreadable') unreadable FROM recordings WHERE tenant_id=? AND COALESCE(environment,'clinical')='clinical'
             GROUP BY device""", tenant_id),
         "open_tasks_by_kind": q("""SELECT kind, COUNT(*) n, SUM(due<?) overdue FROM tasks
             WHERE tenant_id=? AND state='open' GROUP BY kind""", time.time(), tenant_id),
         "states": q("""SELECT state, COUNT(*) n FROM recordings WHERE tenant_id=?
-            GROUP BY state""", tenant_id),
+            AND COALESCE(environment,'clinical')='clinical' GROUP BY state""", tenant_id),
+        "environment": "clinical",
         "note": "denominators shown; unknown site/device not hidden",
     }
 
@@ -379,14 +380,15 @@ def facility_metrics(tenant_id="default", now=None):
     sites = q("""SELECT COALESCE(site,'unknown') site, COUNT(*) recordings,
         SUM(band='unreadable') unreadable, SUM(band='high') high,
         SUM(band='borderline') borderline, SUM(band='low') low
-        FROM recordings WHERE tenant_id=? GROUP BY site""", tenant_id)
+        FROM recordings WHERE tenant_id=? AND COALESCE(environment,'clinical')='clinical' GROUP BY site""", tenant_id)
     for s in sites:
         s["coverage"] = round(1 - (s["unreadable"] or 0)/s["recordings"], 3) if s["recordings"] else None
-    return {"tenant": tenant_id, "by_site": sites,
+    return {"tenant": tenant_id, "environment": "clinical", "by_site": sites,
             "open_tasks": q("""SELECT kind, COUNT(*) n, SUM(due<?) overdue FROM tasks
                 WHERE tenant_id=? AND state='open' GROUP BY kind""", now, tenant_id),
             "decisions": q("""SELECT o.clinician_label, COUNT(*) n FROM outcomes o
                 JOIN recordings r ON r.id=o.recording_id WHERE r.tenant_id=?
+                AND COALESCE(r.environment,'clinical')='clinical'
                 GROUP BY o.clinician_label""", tenant_id),
             "unresolved": unresolved_findings(tenant_id, now)["count"],
             "note": "counts from real records only; no rates without denominators"}

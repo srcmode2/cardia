@@ -119,3 +119,19 @@ def test_backup_restore_drill(pid, tmp_path):
     assert b["bytes"] > 0 and len(b["sha256"]) == 64
     v = backup.verify_restore(dest)
     assert v["restorable"] and v["counts"]["recordings"] >= 1
+
+def test_stats_programme_facility_clinical_tenant_scope(pid):
+    before = core.stats(tenant_id="default")["recordings"]
+    clinical.ingest_with_safety(pid, load("A00004"), 300, environment="research")
+    after = core.stats(tenant_id="default")
+    assert after["recordings"] == before  # research never inflates clinical stats
+    assert after["environment"] == "clinical"
+    other = core.stats(tenant_id="no-such-tenant")
+    assert other["recordings"] == 0 and other["open_tasks"] == 0
+    pr = clinical.programme_report("default")
+    assert pr["environment"] == "clinical"
+    assert sum(s["n"] for s in pr["states"]) == after["recordings"]
+    fm = clinical.facility_metrics("default")
+    assert fm["environment"] == "clinical"
+    assert sum(s["recordings"] for s in fm["by_site"]) == after["recordings"]
+    assert clinical.facility_metrics("no-such-tenant")["by_site"] == []
