@@ -110,3 +110,12 @@ def test_stats_exclude_research_and_scope_tenant(pid):
     clinical.ingest_with_safety(pid, load("A00001"), 300, environment="research")
     assert core.stats()["recordings"] == before
     assert core.stats(tenant_id="no-such-tenant")["recordings"] == 0
+
+def test_backup_restore_drill(pid, tmp_path):
+    from agent import backup
+    clinical.ingest_with_safety(pid, load("A00001"), 300)
+    dest = str(tmp_path / "backup.db")
+    b = backup.backup(dest)
+    assert b["bytes"] > 0 and len(b["sha256"]) == 64
+    v = backup.verify_restore(dest)
+    assert v["restorable"] and v["counts"]["recordings"] >= 1
