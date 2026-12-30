@@ -398,3 +398,20 @@ def test_api_docs_disabled_and_bool_ints_rejected():
     """)
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert r.returncode == 0 and "ok" in r.stdout, r.stderr[-500:]
+
+def test_concurrent_referral_single_active():
+    from concurrent.futures import ThreadPoolExecutor
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr")
+    def ref(i):
+        try:
+            return clinical.create_referral(r["recording_id"], "Cardiology")
+        except Exception as e:
+            return {"error": str(e)}
+    with ThreadPoolExecutor(6) as ex:
+        res = list(ex.map(ref, range(6)))
+    assert sum(1 for x in res if "referral_id" in x) == 1
+    c = core.db()
+    assert c.execute("SELECT COUNT(*) FROM tasks WHERE recording_id=? AND kind LIKE '%referral%' AND state='open'",
+                     (r["recording_id"],)).fetchone()[0] == 1
