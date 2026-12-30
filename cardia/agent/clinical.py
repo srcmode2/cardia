@@ -31,6 +31,8 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
     """Tasks 01/02/11: urgent symptoms and extreme HR create same-day tasks
     regardless of AFib band. Tenant stamped on recording/tasks."""
     symptoms = validate_symptoms(symptoms)
+    for _f, _v in (("device", device), ("site", site), ("worker", worker)):
+        core.clean_text(_v, _f, 128)
     if environment != "clinical" and any(symptoms.get(s) for s in URGENT_SYMPTOMS):
         raise core.InputError(
             "urgent symptoms require the clinical environment; "

@@ -627,3 +627,25 @@ def test_decision_flip_cancels_booked_referral():
     st = core.db().execute("SELECT state FROM referrals WHERE id=?",
                            (ref["referral_id"],)).fetchone()[0]
     assert st == "cancelled"
+
+def test_parse_csv_multilead_and_garbage_rows_rejected():
+    from .pipeline import parse_csv
+    from .core import InputError
+    import pytest
+    with pytest.raises(InputError):
+        parse_csv("\n".join(f"{i},{i%7},{i%5}" for i in range(200)))
+    with pytest.raises(InputError):
+        parse_csv("\n".join(["0.1"] * 50 + ["GARBAGE"] + ["0.2"] * 60))
+    assert len(parse_csv("time,ecg\n" + "\n".join(f"{i/300},{i%5}" for i in range(200)))) == 200
+
+def test_control_chars_and_bool_samples_rejected():
+    import pytest
+    from agent import core
+    with pytest.raises(core.InputError):
+        core.add_patient("Evil\nFAKE AUDIT")
+    pid = core.add_patient("Clean Name", age=70, consent_status="granted")
+    sig = [0.1, -0.2] * 4500
+    with pytest.raises(core.InputError):
+        core.ingest(pid, [True] + sig[1:], 300)
+    with pytest.raises(core.InputError):
+        core.ingest(pid, sig, 300, source="dev\nFAKE")

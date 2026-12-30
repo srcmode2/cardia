@@ -201,3 +201,9 @@ n=150 (noisy class exhausted at 284 total, none left at this offset):
 Normal 44 low/6 unreadable/0 high; AFib 43 high/1 borderline/6 unreadable/
 0 missed low; Other 31 low/12 borderline/3 high/4 unreadable.
 Integrity issues 0, audit chain breaks 0. Locked thresholds.
+
+## Adversarial CSV batch 2026-12-31
+parse_csv silently dropped extra leads (width>2 took first columns) and
+silently skipped non-numeric rows mid-trace (timeline corruption). Now:
+width>2 rejected with single-lead export instruction; only one leading
+header line may be non-numeric. Regression tests added.

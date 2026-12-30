@@ -189,8 +189,11 @@ def phone_hash(phone):
 
 RISK_KEYS = ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular")
 def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='default', consent_status='unknown', consent_version=None, known_afib=None, pacemaker=None):
-    if not isinstance(name, str) or not name.strip() or len(name) > 200:
+    clean_text(name, "name", 200)
+    if not isinstance(name, str) or not name.strip():
         raise InputError("name must be a non-empty string up to 200 chars")
+    clean_text(sex, "sex", 32); clean_text(phone, "phone", 32)
+    clean_text(consent_version, "consent_version", 64)
     if age is not None and (isinstance(age, bool) or not isinstance(age, int)
                             or not (0 <= age <= 130)):
         raise InputError("age must be an integer 0-130 or unknown (None)")
@@ -236,11 +239,22 @@ def risk_weight(patient):
 class InputError(ValueError):
     """Caller-supplied recording is invalid; message is safe to show."""
 
+def clean_text(value, field, max_len):
+    """Reject control characters (log/UI injection) in stored free text."""
+    if value is None: return None
+    if not isinstance(value, str) or len(value) > max_len:
+        raise InputError(f"{field} must be a string up to {max_len} chars")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise InputError(f"{field} must not contain control characters")
+    return value
+
 def validate_recording(samples, fs):
     if isinstance(fs, bool) or not isinstance(fs, (int, float)) \
             or fs != fs or fs in (float("inf"), float("-inf")) \
             or not (100 <= fs <= 2000):
         raise InputError(f"sample rate {fs} outside supported 100-2000 Hz")
+    if isinstance(samples, (list, tuple)) and any(isinstance(v, bool) for v in samples):
+        raise InputError("samples must be numeric, not boolean")
     try:
         x = np.asarray(samples, dtype=float)
     except (TypeError, ValueError):
@@ -369,6 +383,8 @@ def _analyze_in_envelope(samples, fs):
 def _ingest_once(patient_id, samples, fs=300, source="upload", idempotency_key=None, environment="clinical", lead_config=None):
     """Agent intake: analyze, set state, create the next task autonomously.
     Idempotency: same key returns the original recording, never duplicates."""
+    clean_text(source, "source", 64)
+    clean_text(idempotency_key, "idempotency_key", 64)
     if environment not in ENVIRONMENTS:
         raise InputError(f"environment must be one of {ENVIRONMENTS}")
     try:
