@@ -55,14 +55,20 @@ def _clean_line(v, cap=200):
 
 def referral_letter(patient, recording_detail, outcome_label="afib_confirmed"):
     """Plain referral text from recorded facts only. Screening language."""
-    patient = patient or {}
-    recording_detail = recording_detail or {}
+    patient = patient if isinstance(patient, dict) else {}
+    recording_detail = recording_detail if isinstance(recording_detail, dict) else {}
     outcome_label = _clean_line(outcome_label, 64)
-    r = recording_detail.get("reasoning", {}) or {}
+    r = recording_detail.get("reasoning", {})
+    r = r if isinstance(r, dict) else {}
     sr = r.get("stroke_risk", {})
+    sr = sr if isinstance(sr, dict) else {}
+    _comps = sr.get("components", [])
+    _comps = [str(c) for c in _comps] if isinstance(_comps, (list, tuple)) else []
+    _missing = sr.get("missing_inputs")
+    _missing = [str(m) for m in _missing] if isinstance(_missing, (list, tuple)) else []
     lines = [
         "CARDIA SCREENING REFERRAL (screening result, not a diagnosis)",
-        f"Patient: {_clean_line(patient.get('name',''))}  Age: {patient.get('age','unknown')}",
+        f"Patient: {_clean_line(patient.get('name',''))}  Age: {_clean_line(patient.get('age','unknown'), 16)}",
         f"Single-lead ECG: band={recording_detail.get('band')} "
         f"score={recording_detail.get('afib_score')} "
         f"HR={recording_detail.get('heart_rate_bpm')} bpm "
@@ -70,15 +76,15 @@ def referral_letter(patient, recording_detail, outcome_label="afib_confirmed"):
         f"Clinician confirmation: {outcome_label}",
         f"Assessment: {r.get('assessment','')}",
         (f"CHA2DS2-VA (ESC 2024, provisional): {sr.get('score')} "
-         f"{'; '.join(sr.get('components', []))}"
+         f"{'; '.join(_comps)}"
          if sr.get('status') == 'calculated' else
          f"CHA2DS2-VA (ESC 2024): INCOMPLETE assessment, partial "
          f"{sr.get('partial_score')} from recorded factors "
-         f"({'; '.join(sr.get('components', [])) or 'none'}); "
+         f"({'; '.join(_comps) or 'none'}); "
          f"do not treat as zero risk"),
     ]
-    if sr.get("missing_inputs"):
-        lines.append(f"Missing risk inputs to collect: {', '.join(sr['missing_inputs'])}")
+    if _missing:
+        lines.append(f"Missing risk inputs to collect: {', '.join(_missing)}")
     lines += ["Clinician-review considerations (approved protocol, not automatic instructions): 12-lead ECG, CBC/metabolic panel/TSH, transthoracic echo,",
               "anticoagulation and rate/rhythm decision by receiving clinician.",
               r.get("red_flags", "")]

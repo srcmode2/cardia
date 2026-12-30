@@ -1055,3 +1055,32 @@ def test_fhir_ref_must_be_string():
     import pytest as _pt
     with _pt.raises(interop.InteropError):
         interop.fhir_bundle({"band": "low"}, 123)
+
+def test_pipeline_protocol_integrity_drift_type_leaks():
+    from agent import pipeline, protocol, integrity, core
+    from validation import drift
+    import pytest as _pt
+    assert "not a diagnosis" in pipeline.referral_letter("x", "y")
+    assert "INCOMPLETE" in pipeline.referral_letter(
+        {"age": "70\nForged: line"},
+        {"reasoning": {"stroke_risk": {"components": "bad",
+                                        "missing_inputs": "diabetes"}}})
+    assert protocol.rhythm_flags("x", "high") == []
+    assert protocol.rhythm_flags({"rr_cv": "bad"}, "high") == []
+    for fn in (lambda: integrity.verify(123),
+               lambda: integrity.verify(None),
+               lambda: integrity.verify("  ")):
+        with _pt.raises(core.InputError):
+            fn()
+    for fn in (lambda: drift.population_stability_index("abc", [0.1] * 30),
+               lambda: drift.population_stability_index([0.1] * 30, [0.2] * 30, bins="x"),
+               lambda: drift.population_stability_index([0.1] * 30, [0.2] * 30, bins=0),
+               lambda: drift.score_drift("abc", [0.1] * 30),
+               lambda: drift.score_drift([0.1] * 30, [0.2] * 30, high_t="x"),
+               lambda: drift.feature_drift("x", {}),
+               lambda: drift.feature_drift({}, "x")):
+        with _pt.raises(ValueError):
+            fn()
+    # valid paths unchanged
+    assert drift.population_stability_index(
+        [i / 100 for i in range(50)], [i / 100 for i in range(50)]) < 0.01

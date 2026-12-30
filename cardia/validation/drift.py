@@ -11,12 +11,23 @@ import numpy as np
 BANDS = ("low", "borderline", "high")  # shipped thresholds 0.05 / 0.15
 
 
+def _finite_array(values, name):
+    if isinstance(values, (str, bytes, dict)):
+        raise ValueError(f"{name} must be a sequence of numbers")
+    try:
+        arr = np.asarray(values, float)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a sequence of numbers") from None
+    if arr.ndim != 1:
+        raise ValueError(f"{name} must be one-dimensional")
+    return arr[np.isfinite(arr)]
+
 def population_stability_index(expected, actual, bins=10):
     """PSI of `actual` against `expected` using expected-quantile bins."""
-    expected = np.asarray(expected, float)
-    actual = np.asarray(actual, float)
-    expected = expected[np.isfinite(expected)]
-    actual = actual[np.isfinite(actual)]
+    if type(bins) is not int or not 2 <= bins <= 50:
+        raise ValueError("bins must be an integer between 2 and 50")
+    expected = _finite_array(expected, "expected")
+    actual = _finite_array(actual, "actual")
     if len(expected) < 20 or len(actual) < 20:
         raise ValueError("drift check needs >=20 finite values per window")
     edges = np.unique(np.quantile(expected, np.linspace(0, 1, bins + 1)))
@@ -42,8 +53,11 @@ def _band_fracs(scores, borderline_t=0.05, high_t=0.15):
 def score_drift(reference_scores, current_scores,
                 borderline_t=0.05, high_t=0.15):
     """Drift report for AFib scores. Alert levels are review triggers only."""
-    ref = np.asarray(reference_scores, float)
-    cur = np.asarray(current_scores, float)
+    for _t in (borderline_t, high_t):
+        if type(_t) not in (int, float) or _t != _t:
+            raise ValueError("band thresholds must be numbers")
+    ref = _finite_array(reference_scores, "reference_scores")
+    cur = _finite_array(current_scores, "current_scores")
     psi = population_stability_index(ref, cur)
     level = "stable" if psi < 0.10 else "moderate" if psi < 0.25 else "major"
     ref_b = _band_fracs(ref, borderline_t, high_t)
@@ -64,6 +78,8 @@ def score_drift(reference_scores, current_scores,
 
 def feature_drift(reference, current):
     """PSI per named feature. Inputs: dict name -> sequence of values."""
+    if not isinstance(reference, dict) or not isinstance(current, dict):
+        raise ValueError("feature drift inputs must be dicts of name -> values")
     out = {}
     for name, ref_vals in reference.items():
         if name not in current:

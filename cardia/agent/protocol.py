@@ -83,7 +83,7 @@ def normalize_lead_config(value):
 
 def rhythm_flags(rhy, band):
     """Descriptive layer between screening and clinician interpretation."""
-    if not rhy: return []
+    if not isinstance(rhy, dict) or not rhy: return []
     def _f(k):
         v = rhy.get(k, 0)
         return float(v) if type(v) in (int, float) and v == v else 0.0

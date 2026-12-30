@@ -469,3 +469,22 @@ Interop probe held (WFDB/HL7 ACK/BP/IVR/template clean InteropError);
 FHIR patient_ref int was coerced via str() - now must be string.
 Suite 202. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh 2000/2050 + pipeline/protocol/integrity/drift type leaks; suite 203
+Fresh 2000: Normal 42 low/1 bord/2 high/5 unrd, Other 33/6/4 high/7.
+2050: Normal 46/2/1/1, Other 31/9/3 high/7. Integrity 0, breaks 0.
+(AFib/Noisy classes exhausted at these offsets; N/O only.)
+Probe leaks fixed: referral_letter non-dict patient/detail/reasoning/
+stroke_risk AttributeError + components/missing_inputs non-list join
+crash + age newline forging (now cleaned); rhythm_flags non-dict;
+integrity.verify non-string tenant silently empty (now InputError);
+drift PSI/score/feature non-numeric, bins type/range, thresholds type
+(now clear ValueError; score_drift counts finite values only).
+Regression test added. Suite 203.
+Research check: SAFER follow-up finishes 2027, results expected 2028,
+no stroke verdict; Kenya DHA official portal shows 251 applications /
+57 certified systems, certification mandatory before facility use
+(HIM Reg 37), ODPC+DPIA+encryption at rest/in transit gate submission.
+Targeted clinician-supervised, certification-before-pilot unchanged.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
