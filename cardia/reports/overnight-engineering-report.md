@@ -195,3 +195,9 @@ Clinician workspace interpolated patient_name/detail/kind/band/recording_id
 into innerHTML unescaped: stored-XSS surface (ingest-controlled name ->
 clinician browser holding API key). All queue fields now esc()-escaped;
 consistency test scans for unescaped interpolations.
+
+## Fresh real-data batch offset 300-350
+n=150 (noisy class exhausted at 284 total, none left at this offset):
+Normal 44 low/6 unreadable/0 high; AFib 43 high/1 borderline/6 unreadable/
+0 missed low; Other 31 low/12 borderline/3 high/4 unreadable.
+Integrity issues 0, audit chain breaks 0. Locked thresholds.

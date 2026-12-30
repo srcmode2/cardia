@@ -114,8 +114,10 @@ def set_consent(patient_id, status, version, actor):
                         "AND kind IN ('rerecord','repeat_recording','low_band_audit')", (patient_id,))
         cancelled["tasks"] = cur.rowcount
         try:
+            # failed_retry_pending must also stop: dispatch would
+            # otherwise send after consent withdrawal (2026-12-31)
             cur = c.execute("UPDATE notifications SET state='cancelled_consent' WHERE patient_id=? "
-                            "AND state LIKE 'queued%'", (patient_id,))
+                            "AND state IN ('queued_no_provider','failed_retry_pending')", (patient_id,))
             cancelled["notifications"] = cur.rowcount
         except Exception:
             pass
@@ -229,9 +231,9 @@ def delete_patient_data(patient_id, actor, legal_hold=False):
     """Task 16/18: controlled deletion, blocked under legal hold, audited."""
     if legal_hold:
         raise core.InputError("legal hold: deletion blocked")
-    c = core.db()
+    c = core.db(); c.execute("BEGIN IMMEDIATE")
     if not c.execute("SELECT 1 FROM patients WHERE id=?", (patient_id,)).fetchone():
-        raise ValueError("unknown patient")
+        c.rollback(); raise ValueError("unknown patient")
     recs = [r["id"] for r in c.execute(
         "SELECT id FROM recordings WHERE patient_id=?", (patient_id,))]
     for rid in recs:

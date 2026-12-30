@@ -383,12 +383,13 @@ def test_api_docs_disabled_and_bool_ints_rejected():
     code = textwrap.dedent("""
         import os, tempfile
         os.environ["CARDIA_DB"] = tempfile.mktemp(suffix=".db")
+        os.environ.pop("CARDIA_ENABLE_DOCS", None)
         os.environ["CARDIA_API_KEYS"] = "ik2:ingest:ing:default,ck2:clinician:dr:default"
         from fastapi.testclient import TestClient
         from agent.api import app
         c = TestClient(app, raise_server_exceptions=False)
         for p in ("/docs", "/redoc", "/openapi.json"):
-            assert c.get(p, headers={"X-API-Key": "ik2"}).status_code == 404, p
+            assert c.get(p, headers={"X-API-Key": "ik2"}).status_code in (403, 404), p  # fail-closed RBAC
         assert c.post("/patients", headers={"X-API-Key": "ik2"},
                       json={"name": "B", "age": True}).status_code == 422
         assert c.post("/referrals", headers={"X-API-Key": "ck2"},
@@ -583,3 +584,24 @@ def test_unmatched_route_fail_closed():
     import subprocess, sys
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-500:]
+
+def test_consent_withdrawal_stops_retry_notifications():
+    pid = _patient()
+    n = clinical.queue_notification(pid, "result_ready", clinic="Clinic", ref="R1")
+    clinical.notification_failed(n["notification_id"], "provider timeout")
+    out = clinical.set_consent(pid, "withdrawn", None, "dr")
+    assert out["outreach_cancelled"]["notifications"] == 1
+    st = core.db().execute("SELECT state FROM notifications WHERE id=?",
+                           (n["notification_id"],)).fetchone()[0]
+    assert st == "cancelled_consent"
+
+def test_concurrent_workers_single_recording():
+    from concurrent.futures import ThreadPoolExecutor
+    from agent import jobs
+    pid = _patient()
+    jobs.enqueue_ingest(pid, AFIB, 300, idempotency_key="conc-worker-1")
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(lambda i: jobs.run_worker_once(), range(4)))
+    n = core.db().execute("SELECT COUNT(*) FROM recordings WHERE patient_id=?",
+                          (pid,)).fetchone()[0]
+    assert n == 1
