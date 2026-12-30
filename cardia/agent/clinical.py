@@ -62,14 +62,14 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
         res["state"] = "awaiting_clinician"
         res["urgent_escalation"] = urgent
     # Task 03: reproducible 1-in-20 low-band audit sampling
-    if res["band"] == "low" and int(hashlib.sha256(rid.encode()).hexdigest(), 16) % 20 == 0:
+    if environment == "clinical" and res["band"] == "low" and int(hashlib.sha256(rid.encode()).hexdigest(), 16) % 20 == 0:
         core._task(c, rid, patient_id, "low_band_audit", 1.0, now + 14*86400,
                    "Low-band audit sample (1-in-20): clinician review for false-negative measurement")
         c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='low_band_audit'",
                   (tenant_id, rid))
         res["audit_sampled"] = True
     # Task 04: high-risk low result repeat protocol
-    if res["band"] == "low" and core.risk_weight(patient) >= 2.0 and not urgent:
+    if environment == "clinical" and res["band"] == "low" and core.risk_weight(patient) >= 2.0 and not urgent:
         for d in (2, 4):
             core._task(c, rid, patient_id, "repeat_recording", 2.0, now + d*86400,
                        f"High stroke-risk, low result: repeat ECG day +{d}")
