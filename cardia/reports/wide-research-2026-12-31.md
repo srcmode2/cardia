@@ -111,3 +111,9 @@ WTP per screen insurer/employer; yield/PPV/unclassified by strata Kenya;
 referral completion + anticoagulation initiation; clinician minutes/case;
 device registration/app/service; SHA written fit; cost per confirmed case
 vs Sri Lanka targeted $31.83 benchmark from deep research.
+
+## Update 2026-12-31 ~02:30 Dubai
+Guidance unchanged: USPSTF insufficient, ESC 2024 opportunistic >=65,
+systematic consider >=75/high-risk. AMALFI trial cited 2026 as addressing
+evidence gaps; SAFER follow-up finishes 2027. Targeted case-finding
+framing remains correct; no change to protocol thresholds.

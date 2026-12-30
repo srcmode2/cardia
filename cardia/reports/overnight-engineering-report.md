@@ -393,3 +393,5 @@ Offline envelope now carries symptoms+lead_config through jobs to
 ingest (urgent syncope captured offline escalates after sync, tested
 real normal trace); symptoms validated at enqueue fail-fast instead
 of dead-letter. Duplicate/huge/mismatched envelopes held. Suite 196.
+Fresh offset 1350 clean: N 43 low/2 bord/5 unrd, O 32/4/4 high/10.
+Research check: guidance unchanged, AMALFI/SAFER pending.
