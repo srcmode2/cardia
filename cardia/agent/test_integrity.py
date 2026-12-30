@@ -203,3 +203,9 @@ def test_notification_dispatch_provider_success_and_failure():
         assert row2["state"] == "failed_retry_pending" and row2["attempts"] == 1
     finally:
         notify._PROVIDERS.pop("sms", None)
+
+def test_waveform_viewer_peak_preserving_and_honest_units():
+    html = open("static/clinician.html").read()
+    assert "peak-preserving" in html and "uncalibrated" in html
+    assert "sha256" in html and "Waveform unavailable" in html
+    assert "Math.min(...s)" not in html  # spread on long traces can crash

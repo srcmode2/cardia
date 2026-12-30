@@ -29,7 +29,7 @@ async function loadQueue(){
     div.innerHTML=`<div class="meta"><span class="band-${t.band||''}">${t.band||''}</span>
       ${t.kind} · priority ${Number(t.priority).toFixed(1)} · due ${new Date(t.due*1000).toLocaleString()}
       <br>${t.patient_name||''} · score ${t.afib_score??'—'}<br><small>${t.model_version||'model unknown (pre-registry)'} · protocol ${t.protocol_version||'unknown'} · ${t.environment||'clinical'}</small><br>${t.detail||''}</div>
-      <canvas id="cv-${t.recording_id}"></canvas><br>
+      <canvas id="cv-${t.recording_id}"></canvas><div class="meta" id="wm-${t.recording_id}"></div>
       <button onclick="trace('${t.recording_id}')">View waveform</button>
       <button onclick="decide('${t.recording_id}','afib_confirmed')">Confirm AFib</button>
       <button class="alt" onclick="decide('${t.recording_id}','not_afib')">Not AFib</button>
@@ -38,14 +38,37 @@ async function loadQueue(){
   }
 }
 async function trace(rid){
+  const cv=document.getElementById('cv-'+rid);
+  const meta=document.getElementById('wm-'+rid);
   const r=await fetch('/recordings/'+rid+'/waveform',{headers:H()});
-  const d=await r.json(); const cv=document.getElementById('cv-'+rid);
-  const ctx=cv.getContext('2d'); cv.width=cv.clientWidth*2; cv.height=360;
-  const s=d.samples, min=Math.min(...s), max=Math.max(...s);
+  if(!r.ok){meta.textContent='Waveform unavailable (error '+r.status+')';return;}
+  const d=await r.json(), s=d.samples, fs=d.fs;
+  meta.textContent=(s.length/fs).toFixed(1)+'s · '+fs+' Hz · sha256 '+
+    (d.sha256||'').slice(0,12)+'… · amplitude units as recorded (uncalibrated)';
+  cv.width=cv.clientWidth*2; cv.height=360;
+  const ctx=cv.getContext('2d'), W=cv.width, Hh=cv.height;
+  // 1s vertical gridlines, labelled; no gain claim without calibration
+  ctx.strokeStyle='#e5e5e5'; ctx.fillStyle='#888'; ctx.font='20px system-ui';
+  for(let sec=0; sec*fs<s.length; sec++){
+    const x=sec*fs/s.length*W;
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,Hh); ctx.stroke();
+    ctx.fillText(sec+'s', x+4, 22);
+  }
+  let min=Infinity,max=-Infinity;
+  for(const v of s){if(v<min)min=v; if(v>max)max=v;}
+  const pad=(max-min)*0.05+1e-9; min-=pad; max+=pad;
+  const y=v=>Hh-(v-min)/(max-min)*Hh;
+  // peak-preserving min-max per pixel column: QRS spikes never averaged away
   ctx.strokeStyle='#111'; ctx.lineWidth=1.5; ctx.beginPath();
-  s.forEach((v,i)=>{const x=i/s.length*cv.width;
-    const y=cv.height-(v-min)/(max-min+1e-9)*cv.height;
-    i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+  const per=Math.max(1, Math.floor(s.length/W));
+  for(let px=0; px<W; px++){
+    let lo=Infinity, hi=-Infinity;
+    for(let i=px*per; i<Math.min(s.length,(px+1)*per); i++){
+      if(s[i]<lo)lo=s[i]; if(s[i]>hi)hi=s[i];
+    }
+    if(lo===Infinity) break;
+    ctx.moveTo(px, y(lo)); ctx.lineTo(px, y(hi));
+  }
   ctx.stroke();
 }
 async function decide(rid,label){
