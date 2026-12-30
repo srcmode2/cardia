@@ -171,6 +171,15 @@ def phone_hash(phone):
 
 RISK_KEYS = ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular")
 def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='default', consent_status='unknown', consent_version=None):
+    if not isinstance(name, str) or not name.strip() or len(name) > 200:
+        raise InputError("name must be a non-empty string up to 200 chars")
+    if age is not None and (isinstance(age, bool) or not isinstance(age, int)
+                            or not (0 <= age <= 130)):
+        raise InputError("age must be an integer 0-130 or unknown (None)")
+    if sex is not None and (not isinstance(sex, str) or len(sex) > 32):
+        raise InputError("sex must be a short string or unknown (None)")
+    if not isinstance(risk or {}, dict):
+        raise InputError("risk must be an object of boolean factors")
     risk = risk or {}
     for k, v in risk.items():
         if k not in RISK_KEYS or not isinstance(v, bool):
@@ -202,9 +211,14 @@ class InputError(ValueError):
     """Caller-supplied recording is invalid; message is safe to show."""
 
 def validate_recording(samples, fs):
-    if isinstance(fs, bool) or not isinstance(fs, (int, float)) or not (100 <= fs <= 2000):
+    if isinstance(fs, bool) or not isinstance(fs, (int, float)) \
+            or fs != fs or fs in (float("inf"), float("-inf")) \
+            or not (100 <= fs <= 2000):
         raise InputError(f"sample rate {fs} outside supported 100-2000 Hz")
-    x = np.asarray(samples, dtype=float)
+    try:
+        x = np.asarray(samples, dtype=float)
+    except (TypeError, ValueError):
+        raise InputError("samples must be numeric (single-lead ECG values)")
     if x.ndim != 1:
         raise InputError("samples must be a 1-D array (single lead)")
     if len(x) < fs * 5:
@@ -286,6 +300,26 @@ def _pathway_tasks(c, rid, patient_id, patient, res, safety, now):
     return state
 
 
+def _analyze_in_envelope(samples, fs):
+    """DECISION (2026-12-31, adversarial finding): fs outside the validated
+    200-500 Hz envelope is NOT scored. Models were validated at 300 Hz
+    (CinC) with resampled-fs subgroup checks only; scoring 100 Hz or
+    1000 Hz traces would present unvalidated numbers as screening.
+    Result: unreadable, no AFib/quality score, re-record on a supported
+    device. analyze() remains available for offline validation research,
+    but the clinical ingest path never scores out-of-envelope."""
+    fs_lo, fs_hi = DEFAULT_PROTOCOL["supported_fs_hz"]
+    if not (fs_lo <= fs <= fs_hi):
+        validate_recording(samples, fs)
+        return ({"band": "unreadable", "afib_score": None, "quality_score": None,
+                 "action": f"re-record on supported device: fs {fs} Hz outside validated {fs_lo}-{fs_hi} Hz envelope",
+                 "_no_inference": True,
+                 "fs_envelope": {"fs": fs, "validated_hz": [fs_lo, fs_hi], "scored": False}},
+                None, [f"fs {fs} outside validated {fs_lo}-{fs_hi} Hz envelope"])
+    res = analyze(samples, fs)
+    return res, res.pop("_rhy", None), []
+
+
 def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, environment="clinical"):
     """Agent intake: analyze, set state, create the next task autonomously.
     Idempotency: same key returns the original recording, never duplicates."""
@@ -338,8 +372,7 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, e
               "Governance hold, screening not run: " + "; ".join(hold))
         c.commit()
         return {"recording_id": rid, **res}
-    res = analyze(samples, fs)
-    rhy = res.pop("_rhy", None)
+    res, rhy, envelope_safety = _analyze_in_envelope(samples, fs)
     res["model_version"] = MODEL_VERSION
     res["protocol_version"] = PROTOCOL_VERSION
     res["preprocessing_version"] = PREPROCESSING_VERSION
@@ -349,12 +382,10 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, e
     # safety gate: low AFib score never auto-closes a dangerous trace
     hr = res.get("heart_rate_bpm") or 0
     qrs_w = (rhy or {}).get("qrs_width_s", 0)
-    safety = []
+    safety = list(envelope_safety)
     lo, hi = DEFAULT_PROTOCOL["low_band_safety_hr_bpm"]
     if hr and (hr > hi or hr < lo): safety.append(f"heart rate {hr:.0f} bpm outside {lo}-{hi}")
     if qrs_w and qrs_w > DEFAULT_PROTOCOL["wide_qrs_s"]: safety.append(f"wide QRS {qrs_w*1000:.0f} ms")
-    fs_lo, fs_hi = DEFAULT_PROTOCOL["supported_fs_hz"]
-    if not (fs_lo <= fs <= fs_hi): safety.append(f"fs {fs} outside validated {fs_lo}-{fs_hi} Hz envelope")
     res["safety_flags"] = safety
     res["reasoning"] = reason(dict(patient) if patient else None, res, rhy)
     state = {"unreadable": "awaiting_rerecord", "low": "closed_routine",
@@ -371,11 +402,12 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, e
     if idempotency_key:
         c.execute("INSERT INTO idempotency(patient_id,key,payload_hash,recording_id) VALUES(?,?,?,?)",
                   (patient_id, idempotency_key, payload_hash, rid))
-    c.execute("INSERT OR REPLACE INTO inference_provenance VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-              (rid, MODEL_VERSION, MODELS["quality"].digest, MODELS["afib"].digest,
-               META["quality_reject_t"], META["afib_borderline_t"], META["afib_high_t"],
-               payload_hash, fs, len(samples), res["band"],
-               res["quality_score"], res.get("afib_score"), now))
+    if not res.pop("_no_inference", False):
+        c.execute("INSERT OR REPLACE INTO inference_provenance VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                  (rid, MODEL_VERSION, MODELS["quality"].digest, MODELS["afib"].digest,
+                   META["quality_reject_t"], META["afib_borderline_t"], META["afib_high_t"],
+                   payload_hash, fs, len(samples), res["band"],
+                   res["quality_score"], res.get("afib_score"), now))
     audit(c, "agent", "recording_ingested", rid, f"band={res['band']} safety={safety}")
     # autonomous next step (clinical environment only; research/dev never enter clinical queue)
     if environment != "clinical":
@@ -400,8 +432,7 @@ def release_governance_hold(recording_id, actor="clinician"):
     if hold:
         raise InputError("governance hold remains: " + "; ".join(hold))
     wf = get_waveform(recording_id)
-    res = analyze(wf["samples"], wf["fs"])
-    rhy = res.pop("_rhy", None)
+    res, rhy, envelope_safety = _analyze_in_envelope(wf["samples"], wf["fs"])
     res.update({"model_version": MODEL_VERSION, "protocol_version": PROTOCOL_VERSION,
                 "preprocessing_version": PREPROCESSING_VERSION,
                 "thresholds_locked": dict(DEFAULT_PROTOCOL["thresholds_locked"]),
@@ -410,12 +441,10 @@ def release_governance_hold(recording_id, actor="clinician"):
                 "governance_hold_released_by": actor})
     hr = res.get("heart_rate_bpm") or 0
     qrs_w = (rhy or {}).get("qrs_width_s", 0)
-    safety = []
+    safety = list(envelope_safety)
     lo, hi = DEFAULT_PROTOCOL["low_band_safety_hr_bpm"]
     if hr and (hr > hi or hr < lo): safety.append(f"heart rate {hr:.0f} bpm outside {lo}-{hi}")
     if qrs_w and qrs_w > DEFAULT_PROTOCOL["wide_qrs_s"]: safety.append(f"wide QRS {qrs_w*1000:.0f} ms")
-    fs_lo, fs_hi = DEFAULT_PROTOCOL["supported_fs_hz"]
-    if not (fs_lo <= wf["fs"] <= fs_hi): safety.append(f"fs {wf['fs']} outside validated {fs_lo}-{fs_hi} Hz envelope")
     res["safety_flags"] = safety
     res["reasoning"] = reason(dict(patient), res, rhy)
     c.execute("""UPDATE recordings SET quality_score=?, afib_score=?, band=?, hr=?,
@@ -425,11 +454,12 @@ def release_governance_hold(recording_id, actor="clinician"):
     payload_hash = hashlib.sha256(
         np.asarray(wf["samples"], dtype=np.float64).tobytes()
         + f"|fs={wf['fs']}|env={res['environment']}".encode()).hexdigest()
-    c.execute("INSERT OR REPLACE INTO inference_provenance VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    if not res.pop("_no_inference", False):
+        c.execute("INSERT OR REPLACE INTO inference_provenance VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (recording_id, MODEL_VERSION, MODELS["quality"].digest, MODELS["afib"].digest,
-               META["quality_reject_t"], META["afib_borderline_t"], META["afib_high_t"],
-               payload_hash, wf["fs"], len(wf["samples"]), res["band"],
-               res["quality_score"], res.get("afib_score"), now))
+                   META["quality_reject_t"], META["afib_borderline_t"], META["afib_high_t"],
+                   payload_hash, wf["fs"], len(wf["samples"]), res["band"],
+                   res["quality_score"], res.get("afib_score"), now))
     c.execute("""UPDATE tasks SET state='done', done=? WHERE recording_id=?
                  AND kind='governance_hold' AND state='open'""", (now, recording_id))
     audit(c, actor, "governance_hold_released", recording_id, f"band={res['band']}")

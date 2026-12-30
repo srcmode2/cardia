@@ -460,6 +460,10 @@ def classify_acquisition(samples, fs, band=None):
     clipping = float(_np.mean(_np.abs(x) >= 0.999 * _np.max(_np.abs(x)))) if len(x) else 0
     meta = {"fs": fs, "duration_s": round(len(x)/fs, 1), "clipping_frac": round(clipping, 4),
             "validated_fs_envelope": 200 <= fs <= 500}
+    if not meta["validated_fs_envelope"]:
+        return {"class": "unsupported_format",
+                "action": "re-record on supported device: fs outside validated 200-500 Hz envelope, not scored",
+                "score_allowed": False, **meta}
     if band == "unreadable":
         return {"class": "unreadable", "action": "re-record: quality gate rejected",
                 "score_allowed": False, **meta}

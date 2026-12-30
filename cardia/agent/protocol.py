@@ -12,7 +12,7 @@ DEFAULT_PROTOCOL = {
     "version": "0.1-draft", "approved_by": None, "effective": None,
     "status": "DRAFT - requires named clinical owner approval",
     "eligibility": {"min_age": 18, "exclude_known_afib": True, "exclude_pacemaker": True},
-    "supported_fs_hz": [200, 500], "min_duration_s": 10,
+    "supported_fs_hz": [200, 500], "fs_outside_envelope": "unreadable_no_score_rerecord_supported_device", "min_duration_s": 10,
     "urgent_hr_bpm": [40, 130], "repeat_days_borderline": [2, 4],
     # distinct, narrower gate: low band must not auto-close outside this
     "low_band_safety_hr_bpm": [50, 110], "wide_qrs_s": 0.12,

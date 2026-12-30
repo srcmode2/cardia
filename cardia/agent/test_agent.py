@@ -22,8 +22,13 @@ def test_normal_record_low(pid):
 def test_afib_record_high_and_pathway(pid):
     r = core.ingest(pid, load("A00004"), 300, source="CinC2017/A00004")
     assert r["band"] == "high" and r["state"] == "awaiting_clinician"
-    q = core.queue()
-    assert q and q[0]["kind"] == "clinician_confirm"  # danger first
+    q = core.queue(limit=500)
+    # danger-ordered overall; this recording's confirm task must be queued
+    # (an urgent-symptom task from another case may legitimately rank first)
+    assert [t["priority"] for t in q] == sorted(
+        (t["priority"] for t in q), reverse=True)
+    assert any(t["recording_id"] == r["recording_id"]
+               and t["kind"] == "clinician_confirm" for t in q)
     core.clinician_decision(r["recording_id"], "afib_confirmed")
     kinds = [t["kind"] for t in core.queue()]
     assert "referral_12lead_echo_labs" in kinds and "treatment_check" in kinds
@@ -105,8 +110,9 @@ def test_waveform_persisted_for_clinician_review(pid):
     assert r["model_version"].startswith("cardia-v2-")
 
 def test_low_band_safety_gate(pid):
-    # fs outside validated envelope must not auto-close
+    # fs outside validated envelope: unreadable, no score, never auto-close
     r = core.ingest(pid, load("A00001"), 1000)
+    assert r["band"] == "unreadable" and r["afib_score"] is None
     assert r["safety_flags"] and r["state"] == "awaiting_clinician"
 
 def test_scoped_idempotency_no_cross_patient_leak(pid):

@@ -252,3 +252,15 @@ def test_cancelled_task_cannot_be_completed_and_bad_label_rejected(pid):
         core.complete_task(t["id"])
     with pytest.raises(core.InputError):
         core.clinician_decision(r["recording_id"], "probably_afib")
+
+def test_patient_and_recording_input_validation():
+    for bad in (lambda: core.add_patient(""),
+                lambda: core.add_patient("X", age=True),
+                lambda: core.add_patient("X", age=200),
+                lambda: core.add_patient("X", risk={"hypertension": "yes"}),
+                lambda: core.validate_recording(["a"] * 2000, 300),
+                lambda: core.validate_recording([0.1, -0.1] * 1000, float("nan")),
+                lambda: core.validate_recording([0.1, -0.1] * 1000, True)):
+        with pytest.raises(core.InputError):
+            bad()
+    assert core.add_patient("Valid Unknowns", age=None, sex=None, risk={})

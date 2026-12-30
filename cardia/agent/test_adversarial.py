@@ -103,3 +103,14 @@ def test_research_env_not_governance_held():
     pid = core.add_patient("Research Subject", None)  # own approvals govern
     r = clinical.ingest_with_safety(pid, AFIB, 300, environment="research")
     assert r["band"] == "high"
+
+def test_fs_outside_envelope_unreadable_no_score():
+    pid = _patient()
+    for fs in (150, 1000):
+        r = clinical.ingest_with_safety(pid, AFIB, fs)
+        assert r["band"] == "unreadable" and r["afib_score"] is None
+        assert r["fs_envelope"]["scored"] is False
+        c = core.db()
+        assert c.execute("SELECT COUNT(*) FROM inference_provenance WHERE recording_id=?",
+                         (r["recording_id"],)).fetchone()[0] == 0
+    assert clinical.classify_acquisition(AFIB, 1000)["score_allowed"] is False

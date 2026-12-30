@@ -32,3 +32,17 @@ Next breakthrough = consistency, traceability, operational safety.
 Not additional AI features. Three layers: intelligence / clinical
 governance / autonomous coordination, versioned interfaces, agent
 never bypasses governance.
+
+## Governance hold + fs envelope decisions (2026-12-31)
+- Clinical screening requires granted consent AND known age. Unknown
+  consent or unknown age: recording stored, band=held,
+  state=on_hold_governance, no score, no inference provenance,
+  governance_hold task. Urgent symptoms still escalate. Release
+  (POST /recordings/{id}/release-hold, clinician/admin) re-checks the
+  gate and scores the stored waveform in place. Declined/withdrawn
+  consent still blocks ingest outright. Research/development governed
+  by their own approvals.
+- fs outside validated 200-500 Hz: unreadable, no AFib/quality score,
+  no inference provenance, re-record on supported device. Rationale:
+  models validated at 300 Hz; presenting unvalidated scores as
+  screening is unsafe. analyze() remains for offline validation only.
