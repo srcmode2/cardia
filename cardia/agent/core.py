@@ -290,10 +290,10 @@ def _task(c, rid, pid, kind, prio, due, detail):
 def queue(limit=100, offset=0):
     """Danger-ordered work queue: priority desc, due asc. Not arrival order."""
     c = db()
-    rows = c.execute("""SELECT t.*, p.name patient_name, r.band, r.afib_score
+    rows = c.execute("""SELECT t.*, p.name patient_name, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
-        WHERE t.state='open' ORDER BY t.priority DESC, t.due ASC LIMIT ? OFFSET ?""", (limit, offset)).fetchall()
+        WHERE t.state='open' AND COALESCE(r.environment,'clinical')='clinical' ORDER BY t.priority DESC, t.due ASC LIMIT ? OFFSET ?""", (limit, offset)).fetchall()
     out=[dict(r) for r in rows]
     for r in out: r["patient_name"]=_dec(r.get("patient_name"))
     return out

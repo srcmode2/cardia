@@ -25,13 +25,16 @@ canvas{width:100%;height:220px;border:1px solid #eee;border-radius:14px;backgrou
 small{color:#888}details{margin-top:26px;color:#555;font-size:14px}
 </style></head><body><main>
 <h1>Cardia</h1><p class="sub">Single-lead ECG triage · AFib screening, not diagnosis</p>
+<p class="sub"><b>Active engine on this page: cardia-v1-logistic-standalone</b> (8 RR/HRV features, bands low &lt;0.20, borderline 0.20–0.50, high ≥0.50). The backend v2 gradient-boosting model (cardia-v2-onnx, locked bands 0.05/0.15) does <b>not</b> run on this page; its metrics do not validate results shown here.</p>
 <div class="row"><input id="patient" placeholder="Patient name / ID" value="Live test patient">
 <select id="rate"><option>250</option><option selected>300</option><option>500</option></select></div>
 <div class="drop" id="drop">Tap or drop ECG CSV here<input type="file" id="file" accept=".csv,.txt" hidden></div>
 <div class="row"><button id="analyze" disabled>Analyze</button><span id="fname"></span></div>
 <div id="result"></div>
 <details><summary>Validation — measured</summary>
-<p>PhysioNet CinC 2017, 8,528 real ECGs. AFib vs Normal AUC 0.968 · AFib vs all non-AFib AUC 0.935 (5-fold CV).
+<p><b>Active v1 engine (this page):</b> PhysioNet CinC 2017, 8,528 real ECGs. AFib vs Normal AUC 0.968 · AFib vs all non-AFib AUC 0.935 (5-fold CV).</p>
+<p><b>Historical / backend v2 (not running here):</b> gradient-boosting ONNX, AFib AUC 0.964, quality AUC 0.954 — see model card. Do not read v2 metrics as evidence for v1 results above.</p>
+<p>
 HuBERT-ECG frozen embeddings on 1,200 ECGs: 0.822 / 0.786 — signal engine wins for AFib; fusion 0.966 / 0.909.</p></details>
 </main>
 <script>
@@ -100,7 +103,7 @@ $("analyze").onclick=()=>{
  <div class="gauge"><div class="needle" style="left:${Math.min(99,r.score*100)}%"></div></div>
  <div class="bands"><span>Low</span><span>Borderline</span><span>High</span></div>
  <div class="panel"><span class="dot" style="background:${band[1]}"></span><b>${band[0]}</b> — ${band[2]}
- ${r.score>=0.5?`<p><small>Referral: ${$("patient").value}, single-lead ECG ${r.dur.toFixed(0)}s, HR ${Math.round(r.hr)} bpm, AFib screening score ${r.score.toFixed(2)} (high). Please review rhythm; screening only, not diagnosis.</small></p>`:""}</div>
+ ${r.score>=0.5?`<p><small>Referral: ${$("patient").value}, single-lead ECG ${r.dur.toFixed(0)}s, HR ${Math.round(r.hr)} bpm, AFib screening score ${r.score.toFixed(2)} (high, engine cardia-v1-logistic-standalone). Please review rhythm; screening only, not diagnosis.</small></p>`:""}</div>
  <div class="grid">
  <div><b>${r.cv.toFixed(3)}</b><span>RR irregularity (CV)</span></div>
  <div><b>${Math.round(r.rmssd)} ms</b><span>RMSSD</span></div>

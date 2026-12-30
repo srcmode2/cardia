@@ -1,5 +1,14 @@
 # Cardia model card & validation report
 
+## Active vs historical engines (read first)
+- **Backend (clinical pathway):** `cardia-v2-onnx-3583d4962b34`, gradient
+  boosting below, locked bands 0.05/0.15. Metrics in this card are v2.
+- **Standalone page (`cardia-standalone.html`):** `cardia-v1-logistic-standalone`,
+  8-feature RR/HRV logistic, bands 0.20/0.50, AUC 0.968/0.935. V2 metrics
+  do NOT validate v1 page results, and vice versa.
+- Every backend recording stamps model_version, protocol_version,
+  preprocessing_version, thresholds_locked, environment.
+
 ## Model
 - Two gradient-boosting models (HistGradientBoosting, 300 iters, lr 0.06,
   depth 3), exported ONNX, SHA-256 verified at startup
