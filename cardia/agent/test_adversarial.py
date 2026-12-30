@@ -704,3 +704,30 @@ def test_concurrent_same_key_ingest_no_lock_leak(tmp_path, monkeypatch):
     assert not errs and len(set(out)) == 1
     d = core.clinician_decision(out[0], "afib_confirmed", actor="dr")
     assert d["label"] == "afib_confirmed"
+
+def test_sweep_tenant_scoped_and_consent_no_downgrade_and_task_actor():
+    pid_b = _patient("clinicB")
+    clinical.ingest_with_safety(pid_b, AFIB, 300, tenant_id="clinicB")
+    c = core.db()
+    c.execute("UPDATE tasks SET due=0 WHERE patient_id=?", (pid_b,)); c.commit()
+    # another tenant's sweep must not escalate or reveal clinicB tasks
+    assert core.sweep(tenant_id="clinicA")["escalated"] == []
+    assert len(core.sweep(tenant_id="clinicB")["escalated"]) >= 1
+    # granted consent cannot silently revert to unknown
+    pid = _patient()
+    with pytest.raises(core.InputError):
+        clinical.set_consent(pid, "unknown", None, "dr")
+    clinical.set_consent(pid, "withdrawn", None, "dr")
+    row = c.execute("SELECT consent_status FROM patients WHERE id=?", (pid,)).fetchone()
+    assert row[0] == "withdrawn"
+    # task completion audit carries the clinician actor, not generic agent
+    pid2 = _patient()
+    r = clinical.ingest_with_safety(pid2, NORM, 300)
+    core.clinician_decision(r["recording_id"], "not_afib", actor="dr-x")
+    t = c.execute("SELECT id FROM tasks WHERE patient_id=? AND state='open' LIMIT 1",
+                  (pid2,)).fetchone()
+    if t:
+        core.complete_task(t["id"], actor="dr-x")
+        actors = [r0[0] for r0 in c.execute(
+            "SELECT actor FROM audit WHERE action='task_completed' AND entity=?", (t["id"],))]
+        assert actors == ["dr-x"]

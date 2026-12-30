@@ -218,15 +218,15 @@ def complete(tid: str, request: Request):
     if t and (t["tenant_id"] or "default") != tenant:
         raise HTTPException(404, "unknown task")
     try:
-        return core.complete_task(tid)
+        return core.complete_task(tid, actor=getattr(request.state, "actor", "clinician"))
     except core.InputError as e:
         raise HTTPException(422, str(e))
     except ValueError as e:
         raise HTTPException(404, str(e))
 
 @app.post("/sweep")
-def sweep():
-    return core.sweep()
+def sweep(request: Request):
+    return core.sweep(tenant_id=getattr(request.state, "tenant", "default"))
 
 @app.get("/stats")
 def stats(request: Request):

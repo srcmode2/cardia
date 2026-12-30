@@ -105,8 +105,17 @@ def set_consent(patient_id, status, version, actor):
     if status == "granted" and not (version and str(version).strip()):
         raise core.InputError("consent granted requires consent form version (traceability)")
     c = core.db()
-    if not c.execute("SELECT 1 FROM patients WHERE id=?", (patient_id,)).fetchone():
+    row = c.execute("SELECT consent_status, consent_version FROM patients WHERE id=?",
+                    (patient_id,)).fetchone()
+    if not row:
         raise ValueError("unknown patient")
+    if row["consent_status"] == "granted" and status == "unknown":
+        # Downgrading granted->unknown erases the consent record and
+        # bypasses outreach cancellation; withdrawal must be explicit.
+        raise core.InputError("granted consent cannot revert to unknown; "
+                              "record withdrawn or declined explicitly")
+    if version is None:
+        version = row["consent_version"]  # preserve provenance
     c.execute("UPDATE patients SET consent_status=?, consent_version=? WHERE id=?",
               (status, version, patient_id))
     core.audit(c, actor, "consent_" + status, patient_id, version or "")

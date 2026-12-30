@@ -747,7 +747,7 @@ def reopen_decision(recording_id, reason, actor="clinician"):
             "previous_label": prev_label, "next_task": tid}
 
 
-def complete_task(task_id, note=""):
+def complete_task(task_id, note="", actor="agent"):
     # BEGIN IMMEDIATE: concurrent completers must not both audit/flip
     c = db(); now = time.time()
     c.execute("BEGIN IMMEDIATE")
@@ -768,17 +768,23 @@ def complete_task(task_id, note=""):
         if not out:
             c.rollback(); raise InputError("clinical review task cannot close without a recorded clinician decision")
     c.execute("UPDATE tasks SET state='done', done=? WHERE id=? AND state='open'", (now, task_id))
-    audit(c, "agent", "task_completed", task_id, note)
+    audit(c, actor, "task_completed", task_id, note)
     if t["kind"] == "referral_12lead_echo_labs":
         c.execute("UPDATE recordings SET state='in_care', updated=? WHERE id=?", (now, t["recording_id"]))
     c.commit(); return {"task_id": task_id, "state": "done"}
 
-def sweep(now=None):
+def sweep(now=None, tenant_id=None):
     """Autonomous escalation: overdue open tasks get priority bump + audit.
-    Run on a schedule (cron/systemd) in deployment."""
+    tenant_id=None is the system scheduler (all tenants); the API passes
+    the caller's tenant so one clinic's admin cannot escalate or even
+    see another clinic's overdue tasks."""
     now = now or time.time(); c = db(); escalated = []
     c.execute("BEGIN IMMEDIATE")  # concurrent sweeps: one escalates
-    for t in c.execute("SELECT * FROM tasks WHERE state='open' AND due<?", (now,)).fetchall():
+    q = "SELECT * FROM tasks WHERE state='open' AND due<?"
+    args = [now]
+    if tenant_id is not None:
+        q += " AND COALESCE(tenant_id,'default')=?"; args.append(tenant_id)
+    for t in c.execute(q, args).fetchall():
         overdue_days = (now - t["due"]) / 86400
         tier = 3 if overdue_days > 7 else 2 if overdue_days > 2 else 1
         # Escalate once per tier: repeated sweeps must not spam audit or
