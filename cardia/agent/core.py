@@ -33,7 +33,8 @@ DB = os.environ.get("CARDIA_DB", os.path.join(BASE, "data", "cardia_agent.db"))
 
 def db():
     # CARDIA_DB read dynamically so tests can isolate per-test temp DBs
-    c = sqlite3.connect(os.environ.get("CARDIA_DB", DB)); c.row_factory = sqlite3.Row
+    c = sqlite3.connect(os.environ.get("CARDIA_DB", DB), timeout=30); c.row_factory = sqlite3.Row
+    c.execute("PRAGMA busy_timeout=30000")
     c.executescript("""
     CREATE TABLE IF NOT EXISTS patients(id TEXT PRIMARY KEY, name TEXT, age INT,
       sex TEXT, phone TEXT, risk TEXT, created REAL);
@@ -87,7 +88,8 @@ def db():
                             ("audit", "entry_hash", "TEXT")]:
         if col not in cols[table]:
             c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
-    c.execute("INSERT OR IGNORE INTO schema_migrations VALUES(2,?)", (time.time(),))
+    if not c.execute("SELECT 1 FROM schema_migrations WHERE version=2").fetchone():
+        c.execute("INSERT OR IGNORE INTO schema_migrations VALUES(2,?)", (time.time(),))
     # Referential integrity: SQLite cannot ALTER-add FKs to existing tables,
     # so enforce with triggers (new DBs also get FKs in postgres_schema.sql).
     for name, table, col, ref in [
@@ -223,7 +225,9 @@ def risk_weight(patient):
         if risk.get(k): w += 0.4 if k != "prior_stroke" else 1.0
         elif k not in risk: w += 0.2  # unknown is not zero-risk
     if patient["age"] is None: w += 0.2
-    return w
+    # Round: sequential 0.2 additions give 1.9999999999999998 for five
+    # unknown factors, silently missing the >=2.0 repeat threshold.
+    return round(w, 10)
 
 class InputError(ValueError):
     """Caller-supplied recording is invalid; message is safe to show."""
@@ -358,7 +362,7 @@ def _analyze_in_envelope(samples, fs):
     return res, res.pop("_rhy", None), []
 
 
-def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, environment="clinical", lead_config=None):
+def _ingest_once(patient_id, samples, fs=300, source="upload", idempotency_key=None, environment="clinical", lead_config=None):
     """Agent intake: analyze, set state, create the next task autonomously.
     Idempotency: same key returns the original recording, never duplicates."""
     if environment not in ENVIRONMENTS:
@@ -465,6 +469,21 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, e
     c.execute("UPDATE recordings SET state=? WHERE id=?", (state, rid))
     c.commit()
     return {"recording_id": rid, "state": state, **res}
+
+def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, environment="clinical", lead_config=None):
+    """Concurrent same-key ingest must replay, not 500: on UNIQUE conflict
+    the winner's recording is returned (payload mismatch still rejected)."""
+    for attempt in range(5):
+        try:
+            return _ingest_once(patient_id, samples, fs, source, idempotency_key, environment, lead_config)
+        except sqlite3.IntegrityError:
+            if not idempotency_key:
+                raise
+            return _ingest_once(patient_id, samples, fs, source, idempotency_key, environment, lead_config)
+        except sqlite3.OperationalError as e:
+            if "locked" not in str(e) or attempt == 4:
+                raise
+            time.sleep(0.2 * (attempt + 1))
 
 def release_governance_hold(recording_id, actor="clinician"):
     """Release a held recording once consent granted + age known.

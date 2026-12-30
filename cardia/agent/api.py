@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, FileResponse
 from pydantic import BaseModel, Field
 from typing import Optional
-from . import core, clinical, integrity
+from . import core, clinical, integrity, jobs, notify
 
 app = FastAPI(title="Cardia autonomous screening agent", version="2.2.0")
 
@@ -44,6 +44,7 @@ ROUTE_ROLES = [  # specific suffixes first: generic prefixes must not shadow the
     ("GET", "/stats", {"clinician", "readonly", "admin"}),
     ("GET", "/patients/", {"clinician", "admin"}),
     ("GET", "/audit-export", {"admin"}),
+    ("POST", "/notifications/dispatch", {"admin"}),
     ("GET", "/programme/", {"clinician", "readonly", "admin"}),
     ("POST", "/referrals", {"clinician", "admin"}),
 ]
@@ -372,3 +373,21 @@ def referral_transition(ref_id: str, body: ReferralTransition, request: Request)
 def audit_export(request: Request, limit: int = 1000):
     limit = max(1, min(limit, 5000))
     return {"rows": clinical.audit_export(getattr(request.state, "tenant", "default"), limit)}
+
+
+@app.get("/programme/referrals-overdue")
+def referrals_overdue(request: Request):
+    return {"overdue": clinical.referral_overdue(getattr(request.state, "tenant", "default"))}
+
+@app.get("/programme/duplicates")
+def duplicates(request: Request):
+    return {"candidates": clinical.duplicate_candidates(getattr(request.state, "tenant", "default"))}
+
+@app.get("/programme/sync-status")
+def sync_status(request: Request):
+    return jobs.sync_status(getattr(request.state, "tenant", "default"))
+
+@app.post("/programme/notifications/dispatch")
+def dispatch_notifications(request: Request):
+    return notify.dispatch_outbox(getattr(request.state, "tenant", "default"),
+                                  actor=getattr(request.state, "actor", "admin"))

@@ -284,3 +284,19 @@ def test_integrity_endpoint_shape():
     assert r.status_code == 200
     body = r.json()
     assert "issues" in body and isinstance(body["issues"], list)
+
+def test_risk_weight_float_boundary_unknown_factors():
+    # Regression: 1.0 + 0.2*5 sequentially = 1.9999999999999998 < 2.0,
+    # so all-unknown risk never triggered low-band repeat protocol.
+    p = core.add_patient("Boundary Test", age=50, sex="F", risk={},
+                         consent_status="granted")
+    c = core.db()
+    w = core.risk_weight(c.execute("SELECT * FROM patients WHERE id=?", (p,)).fetchone())
+    assert w == 2.0 and w >= 2.0
+    # Real low-band record A00001 must now schedule day +2/+4 repeats.
+    r = clinical.ingest_with_safety(p, load("A00001"), 300)
+    assert r["band"] == "low", r
+    assert r.get("repeat_protocol") == [2, 4], r
+    kinds = [t["kind"] for t in core.queue(limit=500)
+             if t["recording_id"] == r["recording_id"]]
+    assert kinds.count("repeat_recording") == 2, kinds

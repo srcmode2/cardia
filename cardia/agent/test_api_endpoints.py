@@ -54,3 +54,14 @@ def test_ack_referral_transition_audit_export_roles(monkeypatch):
                   headers={"X-API-Key": "rk"}).status_code == 403
     out = cl.get("/programme/audit-export?limit=5", headers={"X-API-Key": "ak"})
     assert out.status_code == 200 and len(out.json()["rows"]) <= 5
+
+def test_programme_ops_endpoints_roles(monkeypatch):
+    cl = _client(monkeypatch)
+    for path in ("/programme/referrals-overdue", "/programme/duplicates",
+                 "/programme/sync-status"):
+        assert cl.get(path, headers={"X-API-Key": "ck"}).status_code == 200, path
+        assert cl.get(path, headers={"X-API-Key": "ik"}).status_code == 403, path
+    out = cl.post("/programme/notifications/dispatch", headers={"X-API-Key": "ak"})
+    assert out.status_code == 200  # honest no-provider result, nothing fake-sent
+    assert cl.post("/programme/notifications/dispatch",
+                   headers={"X-API-Key": "ck"}).status_code == 403

@@ -351,9 +351,20 @@ def test_known_afib_pacemaker_eligibility_reachable():
     for field in ("known_afib", "pacemaker"):
         pid = core.add_patient("Elig", 70, consent_status="granted", **{field: True})
         with pytest.raises(core.InputError):
-            clinical.ingest_with_safety(pid, NORMAL, 300)
+            clinical.ingest_with_safety(pid, NORM, 300)
     pid = core.add_patient("Elig", 70, consent_status="granted",
                            known_afib=False, pacemaker=False)
-    assert clinical.ingest_with_safety(pid, NORMAL, 300)["band"] in ("low", "borderline", "high", "unreadable")
+    assert clinical.ingest_with_safety(pid, NORM, 300)["band"] in ("low", "borderline", "high", "unreadable")
     with pytest.raises(core.InputError):
         core.add_patient("Elig", 70, consent_status="granted", known_afib="yes")
+
+def test_concurrent_same_key_ingest_replays():
+    from concurrent.futures import ThreadPoolExecutor
+    pid = _patient()
+    def ing(i):
+        return clinical.ingest_with_safety(pid, AFIB, 300, idempotency_key="race-key")
+    with ThreadPoolExecutor(6) as ex:
+        res = list(ex.map(ing, range(6)))
+    assert len({r["recording_id"] for r in res}) == 1
+    c = core.db()
+    assert c.execute("SELECT COUNT(*) FROM recordings WHERE patient_id=?", (pid,)).fetchone()[0] == 1
