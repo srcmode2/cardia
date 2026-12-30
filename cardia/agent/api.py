@@ -158,8 +158,14 @@ def sweep():
     return core.sweep()
 
 @app.get("/stats")
-def stats():
-    return core.stats()
+def stats(request: Request):
+    tenant = getattr(request.state, "tenant", "default")
+    out = core.stats()
+    c = core.db()
+    out["tenant_recordings"] = c.execute(
+        "SELECT COUNT(*) n FROM recordings WHERE tenant_id=?", (tenant,)).fetchone()["n"]
+    out["tenant"] = tenant
+    return out
 
 @app.get("/health")
 def health():
