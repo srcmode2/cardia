@@ -945,3 +945,24 @@ def test_timeline_negative_limit_clamped():
     pid = core.add_patient("Limit Test", age=70, consent_status="granted")
     out = clinical.patient_timeline(pid, limit=-5)
     assert out["events"] == []
+
+def test_concurrent_distinct_ingest_and_sweep_integrity():
+    # 12 real traces, distinct patients, parallel ingest + sweeps:
+    # no errors, no lost recordings, audit chain intact.
+    from concurrent.futures import ThreadPoolExecutor
+    from . import integrity
+    pids = [core.add_patient(f"Conc {i}", 70, tenant_id="clinicA",
+                             consent_status="granted") for i in range(12)]
+    traces = [AFIB, NORM] * 6
+    def ing(i):
+        return clinical.ingest_with_safety(pids[i], traces[i], 300,
+                                           tenant_id="clinicA")["band"]
+    with ThreadPoolExecutor(8) as ex:
+        futs = [ex.submit(ing, i) for i in range(12)]
+        futs += [ex.submit(core.sweep, tenant_id="clinicA") for _ in range(3)]
+        bands = [f.result() for f in futs[:12]]
+        [f.result() for f in futs[12:]]
+    assert bands.count("high") == 6
+    v = integrity.verify("clinicA")
+    assert v["recordings"] == 12 and v["audit_chain_breaks"] == 0
+    assert v["issues"] == []
