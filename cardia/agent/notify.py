@@ -61,17 +61,25 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
     # attempts=3 still sending). At the 3-attempt bound it escalates
     # visibly instead of sending again. Delivery is at-least-once;
     # no provider idempotency key exists yet (stated, not hidden).
+    # NULL/non-numeric updated is also a stale claim: updated<? is
+    # never true for NULL, so such a row wedged in 'sending' forever,
+    # neither re-sent nor escalated (same class as the jobs fix).
+    stale_where = ("state='sending' AND (updated IS NULL OR "
+                   "typeof(updated) NOT IN ('integer','real') OR updated<?)")
     stale = c.execute(
-        """SELECT id, COALESCE(attempts,0) AS attempts FROM notifications
-           WHERE tenant_id=? AND state='sending' AND updated<?""",
+        f"""SELECT id, attempts FROM notifications
+           WHERE tenant_id=? AND {stale_where}""",
         (tenant_id, time.time()-600)).fetchall()
     for s in stale:
-        attempts = s["attempts"] + 1
+        base = core.sane_attempts(s["attempts"])
+        # Unknown attempt history escalates visibly; it must not crash
+        # dispatch (text + 1) or grant fresh retries (negative count).
+        attempts = 3 if base is None else base + 1
         state = ("failed_escalated" if attempts >= 3
                  else "failed_retry_pending")
         cur = c.execute(
-            """UPDATE notifications SET state=?, attempts=?, updated=?
-               WHERE id=? AND state='sending' AND updated<?""",
+            f"""UPDATE notifications SET state=?, attempts=?, updated=?
+               WHERE id=? AND {stale_where}""",
             (state, attempts, time.time(), s["id"], time.time()-600))
         if cur.rowcount == 1:  # concurrent recoverer already counted it
             core.audit(c, actor, "notification_stale_claim_recovered",
@@ -129,7 +137,9 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
             continue
         try:
             mid = provider.send(n["channel"], dest, n["body"])
-            if not mid:
+            if not isinstance(mid, str) or not mid.strip():
+                # Contract is a string id; str(dict/bytes) stored as a
+                # fake provider id would corrupt delivery evidence.
                 raise RuntimeError("provider returned no message id")
         except Exception as e:  # provider failure: retry-bounded, visible
             failed.append(notification_failed(n["id"], f"{type(e).__name__}", actor))

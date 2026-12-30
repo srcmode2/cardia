@@ -2,8 +2,9 @@
 (PhysioNet ecg-arrhythmia 1.0.0, 46,277 .hea records in SHA256SUMS, 10s, 500 Hz).
 
 NEW dataset for Cardia (not CinC2017 training, not AFDB, not MIT-BIH).
-Systematic sample: every 151st .hea in SHA256SUMS order (~302 records),
-files hash-verified against the published SHA256SUMS before use.
+Systematic sample: every 151st .hea in SHA256SUMS order (~307 records;
+--offset N gives a disjoint interleaved sample), files hash-verified
+against the published SHA256SUMS before use.
 Lead I only (channel 0, name verified), fs=500 (envelope boundary),
 10s duration (below the >=30s preferred; stated, not hidden).
 Labels from header #Dx SNOMED-CT codes. Locked thresholds via
@@ -16,7 +17,7 @@ differing AF/flutter labels across sites), so label noise is possible;
 >=30s screening device. This is pipeline/external evidence, not
 clinical validation.
 """
-import collections, concurrent.futures, hashlib, json, math, os, sys, urllib.request, warnings
+import argparse, collections, concurrent.futures, hashlib, json, math, os, sys, urllib.request, warnings
 warnings.filterwarnings("ignore")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import numpy as np, wfdb
@@ -72,6 +73,15 @@ def auc(pos, neg):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--step", type=int, default=STEP)
+    ap.add_argument("--offset", type=int, default=0,
+                    help="disjoint systematic sample: heas[offset::step]")
+    ap.add_argument("--out", default="external-chapman-results.json")
+    args = ap.parse_args()
+    if args.step <= 0 or not 0 <= args.offset < args.step:
+        ap.error("need step > 0 and 0 <= offset < step")
+    step, offset = args.step, args.offset
     sha_path = fetch("SHA256SUMS.txt")
     hashes, heas = {}, []
     for line in open(sha_path):
@@ -81,8 +91,9 @@ def main():
             if parts[1].endswith(".hea"):
                 heas.append(parts[1])
     heas.sort()
-    sample = heas[::STEP]
-    print(f"universe {len(heas)} records, systematic sample {len(sample)} (step {STEP})")
+    sample = heas[offset::step]
+    print(f"universe {len(heas)} records, systematic sample {len(sample)} "
+          f"(step {step}, offset {offset})")
     rels = [r for h in sample for r in (h, h[:-4] + ".mat")]
     with concurrent.futures.ThreadPoolExecutor(8) as ex:
         list(ex.map(fetch, rels))
@@ -159,7 +170,7 @@ def main():
         subgroups[name] = sub
         print(name, sub)
     out = {"dataset": "PhysioNet ecg-arrhythmia 1.0.0 (Chapman-Shaoxing+Ningbo)",
-           "sampling": f"every {STEP}th .hea in SHA256SUMS order",
+           "sampling": f"every {step}th .hea from offset {offset} in SHA256SUMS order",
            "universe_records": len(heas), "sample_n": len(rows),
            "hash_mismatches": bad_hash, "lead": "I", "fs": 500,
            "duration_s": 10, "model_version": MODEL_VERSION,
@@ -167,9 +178,10 @@ def main():
                                  ("quality_reject_t", "afib_borderline_t", "afib_high_t")},
            "summary": summary, "metrics": metrics, "subgroups": subgroups,
            "rows": rows}
-    with open(os.path.join(BASE, "reports", "external-chapman-results.json"), "w") as f:
+    out_name = os.path.basename(args.out)
+    with open(os.path.join(BASE, "reports", out_name), "w") as f:
         json.dump(out, f, indent=1)
-    print("wrote reports/external-chapman-results.json")
+    print(f"wrote reports/{out_name}")
 
 
 if __name__ == "__main__":

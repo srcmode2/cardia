@@ -1843,3 +1843,65 @@ def test_stale_sending_recovery_counts_attempt_and_escalates():
         assert tuple(row3) == ("sending", 0)
     finally:
         notify._PROVIDERS.pop("sms", None)
+
+def test_corrupt_notification_attempts_escalate_not_block_outbox():
+    """Corrupt attempts ('x') crashed dispatch_outbox head-of-line
+    (valid notification behind it never sent, verified live) and
+    notification_failed; negative attempts extended the retry bound;
+    NULL updated wedged a row in 'sending' forever. Unknown attempt
+    history now escalates visibly, never re-sends."""
+    import time as _time
+    from agent import notify
+    pid = core.add_patient("CorruptN", phone="+254700000011",
+                           consent_status="granted", consent_version="v1")
+    bad = clinical.queue_notification(pid, "appointment_reminder",
+                                      clinic="Clinic", when="tomorrow", ref="R1")
+    good = clinical.queue_notification(pid, "appointment_reminder",
+                                       clinic="Clinic", when="friday", ref="R2")
+    c = core.db(); notify._ensure(c)
+    calls = []
+    class P:
+        def send(self, channel, dest, body):
+            calls.append(dest); return "mid-good"
+    notify.register_provider("sms", P())
+    try:
+        c.execute("UPDATE notifications SET state='sending', attempts='x', "
+                  "updated=? WHERE id=?",
+                  (_time.time() - 3600, bad["notification_id"])); c.commit()
+        out = notify.dispatch_outbox()
+        rows = {r["id"]: (r["state"], r["attempts"]) for r in
+                c.execute("SELECT id,state,attempts FROM notifications")}
+        assert rows[bad["notification_id"]] == ("failed_escalated", 3)
+        assert rows[good["notification_id"]][0] == "sent"
+        assert len(calls) == 1  # corrupt row not re-sent, good row sent
+        # NULL updated stale claim recovers instead of wedging
+        n3 = clinical.queue_notification(pid, "appointment_reminder",
+                                         clinic="Clinic", when="monday", ref="R3")
+        c.execute("UPDATE notifications SET state='sending', attempts=0, "
+                  "updated=NULL WHERE id=?", (n3["notification_id"],)); c.commit()
+        notify.dispatch_outbox()
+        row3 = c.execute("SELECT state,attempts FROM notifications WHERE id=?",
+                         (n3["notification_id"],)).fetchone()
+        assert tuple(row3) == ("sent", 1)
+        # negative attempts cannot extend the bound via failure reports
+        n4 = clinical.queue_notification(pid, "appointment_reminder",
+                                         clinic="Clinic", when="tuesday", ref="R4")
+        c.execute("UPDATE notifications SET attempts=-5 WHERE id=?",
+                  (n4["notification_id"],)); c.commit()
+        res = clinical.notification_failed(n4["notification_id"], "boom", "agent")
+        assert (res["state"], res["attempts"]) == ("failed_escalated", 3)
+        # non-string provider id is a bounded failure, not fake evidence
+        class BadP:
+            def send(self, channel, dest, body):
+                return {"id": 1}
+        notify.register_provider("sms", BadP())
+        n5 = clinical.queue_notification(pid, "appointment_reminder",
+                                         clinic="Clinic", when="wednesday", ref="R5")
+        out5 = notify.dispatch_outbox()
+        row5 = c.execute("SELECT state,provider_message_id FROM notifications "
+                         "WHERE id=?", (n5["notification_id"],)).fetchone()
+        assert row5["state"] == "failed_retry_pending"
+        assert row5["provider_message_id"] is None
+        assert out5["sent"] == []
+    finally:
+        notify._PROVIDERS.pop("sms", None)

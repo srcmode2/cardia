@@ -814,9 +814,13 @@ def notification_failed(notification_id, error, actor="system"):
         # terminal: late/duplicate failure reports must not resurrect
         c.rollback()
         return {"notification_id": notification_id, "state": n["state"],
-                "attempts": n["attempts"] or 0, "idempotent_replay": True,
+                "attempts": core.sane_attempts(n["attempts"]),
+                "idempotent_replay": True,
                 "note": "terminal notification state unchanged"}
-    attempts = (n["attempts"] or 0) + 1
+    # Corrupt/negative attempt history escalates visibly instead of
+    # crashing ('x' + 1) or extending the retry bound (negative).
+    base = core.sane_attempts(n["attempts"])
+    attempts = 3 if base is None else base + 1
     state = "failed_escalated" if attempts >= 3 else "failed_retry_pending"
     c.execute("UPDATE notifications SET state=?, attempts=?, updated=? WHERE id=?",
               (state, attempts, time.time(), notification_id))

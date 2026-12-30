@@ -1254,3 +1254,49 @@ silently retried forever; true exactly-once needs a provider
 idempotency key, which does not exist yet (stated in code).
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman expansion + corrupt notification attempts; suite 238
+Chapman expansion: second disjoint systematic sample (every 151st
+.hea from offset 75, n=306, hash mismatches 0; script now takes
+--step/--offset/--out). Offset-75 alone: AFIB n=12, 8 high /
+2 borderline / 2 unreadable / 0 low; SR-only 40 low / 2 unreadable /
+0 high; flutter 37 high of 48 scored (77.1%); OTHER_noSR 9 high of
+180 scored (5.0%).
+Combined offsets 0+75 (n=613, 613 unique, 0 overlap;
+reports/external-chapman-results-combined.json): AFIB n=28,
+20 high / 2 borderline / 6 unreadable / 0 low - coverage 78.6%
+Wilson [0.605,0.898] remains the clear weakness (quality gate
+rejects ~1 in 5 AFIB in this 10s/500Hz domain); scored sensitivity
+high 20/22 Wilson [0.722,0.975], high-or-borderline 22/22
+[0.851,1.0], missed-low 0. SR-only n=84: 81 low / 3 unreadable /
+0 high, specificity 81/81 Wilson [0.955,1.0], AUC AFIB vs SR-only
+scored 1.0 (still small-n AFIB, not certainty). Flutter n=104:
+69 high / 8 borderline / 15 low / 12 unreadable (75.0% of scored
+high - clinically reviewable, false positive for an AFib label).
+OTHER_noSR n=374: 18 high (5.0% of scored). Subgroups combined:
+AFIB scored >=65 15/17 high, <65 5/5, female 9/10, male 11/12;
+SR-only 0 high in every subgroup - counts still too small for
+fairness claims. Caveats unchanged: 10s below >=30s preferred,
+known label errata (71 identical cross-site waveform pairs, 12
+labelled AF at Shaoxing vs flutter at Ningbo - errata repo), site
+mix, systematic sample not full database. Thresholds NOT changed
+to chase coverage. Not clinical validation.
+Adversarial probe notification corrupt rows found head-of-line
+block: attempts='x' crashed dispatch_outbox (TypeError, valid
+notification behind it never sent, verified live) and
+notification_failed; negative attempts silently extended the
+3-attempt bound; NULL updated wedged a row in 'sending' forever
+(updated<? never true); non-string provider message id was stored
+via str() as fake delivery evidence. Fix: core.sane_attempts -
+unknown/corrupt/negative attempt history escalates visibly
+(failed_escalated) instead of crashing or granting fresh retries;
+stale-claim recovery also covers NULL/non-numeric updated;
+provider id must be a non-empty string or it is a bounded failure.
+Regression test added. Suite 238.
+Research check: cross-database AF detection literature finds
+discrimination transfers but calibration/abstention (coverage)
+breaks first - consistent with Chapman coverage being Cardia's
+weak point here, not scored discrimination; abstention must be
+reported with coverage, never hidden in sensitivity. Locked
+thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

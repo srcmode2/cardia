@@ -288,6 +288,15 @@ def validate_now(now):
         raise InputError("now must be an epoch number in [0, 4102444800]")
     return float(now)
 
+def sane_attempts(value):
+    """Stored retry count, or None when corrupt/unknown (text, float,
+    negative, bool). Callers must not grant fresh retries on unknown
+    history: a corrupt count previously crashed dispatch outright
+    ('x' + 1) or, when negative, silently extended the retry bound."""
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return None
+
 RISK_KEYS = ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular")
 def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='default', consent_status='unknown', consent_version=None, known_afib=None, pacemaker=None):
     validate_tenant_id(tenant_id)
