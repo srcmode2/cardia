@@ -189,3 +189,9 @@ execution, samples, PPB/DHA/DPIA, prospective validation).
 - Consistency scan: no HR>150, no stale repeat schedule, no
   CHA2DS2-VASc-as-current outside historical/test contexts.
 Register 30 PASS / 17 PARTIAL / 3 BLOCKED unchanged honestly.
+
+## Adversarial UI batch 2026-12-31
+Clinician workspace interpolated patient_name/detail/kind/band/recording_id
+into innerHTML unescaped: stored-XSS surface (ingest-controlled name ->
+clinician browser holding API key). All queue fields now esc()-escaped;
+consistency test scans for unescaped interpolations.
