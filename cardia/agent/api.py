@@ -164,7 +164,7 @@ def sweep():
 @app.get("/stats")
 def stats(request: Request):
     tenant = getattr(request.state, "tenant", "default")
-    out = core.stats()
+    out = core.stats(tenant_id=tenant)
     c = core.db()
     out["tenant_recordings"] = c.execute(
         "SELECT COUNT(*) n FROM recordings WHERE tenant_id=?", (tenant,)).fetchone()["n"]

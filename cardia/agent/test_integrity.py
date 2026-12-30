@@ -104,3 +104,9 @@ def test_integrity_verifier_clean_and_environment_aware(pid):
     checks = {i["check"] for i in v["issues"]}
     assert "research_in_clinical_queue" not in checks
     assert "unreadable_scored" not in checks
+
+def test_stats_exclude_research_and_scope_tenant(pid):
+    before = core.stats()["recordings"]
+    clinical.ingest_with_safety(pid, load("A00001"), 300, environment="research")
+    assert core.stats()["recordings"] == before
+    assert core.stats(tenant_id="no-such-tenant")["recordings"] == 0

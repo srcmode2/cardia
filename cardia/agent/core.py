@@ -361,17 +361,24 @@ def sweep(now=None):
                           "overdue_days": round(overdue_days, 1), "tier": tier})
     c.commit(); return {"escalated": escalated}
 
-def stats():
+def stats(tenant_id=None):
     """Measured program performance from clinician outcomes — the trust ledger."""
     c = db()
-    out = {}
-    out["recordings"] = c.execute("SELECT COUNT(*) n FROM recordings").fetchone()["n"]
+    # clinical environment only; research/dev never inflate programme stats
+    where = "COALESCE(environment,'clinical')='clinical'"
+    args = ()
+    if tenant_id is not None:
+        where += " AND tenant_id=?"; args = (tenant_id,)
+    out = {"tenant": tenant_id, "environment": "clinical"}
+    out["recordings"] = c.execute(f"SELECT COUNT(*) n FROM recordings WHERE {where}", args).fetchone()["n"]
     out["by_band"] = {r["band"]: r["n"] for r in c.execute(
-        "SELECT band, COUNT(*) n FROM recordings GROUP BY band")}
+        f"SELECT band, COUNT(*) n FROM recordings WHERE {where} GROUP BY band", args)}
     out["by_state"] = {r["state"]: r["n"] for r in c.execute(
-        "SELECT state, COUNT(*) n FROM recordings GROUP BY state")}
-    rows = c.execute("""SELECT r.band, o.clinician_label FROM recordings r
-        JOIN outcomes o ON o.recording_id=r.id""").fetchall()
+        f"SELECT state, COUNT(*) n FROM recordings WHERE {where} GROUP BY state", args)}
+    rows = c.execute(f"""SELECT r.band, o.clinician_label FROM recordings r
+        JOIN outcomes o ON o.recording_id=r.id
+        WHERE COALESCE(r.environment,'clinical')='clinical'
+        {"AND r.tenant_id=?" if tenant_id is not None else ""}""", args).fetchall()
     def wilson(k, n):
         if not n: return None
         p, z = k / n, 1.96
@@ -393,6 +400,6 @@ def stats():
     if conf:
         out["high_band_ppv"] = float(np.mean([r["clinician_label"] == "afib_confirmed" for r in conf]))
         out["high_band_confirmed_n"] = len(conf)
-    out["open_tasks"] = c.execute("SELECT COUNT(*) n FROM tasks WHERE state='open'").fetchone()["n"]
+    out["open_tasks"] = c.execute("SELECT COUNT(*) n FROM tasks WHERE state='open'" + (" AND tenant_id=?" if tenant_id is not None else ""), args).fetchone()["n"]
     out["model_cv"] = {"quality_auc": META["quality_auc_cv"], "afib_auc": META["afib_auc_cv"]}
     return out
