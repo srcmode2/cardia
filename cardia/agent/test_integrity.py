@@ -216,3 +216,16 @@ def test_audit_export_tenant_isolated():
     c.commit()
     assert any(r["action"] == "tenant_probe" for r in clinical.audit_export("clinicB"))
     assert not any(r["action"] == "tenant_probe" for r in clinical.audit_export("default"))
+
+def test_audit_hash_chain_detects_tampering():
+    from agent import integrity
+    c = core.db()
+    core.audit(c, "tester", "chain_probe", "entity-chain", "original", tenant_id="default")
+    c.commit()
+    v = integrity.verify()
+    assert v["audit_chain_breaks"] == 0 and v["audit_chained"] >= 1
+    row = c.execute("SELECT id,detail FROM audit WHERE action='chain_probe' ORDER BY id DESC LIMIT 1").fetchone()
+    c.execute("UPDATE audit SET detail='tampered' WHERE id=?", (row["id"],)); c.commit()
+    assert integrity.verify()["audit_chain_breaks"] >= 1
+    c.execute("UPDATE audit SET detail=? WHERE id=?", (row["detail"], row["id"])); c.commit()
+    assert integrity.verify()["audit_chain_breaks"] == 0

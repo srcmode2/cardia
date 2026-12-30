@@ -77,7 +77,9 @@ def db():
                             ("recordings", "model_version", "TEXT"),
                             ("recordings", "protocol_version", "TEXT"),
                             ("tasks", "tenant_id", "TEXT DEFAULT 'default'"),
-                            ("audit", "tenant_id", "TEXT DEFAULT 'default'")]:
+                            ("audit", "tenant_id", "TEXT DEFAULT 'default'"),
+                            ("audit", "prev_hash", "TEXT"),
+                            ("audit", "entry_hash", "TEXT")]:
         if col not in cols[table]:
             c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
     c.execute("INSERT OR IGNORE INTO schema_migrations VALUES(2,?)", (time.time(),))
@@ -120,12 +122,19 @@ def audit(c, actor, action, entity, detail="", tenant_id=None):
         if not row:
             row = c.execute("SELECT tenant_id FROM patients WHERE id=?", (entity,)).fetchone()
         tenant_id = (row["tenant_id"] if row and row["tenant_id"] else "default")
-    try:
-        c.execute("INSERT INTO audit(ts,actor,action,entity,detail,tenant_id) VALUES(?,?,?,?,?,?)",
-                  (time.time(), actor, action, entity, detail, tenant_id))
-    except Exception:
-        c.execute("INSERT INTO audit(ts,actor,action,entity,detail) VALUES(?,?,?,?,?)",
-                  (time.time(), actor, action, entity, detail))
+    ts = time.time()
+    # Tamper-evident chain: each entry hashes the previous entry hash +
+    # its own fields. Legacy rows (pre-chain) stay unchained and are
+    # reported by the verifier, never silently backfilled.
+    prev = c.execute("SELECT entry_hash FROM audit WHERE entry_hash IS NOT NULL "
+                     "ORDER BY id DESC LIMIT 1").fetchone()
+    prev_hash = prev["entry_hash"] if prev else "GENESIS"
+    entry_hash = hashlib.sha256(
+        f"{prev_hash}|{ts:.6f}|{actor}|{action}|{entity}|{detail}|{tenant_id}"
+        .encode()).hexdigest()
+    c.execute("INSERT INTO audit(ts,actor,action,entity,detail,tenant_id,prev_hash,entry_hash) "
+              "VALUES(?,?,?,?,?,?,?,?)",
+              (ts, actor, action, entity, detail, tenant_id, prev_hash, entry_hash))
 
 # PHI field encryption at rest when CARDIA_PHI_KEY (Fernet) is set.
 _PHI_KEY = os.environ.get("CARDIA_PHI_KEY")

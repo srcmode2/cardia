@@ -63,7 +63,25 @@ def verify(tenant_id="default"):
         if n:
             issues.append({"check": f"orphan_{tbl}_{col}", "count": n,
                            "severity": "referential integrity breach (pre-trigger rows)"})
+    # audit hash chain: verify linkage + recompute hashes
+    chained = c.execute("SELECT * FROM audit WHERE entry_hash IS NOT NULL ORDER BY id").fetchall()
+    unchained = c.execute("SELECT COUNT(*) n FROM audit WHERE entry_hash IS NULL").fetchone()["n"]
+    if unchained:
+        issues.append({"check": "audit_unchained_legacy", "count": unchained,
+                       "note": "pre-chain rows; not backfilled"})
+    prev_hash, chain_breaks = "GENESIS", 0
+    for r in chained:
+        expect = hashlib.sha256(
+            f"{r['prev_hash']}|{r['ts']:.6f}|{r['actor']}|{r['action']}|"
+            f"{r['entity']}|{r['detail']}|{r['tenant_id'] or 'default'}".encode()).hexdigest()
+        if r["prev_hash"] != prev_hash or expect != r["entry_hash"]:
+            chain_breaks += 1
+        prev_hash = r["entry_hash"]
+    if chain_breaks:
+        issues.append({"check": "audit_chain_break", "count": chain_breaks,
+                       "severity": "critical: audit tampering or lost rows"})
     return {"tenant": tenant_id, "recordings": len(recs),
+            "audit_chained": len(chained), "audit_chain_breaks": chain_breaks,
             "provenance_coverage": (round(1-len(missing_prov)/len(recs), 3)
                                     if recs else None),
             "undecided_high_band": undecided_high,
