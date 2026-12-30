@@ -36,6 +36,7 @@ ROUTE_ROLES = [  # specific suffixes first: generic prefixes must not shadow the
     ("POST", "/patients", {"ingest", "admin"}),
     ("POST", "/recordings", {"ingest", "admin"}),
     ("GET", "/recordings/", {"clinician", "admin"}),
+    ("GET", "/clinician", {"clinician", "admin"}),
     ("GET", "/queue", {"clinician", "readonly", "admin"}),
     ("POST", "/decision", {"clinician", "admin"}),
     ("POST", "/tasks/", {"clinician", "admin"}),
