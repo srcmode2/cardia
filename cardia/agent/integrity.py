@@ -97,6 +97,16 @@ def verify(tenant_id="default"):
             issues.append({"check": f"orphan_{tbl}_{col}", "count": n,
                            "severity": "referential integrity breach",
                            "scope": "tenant"})
+    if "referrals" in tables:
+        dup_ref = c.execute(
+            """SELECT COUNT(*) n FROM (SELECT recording_id FROM referrals
+               WHERE tenant_id=? AND state NOT IN ('completed','cancelled')
+               GROUP BY recording_id HAVING COUNT(*) > 1)""",
+            (tenant_id,)).fetchone()["n"]
+        if dup_ref:
+            issues.append({"check": "duplicate_active_referrals",
+                           "count": dup_ref,
+                           "severity": "one recording, multiple live referral pathways"})
     # audit hash chain: verify linkage + recompute hashes
     chained = c.execute("SELECT * FROM audit WHERE entry_hash IS NOT NULL ORDER BY id").fetchall()
     unchained = c.execute("SELECT COUNT(*) n FROM audit WHERE entry_hash IS NULL").fetchone()["n"]

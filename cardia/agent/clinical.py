@@ -589,13 +589,21 @@ REFERRAL_TRANSITIONS = {
     "attended": ["completed"],
     "completed": [], "cancelled": [],
 }
+# Every non-terminal state is an active referral: the single-active
+# guard previously covered only pending/sent, so once a referral was
+# acknowledged/booked a second active referral could be created for
+# the same recording (verified live) - two clinics chasing one patient.
+ACTIVE_REFERRAL_STATES = ("pending", "sent", "acknowledged",
+    "appointment_booked", "missed", "failed", "unreachable", "attended")
 def _referrals_ensure(c):
     c.execute("""CREATE TABLE IF NOT EXISTS referrals(id TEXT PRIMARY KEY,
         recording_id TEXT, patient_id TEXT, tenant_id TEXT, destination TEXT,
         state TEXT, due REAL, created REAL, updated REAL, history TEXT)""")
     try:
-        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS referrals_one_active "
-                  "ON referrals(recording_id) WHERE state IN ('pending','sent')")
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS referrals_one_active_v2 "
+                  "ON referrals(recording_id) WHERE state IN "
+                  "('pending','sent','acknowledged','appointment_booked',"
+                  "'missed','failed','unreachable','attended')")
     except Exception:
         pass  # legacy duplicate active referrals: integrity verifier flags them
 def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
@@ -621,7 +629,10 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
         if not destination or not destination.strip(): raise core.InputError("destination required, not invented")
         if isinstance(due_days, bool) or not isinstance(due_days, int) or not (1 <= due_days <= 90):
             raise core.InputError("due_days must be an integer 1-90")
-        dup = c.execute("SELECT id FROM referrals WHERE recording_id=? AND state IN ('pending','sent')", (recording_id,)).fetchone()
+        dup = c.execute(
+            "SELECT id FROM referrals WHERE recording_id=? AND state IN (%s)"
+            % ",".join("?" * len(ACTIVE_REFERRAL_STATES)),
+            (recording_id, *ACTIVE_REFERRAL_STATES)).fetchone()
         if dup: raise core.InputError("active referral already exists for this recording")
         rid = _uuid.uuid4().hex[:12]; now = time.time()
         hist = [{"state": "pending", "at": now}]

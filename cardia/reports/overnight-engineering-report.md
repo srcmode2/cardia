@@ -1192,3 +1192,30 @@ external specialist system exists to notify, and a referral already
 sent outside Cardia cannot be recalled by this code.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 4950/5000 + duplicate active referral; suite 236
+Fresh 4950: Normal 43 low/3 bord/0 high/4 unrd; fresh 5000: Normal
+38 low/1 bord/1 high/10 unrd (n=50 each; other classes exhausted).
+Offset 5000+50=5050 exhausts CinC2017 Normal: every class has now
+been fresh-batched through the full pipeline. Integrity 0, audit
+chain breaks 0 both.
+Adversarial probe referral lifecycle found duplicate-active-referral
+leak, fixed: the single-active guard and unique index covered only
+pending/sent, so once a referral was acknowledged/appointment_booked
+a second active referral could be created for the same recording
+(verified live on real AFib trace) - two clinics chasing one patient,
+neither owning closure. Guard + index (referrals_one_active_v2) now
+cover every non-terminal state; decision flip/reopen also cancel
+missed/failed/unreachable pathways, not only pending..booked.
+Integrity verifier now flags legacy duplicate active referrals
+instead of the comment claiming it did. Regression test added.
+Suite 236.
+Research check: closed-loop referral practice - one traceable
+referral identity tracked sent -> acknowledged -> booked -> outcome
+returned -> closed, unresolved escalated, never duplicated or aged
+out (CMS Closing the Referral Loop measure is the floor). Honest
+limit: internal state only; no external specialist system exists to
+acknowledge, and a duplicate already sent outside Cardia cannot be
+recalled by this code.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

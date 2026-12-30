@@ -1753,9 +1753,41 @@ def test_decision_flip_to_inconclusive_cancels_referral_pathway():
     # re-confirmation after rerecord path creates a fresh pathway
     core.clinician_decision(rid, "afib_confirmed", actor="dr1")
     ref2 = clinical.create_referral(rid, "Cardiology")
+    c.execute("DROP INDEX IF EXISTS referrals_one_active_v2")  # legacy DB
     c.execute("UPDATE referrals SET history='not json' WHERE id=?",
               (ref2["referral_id"],)); c.commit()
     with pytest.raises(core.InputError):
         clinical.referral_transition(ref2["referral_id"], "sent", "dr1")
     assert c.execute("SELECT state FROM referrals WHERE id=?",
                      (ref2["referral_id"],)).fetchone()[0] == "pending"
+
+def test_no_duplicate_active_referral_beyond_pending_sent():
+    """Single-active guard covered only pending/sent: once acknowledged/
+    booked, a second active referral could be created for the same
+    recording (verified live) - two clinics chasing one patient.
+    Decision flip also left missed/failed/unreachable referrals live."""
+    from agent import integrity
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    rid = r["recording_id"]
+    core.clinician_decision(rid, "afib_confirmed", actor="dr1")
+    ref = clinical.create_referral(rid, "Cardiology")
+    for nxt in ("sent", "acknowledged", "appointment_booked", "missed"):
+        clinical.referral_transition(ref["referral_id"], nxt, "dr1")
+        with pytest.raises(core.InputError):
+            clinical.create_referral(rid, "Other Cardiology")
+    # withdrawn confirmation cancels even a missed-appointment pathway
+    core.clinician_decision(rid, "inconclusive", actor="dr1")
+    c = core.db()
+    assert c.execute("SELECT state FROM referrals WHERE id=?",
+                     (ref["referral_id"],)).fetchone()[0] == "cancelled"
+    # legacy duplicate active referrals are flagged, never hidden
+    core.clinician_decision(rid, "afib_confirmed", actor="dr1")
+    ref2 = clinical.create_referral(rid, "Cardiology")
+    c.execute("DROP INDEX IF EXISTS referrals_one_active_v2")  # legacy DB
+    c.execute("INSERT INTO referrals(id,recording_id,patient_id,tenant_id,"
+              "destination,state,due,created,updated,history) VALUES"
+              "('legacy_dup',?,?, 'default','X','acknowledged',0,0,0,'[]')",
+              (rid, pid)); c.commit()
+    checks = {i["check"] for i in integrity.verify()["issues"]}
+    assert "duplicate_active_referrals" in checks

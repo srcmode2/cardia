@@ -853,7 +853,9 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
                      AND state='open' AND kind IN ('referral_12lead_echo_labs','treatment_check')""",
                   (now, recording_id))
         try:
-            c.execute("UPDATE referrals SET state='cancelled', updated=? WHERE recording_id=? AND state IN ('pending','sent','acknowledged','appointment_booked')", (now, recording_id))
+            c.execute("""UPDATE referrals SET state='cancelled', updated=? WHERE recording_id=?
+                         AND state IN ('pending','sent','acknowledged','appointment_booked',
+                                       'missed','failed','unreachable')""", (now, recording_id))
         except Exception:
             pass
         if label == "inconclusive":
@@ -897,7 +899,8 @@ def reopen_decision(recording_id, reason, actor="clinician"):
               (now, recording_id))
     try:
         c.execute("""UPDATE referrals SET state='cancelled', updated=? WHERE recording_id=?
-                     AND state IN ('pending','sent','acknowledged','appointment_booked')""",
+                     AND state IN ('pending','sent','acknowledged','appointment_booked',
+                                  'missed','failed','unreachable')""",
                   (now, recording_id))
     except Exception:
         pass
