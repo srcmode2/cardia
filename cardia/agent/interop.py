@@ -161,6 +161,10 @@ def fhir_bundle(screening, patient_ref):
                 "valueQuantity": {"value": screening[key], "unit": unit}})
     obs = {
         "resourceType": "Observation", "id": "cardia-screening-obs",
+        "meta": {"profile": ["https://fhir.dha.go.ke/StructureDefinition/observation"],
+                 "tag": [{"system": "urn:cardia:conformance",
+                          "code": "kenya-core-profile-unverified",
+                          "display": "Kenya Core FHIR IG alignment pending conformance test"}]},
         "status": "preliminary",
         "code": {"coding": [{"system": "urn:cardia:screening",
                              "code": "afib-screening-flag",

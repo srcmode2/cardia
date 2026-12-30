@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cardia — Clinician review</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#fff;color:#111;margin:0;padding:20px;max-width:900px}
+h1{font-size:22px} .sub{color:#555;font-size:14px}
+.task{border-top:1px solid #ddd;padding:14px 0}
+.band-high{color:#b00020;font-weight:700}.band-borderline{color:#8a5a00;font-weight:700}
+button{background:#111;color:#fff;border:0;padding:10px 16px;margin:4px 4px 4px 0;cursor:pointer;font-size:15px}
+button.alt{background:#fff;color:#111;border:1px solid #111}
+canvas{width:100%;height:180px;border:1px solid #ddd;background:#fff}
+input{padding:10px;font-size:15px;width:280px}
+.meta{font-size:14px;color:#333;line-height:1.5}
+</style></head><body>
+<h1>Cardia — clinician review</h1>
+<p class="sub">Screening support only. Diagnosis is yours, on the waveform.</p>
+<p><input id="key" type="password" placeholder="API key" autocomplete="off">
+<button onclick="loadQueue()">Load queue</button></p>
+<div id="queue"></div>
+<script>
+const H=()=>({'X-API-Key':document.getElementById('key').value});
+async function loadQueue(){
+  const r=await fetch('/queue',{headers:H()}); const d=await r.json();
+  const q=document.getElementById('queue'); q.innerHTML='';
+  if(!d.queue||!d.queue.length){q.textContent='Queue empty.';return;}
+  for(const t of d.queue){
+    const div=document.createElement('div'); div.className='task';
+    div.innerHTML=`<div class="meta"><span class="band-${t.band||''}">${t.band||''}</span>
+      ${t.kind} · priority ${Number(t.priority).toFixed(1)} · due ${new Date(t.due*1000).toLocaleString()}
+      <br>${t.patient_name||''} · score ${t.afib_score??'—'}<br>${t.detail||''}</div>
+      <canvas id="cv-${t.recording_id}"></canvas><br>
+      <button onclick="trace('${t.recording_id}')">View waveform</button>
+      <button onclick="decide('${t.recording_id}','afib_confirmed')">Confirm AFib</button>
+      <button class="alt" onclick="decide('${t.recording_id}','not_afib')">Not AFib</button>
+      <button class="alt" onclick="decide('${t.recording_id}','inconclusive')">Inconclusive</button>`;
+    q.appendChild(div);
+  }
+}
+async function trace(rid){
+  const r=await fetch('/recordings/'+rid+'/waveform',{headers:H()});
+  const d=await r.json(); const cv=document.getElementById('cv-'+rid);
+  const ctx=cv.getContext('2d'); cv.width=cv.clientWidth*2; cv.height=360;
+  const s=d.samples, min=Math.min(...s), max=Math.max(...s);
+  ctx.strokeStyle='#111'; ctx.lineWidth=1.5; ctx.beginPath();
+  s.forEach((v,i)=>{const x=i/s.length*cv.width;
+    const y=cv.height-(v-min)/(max-min+1e-9)*cv.height;
+    i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+  ctx.stroke();
+}
+async function decide(rid,label){
+  const r=await fetch('/recordings/'+rid+'/decision',{method:'POST',
+    headers:{...H(),'Content-Type':'application/json'},
+    body:JSON.stringify({label})});
+  alert(r.ok?'Recorded: '+label:'Error '+r.status); loadQueue();
+}
+</script></body></html>

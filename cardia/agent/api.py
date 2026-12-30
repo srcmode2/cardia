@@ -7,7 +7,7 @@ Errors: 401 auth, 403 role, 404 unknown, 413 too large, 422 invalid, 429 rate.""
 import os, time
 from collections import defaultdict, deque
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 from pydantic import BaseModel, Field
 from typing import Optional
 from . import core, clinical
@@ -186,3 +186,8 @@ def ready():
     ok = checks["db"] == "ok"
     return JSONResponse(status_code=200 if ok else 503,
                         content={"ready": ok, "checks": checks})
+
+@app.get("/clinician")
+def clinician_workspace():
+    import os as _os
+    return FileResponse(_os.path.join(_os.path.dirname(__file__), "..", "static", "clinician.html"))
