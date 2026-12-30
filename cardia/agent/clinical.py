@@ -368,11 +368,28 @@ def delete_patient_data(patient_id, actor, legal_hold=False):
         body TEXT, state TEXT, created REAL, updated REAL)""")
     c.execute("DELETE FROM notifications WHERE patient_id=?", (patient_id,))
     c.execute("DELETE FROM idempotency WHERE patient_id=?", (patient_id,))
+    # Pending/running ingest jobs carry the full waveform payload:
+    # leaving them would retain deleted PHI and let the worker
+    # resurrect the patient after deletion (verified live).
+    c.execute("""CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, kind TEXT,
+        payload TEXT, state TEXT, attempts INT, max_attempts INT,
+        last_error TEXT, result TEXT, created REAL, updated REAL)""")
+    jobs_deleted = 0
+    for r in c.execute("SELECT id, payload FROM jobs").fetchall():
+        try:
+            p = json.loads(r["payload"] or "{}")
+        except Exception:
+            p = {}
+        if isinstance(p, dict) and p.get("patient_id") == patient_id:
+            c.execute("DELETE FROM jobs WHERE id=?", (r["id"],))
+            jobs_deleted += 1
     c.execute("DELETE FROM recordings WHERE patient_id=?", (patient_id,))
     c.execute("UPDATE patients SET name='[deleted]', phone=NULL, phone_hash=NULL WHERE id=?", (patient_id,))
-    core.audit(c, actor, "patient_data_deleted", patient_id, f"{len(recs)} recordings")
+    core.audit(c, actor, "patient_data_deleted", patient_id,
+               f"{len(recs)} recordings, {jobs_deleted} queued jobs")
     c.commit()
-    return {"patient_id": patient_id, "recordings_deleted": len(recs)}
+    return {"patient_id": patient_id, "recordings_deleted": len(recs),
+            "jobs_deleted": jobs_deleted}
 
 def acknowledge_task(task_id, actor):
     """Task acknowledgement: urgent work is not handled by notification alone."""

@@ -229,3 +229,29 @@ def test_corrupt_job_payload_dead_letters_not_head_of_line_block():
     # corrupt payload cleared on dead-letter (data minimisation)
     assert c.execute("SELECT payload FROM jobs WHERE id='corrupt1'"
                      ).fetchone()["payload"] == "{}"
+
+def test_deleted_patient_not_resurrected_by_queued_job():
+    # Regression: delete_patient_data left pending ingest jobs (full
+    # waveform payload) in place; the worker then recreated a
+    # recording + queue tasks for the tombstoned patient. Deletion
+    # must purge queued jobs, and ingest must refuse a deleted
+    # patient even if a job/upload arrives after deletion.
+    from agent import clinical
+    pid = core.add_patient("Delete Job", age=70, consent_status="granted")
+    jobs.enqueue_ingest(pid, load("A00001"), 300, idempotency_key="del-k")
+    out = clinical.delete_patient_data(pid, "admin1")
+    assert out["jobs_deleted"] == 1
+    assert jobs.run_worker_once() == {"ran": False}
+    c = core.db()
+    assert c.execute("SELECT COUNT(*) n FROM recordings WHERE patient_id=?",
+                     (pid,)).fetchone()["n"] == 0
+    assert core.queue() == []
+    # post-deletion upload/job cannot resurrect either
+    with pytest.raises(core.InputError):
+        clinical.ingest_with_safety(pid, load("A00001"), 300)
+    jobs.enqueue_ingest(pid, load("A00004"), 300, idempotency_key="del-k2")
+    for _ in range(3):
+        state = jobs.run_worker_once()["state"]
+    assert state == "dead_letter"
+    assert c.execute("SELECT COUNT(*) n FROM recordings WHERE patient_id=?",
+                     (pid,)).fetchone()["n"] == 0

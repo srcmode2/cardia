@@ -1118,3 +1118,26 @@ jobs still burn 3 attempts rather than dead-lettering at once, and
 no DLQ alerting/replay tooling exists yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 4650/4700 + deletion-resurrection fix; suite 233
+Fresh 4650: Normal 48 low/1 bord/0 high/1 unrd; fresh 4700: Normal
+40 low/2 bord/0 high/8 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe deletion found resurrection: delete_patient_data
+left pending ingest jobs (full waveform payload) untouched, so the
+worker recreated a recording + queue tasks for the tombstoned
+patient after controlled deletion (verified live), and direct
+re-upload after deletion also ingested. Fix: deletion purges queued
+jobs for the patient (counted in audit/return), and core ingest
+refuses a [deleted] patient at the choke point, so a job/upload
+arriving after deletion dead-letters instead of resurrecting.
+Regression test added. Suite 233.
+Research check: Kenya DPA 2019 s.40(1)(b) + General Regulations
+2021 reg.12 - erasure where data no longer necessary / consent
+withdrawn / processing unlawful; erasure that leaves queued copies
+which then reprocess the data is not erasure. Honest limit: audit
+rows and tombstone remain by design (accountability), backups are
+not purged by this path, and legal-hold/retention exceptions remain
+a controller decision with DPIA/ODPC process, not code.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

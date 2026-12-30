@@ -562,6 +562,11 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
     patient = c.execute("SELECT * FROM patients WHERE id=?", (patient_id,)).fetchone()
     if patient is None:
         raise InputError(f"unknown patient_id {patient_id}")
+    if patient["name"] == "[deleted]":
+        # Tombstone: a queued/offline job or direct re-upload after
+        # controlled deletion must not resurrect recordings/tasks
+        # for a patient whose data was deleted (verified live).
+        raise InputError("patient data deleted: ingest not authorised")
     payload_hash = hashlib.sha256(
         np.asarray(samples, dtype=np.float64).tobytes()
         + f"|fs={fs}|env={environment}|lead={lead}".encode()).hexdigest()
