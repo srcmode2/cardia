@@ -118,10 +118,12 @@ def duplicate_candidates(tenant_id="default"):
 def audit_export(tenant_id="default", limit=1000):
     """Task 20: tenant-scoped, export itself audited."""
     c = core.db()
+    # tenant stamped at write time; legacy unstamped rows fall back to
+    # entity lookup, never to 'default' for unknown entities of others
     rows = [dict(r) for r in c.execute(
         """SELECT a.* FROM audit a LEFT JOIN recordings r ON r.id=a.entity
            LEFT JOIN patients p ON p.id=a.entity
-           WHERE COALESCE(r.tenant_id,p.tenant_id,'default')=?
+           WHERE COALESCE(a.tenant_id, r.tenant_id, p.tenant_id)=?
            ORDER BY a.id DESC LIMIT ?""", (tenant_id, limit))]
     core.audit(c, "system", "audit_export", tenant_id, f"{len(rows)} rows"); c.commit()
     return rows

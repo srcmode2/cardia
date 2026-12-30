@@ -209,3 +209,10 @@ def test_waveform_viewer_peak_preserving_and_honest_units():
     assert "peak-preserving" in html and "uncalibrated" in html
     assert "sha256" in html and "Waveform unavailable" in html
     assert "Math.min(...s)" not in html  # spread on long traces can crash
+
+def test_audit_export_tenant_isolated():
+    c = core.db()
+    core.audit(c, "tester", "tenant_probe", "entity-x", "probe", tenant_id="clinicB")
+    c.commit()
+    assert any(r["action"] == "tenant_probe" for r in clinical.audit_export("clinicB"))
+    assert not any(r["action"] == "tenant_probe" for r in clinical.audit_export("default"))
