@@ -373,3 +373,9 @@ string values crashed TypeError, device newline stored, render vars
 int/100k accepted, backup/verify on directory crashed sqlite errors,
 FHIR/HL7 non-dict screening crashed. All clean InteropError/InputError.
 Locked thresholds untouched.
+
+## Research check 2026-12-31 guidance unchanged
+Web check: USPSTF Grade I insufficient stands, ESC 2024 targeted
+>=65 opportunistic / >=75 systematic stands, SAFER single-lead RCT
+follow-up finishes 2027 (no outcome verdict yet). Cardia targeted
+clinician-supervised framing remains aligned; no protocol change.
