@@ -54,10 +54,18 @@ def score_drift(reference_scores, current_scores,
                 borderline_t=0.05, high_t=0.15):
     """Drift report for AFib scores. Alert levels are review triggers only."""
     for _t in (borderline_t, high_t):
-        if type(_t) not in (int, float) or _t != _t:
-            raise ValueError("band thresholds must be numbers")
+        if type(_t) not in (int, float) or not np.isfinite(_t):
+            raise ValueError("band thresholds must be finite numbers")
+    if not 0 <= borderline_t < high_t <= 1:
+        # Inverted/equal/out-of-range thresholds made band fractions
+        # sum to >1 (inf borderline gave low=1.0 and high=0.7):
+        # a drift report that cannot add up can mask real drift.
+        raise ValueError("require 0 <= borderline_t < high_t <= 1")
     ref = _finite_array(reference_scores, "reference_scores")
     cur = _finite_array(current_scores, "current_scores")
+    for _name, _arr in (("reference_scores", ref), ("current_scores", cur)):
+        if len(_arr) and (float(_arr.min()) < 0 or float(_arr.max()) > 1):
+            raise ValueError(f"{_name} must be AFib scores in [0, 1]")
     psi = population_stability_index(ref, cur)
     level = "stable" if psi < 0.10 else "moderate" if psi < 0.25 else "major"
     ref_b = _band_fracs(ref, borderline_t, high_t)
@@ -92,4 +100,7 @@ def feature_drift(reference, current):
                                          "moderate" if psi < 0.25 else "major")}
         except ValueError as e:
             out[name] = {"error": str(e)}
+    for name in current:
+        if name not in reference:
+            out[name] = {"error": "present in current window, absent in reference"}
     return out

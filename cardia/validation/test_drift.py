@@ -46,3 +46,17 @@ def test_feature_drift_flags_only_shifted_feature():
     out = feature_drift(ref, cur)
     assert out["rr_cv"]["alert_level"] == "major"
     assert out["hr"]["alert_level"] == "stable"
+
+def test_score_drift_rejects_inverted_or_out_of_range_inputs():
+    # Inverted/inf thresholds gave band fractions summing >1; scores
+    # outside [0,1] are not AFib scores. Both must fail, never report.
+    for kw in (dict(borderline_t=0.2, high_t=0.1),
+               dict(borderline_t=float("inf")),
+               dict(borderline_t=-0.1), dict(high_t=1.5),
+               dict(borderline_t=0.15, high_t=0.15)):
+        with pytest.raises(ValueError):
+            score_drift(REF, REF, **kw)
+    with pytest.raises(ValueError):
+        score_drift([5.0] * 50 + list(REF[:50]), REF)
+    out = feature_drift({"hr": REF}, {"hr": REF, "new_device": REF})
+    assert "absent in reference" in out["new_device"]["error"]

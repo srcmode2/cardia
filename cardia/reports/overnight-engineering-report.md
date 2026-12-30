@@ -647,3 +647,25 @@ external sets; demographic fairness, prospective sample-size and
 registration remain gaps - not clinical validation.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh 3000/3050 + drift fail-safe; suite 213
+Fresh 3000: Normal 41 low/0 bord/0 high/9 unrd. 3050: Normal
+45/2/0/3. Integrity 0, breaks 0.
+Adversarial probe drift monitor found report-integrity leak, fixed:
+score_drift accepted inverted thresholds (borderline 0.2 > high 0.1),
+inf borderline (band fractions low=1.0 + high=0.7, summing >1),
+negative/>1 thresholds, and scores outside [0,1] as AFib scores - a
+drift report that cannot add up can mask real drift. Now finite
+0<=borderline<high<=1 and scores in [0,1] enforced, ValueError else.
+feature_drift silently ignored features present only in current
+window (new device/site signal); now surfaced as error entry.
+Regression test added. Suite 213.
+Research check: harmful data-shift detection in clinical AI
+(JAMA Network Open 2025;8:e2513685, 143,049 inpatients, 7 Toronto
+hospitals): label-agnostic monitoring detected demographic, hospital
+type, assay and pandemic shifts; drift-triggered updating mitigated
+degradation. Cardia PSI/band drift is a review trigger only, never
+auto-retraining or threshold change; no live labelled outcome feed
+exists yet - not clinical validation.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
