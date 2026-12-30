@@ -99,6 +99,8 @@ def set_consent(patient_id, status, version, actor):
     """Task 16."""
     if status not in ("granted", "declined", "withdrawn", "unknown"):
         raise core.InputError("consent status must be granted/declined/withdrawn/unknown")
+    if status == "granted" and not (version and str(version).strip()):
+        raise core.InputError("consent granted requires consent form version (traceability)")
     c = core.db()
     if not c.execute("SELECT 1 FROM patients WHERE id=?", (patient_id,)).fetchone():
         raise ValueError("unknown patient")

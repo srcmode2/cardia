@@ -207,7 +207,8 @@ def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='defa
     c = db(); pid = uuid.uuid4().hex[:12]
     c.execute("INSERT INTO patients(id,name,age,sex,phone,risk,created,phone_hash,tenant_id,consent_status,consent_version,known_afib,pacemaker) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (pid, _enc(name), age, sex, _enc(phone), json.dumps(risk or {}), time.time(),
-               phone_hash(phone), tenant_id, consent_status, consent_version,
+               phone_hash(phone), tenant_id, consent_status,
+               consent_version or ('unrecorded' if consent_status == 'granted' else None),
                None if known_afib is None else int(known_afib),
                None if pacemaker is None else int(pacemaker)))
     audit(c, "agent", "patient_added", pid, "")  # no PHI in audit
@@ -490,8 +491,12 @@ def release_governance_hold(recording_id, actor="clinician"):
     Scores the stored waveform in place: same recording id, full audit.
     Refuses if governance reasons remain; never bypasses the gate."""
     c = db(); now = time.time()
+    # Serialize check-then-act: concurrent decisions must not both pass
+    # the state guard and duplicate history/referral tasks (2026-12-31).
+    c.execute("BEGIN IMMEDIATE")
     rec = c.execute("SELECT * FROM recordings WHERE id=?", (recording_id,)).fetchone()
-    if not rec: raise ValueError("unknown recording")
+    if not rec:
+        c.rollback(); raise ValueError("unknown recording")
     if rec["state"] != "on_hold_governance":
         raise InputError(f"recording is {rec['state']}, not on governance hold")
     patient = c.execute("SELECT * FROM patients WHERE id=?", (rec["patient_id"],)).fetchone()
@@ -595,18 +600,22 @@ def queue(limit=100, offset=0, tenant_id=None):
 def clinician_decision(recording_id, label, note="", actor="clinician"):
     """Human owns diagnosis. Append-only outcomes; guarded transitions."""
     if label not in ("afib_confirmed", "not_afib", "inconclusive"):
-        raise InputError("label must be afib_confirmed, not_afib or inconclusive")
+        c.rollback(); raise InputError("label must be afib_confirmed, not_afib or inconclusive")
     c = db(); now = time.time()
+    # Serialize check-then-act: concurrent decisions must not both pass
+    # the state guard and duplicate history/referral tasks (2026-12-31).
+    c.execute("BEGIN IMMEDIATE")
     rec = c.execute("SELECT * FROM recordings WHERE id=?", (recording_id,)).fetchone()
-    if not rec: raise ValueError("unknown recording")
+    if not rec:
+        c.rollback(); raise ValueError("unknown recording")
     if (rec["environment"] or "clinical") != "clinical":
-        raise InputError("research/development recordings cannot enter clinical decision pathway")
+        c.rollback(); raise InputError("research/development recordings cannot enter clinical decision pathway")
     if rec["band"] == "held" or rec["state"] == "on_hold_governance":
-        raise InputError("governance-held recording was not screened; release the hold before any decision")
+        c.rollback(); raise InputError("governance-held recording was not screened; release the hold before any decision")
     if rec["state"] not in ("awaiting_clinician", "awaiting_rerecord", "referral_pending"):
-        raise InputError(f"decision not allowed from state {rec['state']}")
+        c.rollback(); raise InputError(f"decision not allowed from state {rec['state']}")
     if rec["band"] in ("unreadable", "held") and label != "inconclusive" and len((note or "").strip()) < 10:
-        raise InputError("definitive decision on unreadable recording requires "
+        c.rollback(); raise InputError("definitive decision on unreadable recording requires "
                          "documented visual-read note (>=10 chars); otherwise inconclusive")
     prev = c.execute("SELECT * FROM outcomes WHERE recording_id=?", (recording_id,)).fetchone()
     if prev and prev["clinician_label"] == label:
@@ -650,8 +659,12 @@ def reopen_decision(recording_id, reason, actor="clinician"):
     if not reason or len(str(reason).strip()) < 10:
         raise InputError("reopen requires a documented reason (min 10 chars)")
     c = db(); now = time.time()
+    # Serialize check-then-act: concurrent decisions must not both pass
+    # the state guard and duplicate history/referral tasks (2026-12-31).
+    c.execute("BEGIN IMMEDIATE")
     rec = c.execute("SELECT * FROM recordings WHERE id=?", (recording_id,)).fetchone()
-    if not rec: raise ValueError("unknown recording")
+    if not rec:
+        c.rollback(); raise ValueError("unknown recording")
     if (rec["environment"] or "clinical") != "clinical":
         raise InputError("research/development recordings cannot enter clinical decision pathway")
     if rec["state"] not in ("closed_not_afib", "in_care", "closed_routine"):

@@ -393,3 +393,29 @@ def test_api_docs_disabled_and_bool_ints_rejected():
     assert c.post("/referrals", headers={"X-API-Key": "ck2"},
                   json={"recording_id": "x", "destination": "H",
                         "due_days": True}).status_code == 422
+
+def test_consent_granted_requires_version():
+    pid = core.add_patient("ConsentVer", 70)  # unknown
+    with pytest.raises(core.InputError):
+        clinical.set_consent(pid, "granted", None, "worker1")
+    with pytest.raises(core.InputError):
+        clinical.set_consent(pid, "granted", "  ", "worker1")
+    assert clinical.set_consent(pid, "granted", "v3", "worker1")
+    pid2 = core.add_patient("ConsentVer2", 70, consent_status="granted")
+    row = core.db().execute("SELECT consent_version FROM patients WHERE id=?", (pid2,)).fetchone()
+    assert row["consent_version"] == "unrecorded"  # gap visible, never blank
+
+def test_concurrent_decision_single_history():
+    from concurrent.futures import ThreadPoolExecutor
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    def dec(i):
+        try:
+            return core.clinician_decision(r["recording_id"], "afib_confirmed", actor=f"dr{i}")
+        except Exception as e:
+            return {"error": str(e)}
+    with ThreadPoolExecutor(6) as ex:
+        list(ex.map(dec, range(6)))
+    c = core.db()
+    assert c.execute("SELECT COUNT(*) FROM outcome_history WHERE recording_id=?",
+                     (r["recording_id"],)).fetchone()[0] == 1

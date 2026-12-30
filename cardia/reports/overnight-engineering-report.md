@@ -127,3 +127,15 @@ Register counts unchanged honestly: 30 PASS / 17 PARTIAL / 3 BLOCKED.
   fs 1-10000, samples cap 300k (10min@500Hz), due_days 1-90, note cap.
 - X-Request-ID tracing header + security headers regression test.
 - Full suite 111 passed solo. Register 30/17/3 unchanged honestly.
+
+## Continuation batches (127 tests)
+- API endpoints wired: task acknowledge, referral transition, admin
+  audit-export, overdue referrals, duplicates, sync-status, admin
+  notification dispatch; role/tenant tested with real AFib trace.
+- Fresh real-data batch (records offset 200-250/class, n=200) through
+  full clinical pipeline: Normal 44 low/6 unreadable/0 high; AFib
+  42 high/1 borderline/1 low/6 unreadable; Other 7 high/5 borderline/
+  33 low/5 unreadable; Noisy 50/50 unreadable, none scored.
+  Integrity issues 0, audit chain breaks 0.
+  Script validation/fresh_batch_invariants.py, locked thresholds.
+Register 30 PASS / 17 PARTIAL / 3 BLOCKED unchanged honestly.
