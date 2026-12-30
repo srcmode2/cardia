@@ -68,6 +68,7 @@ def db():
                             ("patients", "consent_status", "TEXT DEFAULT 'unknown'"),
                             ("patients", "consent_version", "TEXT"),
                             ("patients", "known_afib", "INT"), ("patients", "pacemaker", "INT"),
+                            ("patients", "phone_hash", "TEXT"),
                             ("recordings", "tenant_id", "TEXT DEFAULT 'default'"),
                             ("recordings", "symptoms", "TEXT"),
                             ("recordings", "device", "TEXT"), ("recordings", "site", "TEXT"),
@@ -121,6 +122,21 @@ def _dec(v):
     from cryptography.fernet import Fernet
     return Fernet(_PHI_KEY.encode()).decrypt(v[4:].encode()).decode()
 
+def phone_hash(phone):
+    """Keyed hash for duplicate detection without plaintext comparison.
+    Normalises to digits (+ kept); HMAC key from CARDIA_PHONE_HASH_KEY or
+    CARDIA_PHI_KEY. Without a key, plain SHA-256 (labelled weak in docs:
+    phone space is enumerable, set a key in production)."""
+    if not phone: return None
+    import hmac, re
+    norm = re.sub(r"[^0-9+]", "", str(phone))
+    if norm.startswith("00"): norm = "+" + norm[2:]
+    if not norm.strip("+"): return None
+    key = os.environ.get("CARDIA_PHONE_HASH_KEY") or _PHI_KEY
+    if key:
+        return "hmac:" + hmac.new(key.encode(), norm.encode(), hashlib.sha256).hexdigest()
+    return "sha256:" + hashlib.sha256(norm.encode()).hexdigest()
+
 RISK_KEYS = ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular")
 def add_patient(name, age=None, sex=None, phone=None, risk=None):
     risk = risk or {}
@@ -128,8 +144,9 @@ def add_patient(name, age=None, sex=None, phone=None, risk=None):
         if k not in RISK_KEYS or not isinstance(v, bool):
             raise InputError(f"risk.{k} must be a boolean among {RISK_KEYS}")
     c = db(); pid = uuid.uuid4().hex[:12]
-    c.execute("INSERT INTO patients(id,name,age,sex,phone,risk,created) VALUES(?,?,?,?,?,?,?)",
-              (pid, _enc(name), age, sex, _enc(phone), json.dumps(risk or {}), time.time()))
+    c.execute("INSERT INTO patients(id,name,age,sex,phone,risk,created,phone_hash) VALUES(?,?,?,?,?,?,?,?)",
+              (pid, _enc(name), age, sex, _enc(phone), json.dumps(risk or {}), time.time(),
+               phone_hash(phone)))
     audit(c, "agent", "patient_added", pid, "")  # no PHI in audit
     c.commit()
     return pid

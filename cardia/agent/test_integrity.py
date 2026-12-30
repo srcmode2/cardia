@@ -135,3 +135,12 @@ def test_stats_programme_facility_clinical_tenant_scope(pid):
     assert fm["environment"] == "clinical"
     assert sum(s["recordings"] for s in fm["by_site"]) == after["recordings"]
     assert clinical.facility_metrics("no-such-tenant")["by_site"] == []
+
+def test_duplicate_candidates_use_phone_hash():
+    a = core.add_patient("Dup Hash", age=60, sex="F", phone="+254 700 111 222")
+    b = core.add_patient("Dup Hash", age=60, sex="F", phone="00254700111222")
+    row = core.db().execute("SELECT phone_hash FROM patients WHERE id=?", (a,)).fetchone()
+    assert row["phone_hash"] and "700" not in row["phone_hash"]
+    pairs = {(x["a"], x["b"]) for x in clinical.duplicate_candidates()}
+    assert (a, b) in pairs or (b, a) in pairs
+    assert core.phone_hash(None) is None and core.phone_hash("") is None

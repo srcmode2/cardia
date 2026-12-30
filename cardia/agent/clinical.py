@@ -103,11 +103,13 @@ def duplicate_candidates(tenant_id="default"):
     """Task 19: candidates for human reconciliation, never auto-merge."""
     c = core.db(); out = []
     rows = [dict(r) for r in c.execute(
-        "SELECT id,name,age,sex,phone FROM patients WHERE tenant_id=?", (tenant_id,))]
+        "SELECT id,name,age,sex,phone,phone_hash FROM patients WHERE tenant_id=?", (tenant_id,))]
     for i, a in enumerate(rows):
         for b in rows[i+1:]:
             score = 0
-            if a["phone"] and a["phone"] == b["phone"]: score += 2
+            ha = a.get("phone_hash") or core.phone_hash(core._dec(a["phone"]))
+            hb = b.get("phone_hash") or core.phone_hash(core._dec(b["phone"]))
+            if ha and ha == hb: score += 2
             if a["name"] and core._dec(a["name"]) == core._dec(b["name"]): score += 2
             if a["age"] and a["age"] == b["age"]: score += 1
             if score >= 3: out.append({"a": a["id"], "b": b["id"], "match_score": score})
@@ -196,7 +198,7 @@ def delete_patient_data(patient_id, actor, legal_hold=False):
     for rid in recs:
         c.execute("DELETE FROM waveforms WHERE recording_id=?", (rid,))
     c.execute("DELETE FROM recordings WHERE patient_id=?", (patient_id,))
-    c.execute("UPDATE patients SET name='[deleted]', phone=NULL WHERE id=?", (patient_id,))
+    c.execute("UPDATE patients SET name='[deleted]', phone=NULL, phone_hash=NULL WHERE id=?", (patient_id,))
     core.audit(c, actor, "patient_data_deleted", patient_id, f"{len(recs)} recordings")
     c.commit()
     return {"patient_id": patient_id, "recordings_deleted": len(recs)}
