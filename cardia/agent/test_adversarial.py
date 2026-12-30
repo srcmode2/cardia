@@ -1357,3 +1357,45 @@ def test_sweep_now_and_actor_and_risk_weight_fail_safe():
         core.reopen_decision(r["recording_id"], "reason text here", actor="dr\nx")
     assert core.reopen_decision(r["recording_id"], "reason text here",
                                 actor="dr")["state"] == "awaiting_clinician"
+
+def test_phi_access_actor_purpose_and_tenant_fail_safe():
+    """Waveform (PHI) read accepted empty/forged actor+purpose, making
+    the audit trail unattributable; programme/duplicates/audit-export
+    with non-string tenant silently reported an empty clinic;
+    dispatch/referral-transition/notification-failure accepted
+    empty actors."""
+    from . import notify
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, NORM, 300)
+    rid = r["recording_id"]
+    for bad_actor in ("", "  ", "dr\nFORGED", None, 123):
+        with pytest.raises(core.InputError):
+            clinical.waveform_access(rid, bad_actor, "confirmation")
+        with pytest.raises(core.InputError):
+            notify.dispatch_outbox(actor=bad_actor)
+        with pytest.raises(core.InputError):
+            clinical.referral_transition("any", "sent", bad_actor)
+        with pytest.raises(core.InputError):
+            clinical.notification_failed("any", "provider timeout",
+                                         actor=bad_actor)
+    for bad_purpose in ("", "  ", "x\ny", None, 123):
+        with pytest.raises(core.InputError):
+            clinical.waveform_access(rid, "dr_amina", bad_purpose)
+    with pytest.raises(core.InputError):
+        clinical.notification_failed("any", "err\nFORGED")
+    for bad_tenant in (123, None, "", "x" * 65):
+        with pytest.raises(core.InputError):
+            clinical.programme_report(tenant_id=bad_tenant)
+        with pytest.raises(core.InputError):
+            clinical.duplicate_candidates(tenant_id=bad_tenant)
+        with pytest.raises(core.InputError):
+            clinical.audit_export(tenant_id=bad_tenant)
+        with pytest.raises(core.InputError):
+            clinical.waveform_access(rid, "dr_amina", "confirmation",
+                                     tenant_id=bad_tenant)
+    # clean paths still work on real data
+    w = clinical.waveform_access(rid, "dr_amina", "confirmation")
+    assert w["recording_id"] == rid and len(w["samples"]) > 1000
+    assert clinical.programme_report()["states"]
+    assert isinstance(clinical.duplicate_candidates(), list)
+    assert isinstance(clinical.audit_export(), list)

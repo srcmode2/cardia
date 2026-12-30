@@ -808,3 +808,29 @@ queue, roster or escalation policy exists yet; SLA tiers remain
 protocol-draft values awaiting clinical owner.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 3450/3500 + PHI-access accountability fail-safe; suite 221
+Fresh 3450: Normal 46 low/0 bord/0 high/4 unrd; fresh 3500: Normal
+45 low/1 bord/0 high/4 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe accountability/tenant surfaces found leaks, fixed:
+waveform_access (PHI read) accepted empty/forged actor and purpose,
+so the audit trail could not attribute who read a patient's ECG;
+now require_actor + non-empty clean purpose + validated tenant,
+checked before any waveform leaves. programme_report,
+duplicate_candidates and audit_export with non-string tenant
+silently reported an empty clinic (same class fixed elsewhere);
+now validate_tenant_id. dispatch_outbox, referral_transition and
+notification_failed accepted empty/None actors (clean_text only);
+now require_actor, notification error must be clean non-empty text.
+create_referral/queue_notification tenant validated at entry.
+Regression test added. Suite 221.
+Research check: HIPAA Security Rule audit controls 45 CFR
+164.312(b) require mechanisms that record and examine activity in
+systems containing ePHI, with unique user identification; an audit
+entry with no actor records nothing examinable. Kenya DPA health
+data is sensitive personal data; accountability of access is a
+pilot gate. No real clinic identity/SSO system exists yet; actor
+strings remain caller-asserted, stated honestly.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

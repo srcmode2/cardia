@@ -163,7 +163,15 @@ def set_consent(patient_id, status, version, actor):
                         "outreach_cancelled": cancelled}
 
 def waveform_access(recording_id, actor, purpose, tenant_id="default"):
-    """Task 17: every waveform read logged; tenant checked."""
+    """Task 17: every waveform read logged; tenant checked.
+    PHI access must be attributable: named actor + stated purpose,
+    validated before any waveform leaves (empty/forged actor made
+    the audit trail worthless)."""
+    core.require_actor(actor)
+    core.clean_text(purpose, "purpose", 200)
+    if not isinstance(purpose, str) or not purpose.strip():
+        raise core.InputError("purpose required for waveform access")
+    tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db()
     rec = c.execute("SELECT tenant_id FROM recordings WHERE id=?", (recording_id,)).fetchone()
     if not rec: raise ValueError("unknown recording")
@@ -180,6 +188,7 @@ def duplicate_candidates(tenant_id="default", limit=1000):
     pairs sharing a group can qualify. Deleted patients excluded.
     Output capped; highest scores first."""
     limit = _int_limit(limit)
+    tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db()
     rows = [dict(r) for r in c.execute(
         "SELECT id,name,age,sex,phone,phone_hash FROM patients "
@@ -215,6 +224,7 @@ def audit_export(tenant_id="default", limit=1000):
     """Task 20: tenant-scoped, export itself audited."""
     # Clamp in core too: LIMIT -1 is SQLite-unlimited, not "none".
     limit = _int_limit(limit)
+    tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db()
     # tenant stamped at write time; legacy unstamped rows fall back to
     # entity lookup, never to 'default' for unknown entities of others
@@ -228,7 +238,9 @@ def audit_export(tenant_id="default", limit=1000):
     return rows
 
 def programme_report(tenant_id="default"):
-    """Tasks 09/10: loss-to-follow-up + unreadable by site/worker/device."""
+    """Tasks 09/10: loss-to-follow-up + unreadable by site/worker/device.
+    Non-string tenant must not silently report an empty clinic."""
+    tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db()
     def q(sql, *a): return [dict(r) for r in c.execute(sql, a)]
     return {
@@ -558,6 +570,7 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
     BEGIN IMMEDIATE serialises check-then-insert: concurrent creators
     must not both pass the single-active guard (flaky 2026-12-31)."""
     import uuid as _uuid
+    tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db(); _referrals_ensure(c); c.commit()
     c.execute("BEGIN IMMEDIATE")
     try:
@@ -587,7 +600,8 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
         c.rollback(); raise
     return {"referral_id": rid, "state": "pending", "due": now + due_days*86400}
 def referral_transition(referral_id, nxt, actor, tenant_id="default"):
-    core.clean_text(actor, "actor", 64)
+    core.require_actor(actor)
+    tenant_id = core.validate_tenant_id(tenant_id)
     # BEGIN IMMEDIATE: concurrent transitions must not both pass the
     # state guard and fork history (e.g. sent + cancelled both landing).
     c = core.db(); _referrals_ensure(c); c.commit()
@@ -640,6 +654,7 @@ def queue_notification(patient_id, template, channel="sms", tenant_id="default",
     queued. No provider configured = stays queued, never fake-sent."""
     import uuid as _uuid
     from .interop import render_message
+    tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db()
     c.execute("""CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY,
         patient_id TEXT, tenant_id TEXT, channel TEXT, template TEXT,
@@ -721,6 +736,10 @@ def classify_acquisition(samples, fs, band=None):
 def notification_failed(notification_id, error, actor="system"):
     """Failed delivery never closes clinical work. Retry-bounded, then
     escalates visibly; linked open tasks stay open."""
+    core.require_actor(actor)
+    core.clean_text(error, "error", 500)
+    if not isinstance(error, str) or not error.strip():
+        raise core.InputError("error required for notification failure")
     c = core.db()
     c.execute("""CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY,
         patient_id TEXT, tenant_id TEXT, channel TEXT, template TEXT,
