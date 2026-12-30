@@ -188,3 +188,11 @@ def test_input_bounds():
     assert client.post("/recordings", json={"patient_id": "x", "samples": [0.0]*10, "fs": 0}, headers=h).status_code == 422
     assert client.post("/referrals", json={"recording_id": "x", "destination": "d", "due_days": 0}, headers=h).status_code == 422
     assert client.post("/recordings/x/decision", json={"label": "not_afib", "note": "n"*2001}, headers=h).status_code == 422
+
+def test_request_id_and_security_headers():
+    from fastapi.testclient import TestClient
+    from .api import app
+    r = TestClient(app).get("/health", headers={"X-Request-ID": "abc-123"})
+    assert r.headers["x-request-id"] == "abc-123"
+    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["x-frame-options"] == "DENY"

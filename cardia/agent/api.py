@@ -4,7 +4,7 @@ Auth: CARDIA_API_KEYS="key:role:actor,key2:role:actor" roles:
   readonly (queue, stats), admin (all + sweep). Legacy CARDIA_API_KEY = admin.
 Production fails closed without keys. Rate limit 240 req/min/key, body cap 20MB.
 Errors: 401 auth, 403 role, 404 unknown, 413 too large, 422 invalid, 429 rate."""
-import os, time
+import os, time, uuid
 from collections import defaultdict, deque
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, FileResponse
@@ -55,6 +55,8 @@ async def guard(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
+    rid = request.headers.get("x-request-id", "")[:64]
+    response.headers["X-Request-ID"] = rid if rid.isalnum() or "-" in rid else uuid.uuid4().hex[:16]
     return response
 
 async def _guard(request: Request, call_next):
