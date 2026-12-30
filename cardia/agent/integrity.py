@@ -5,8 +5,7 @@ import numpy as np
 from . import core
 
 def verify(tenant_id="default"):
-    if not isinstance(tenant_id, str) or not tenant_id.strip():
-        raise core.InputError("tenant_id must be a non-empty string")
+    tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db(); issues = []
     recs = c.execute("SELECT id,band,state,detail FROM recordings WHERE tenant_id=?",
                      (tenant_id,)).fetchall()

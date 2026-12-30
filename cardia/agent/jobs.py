@@ -179,6 +179,7 @@ SYNC_STATES = ("local_only", "pending_upload", "uploaded_unconfirmed",
                "confirmed", "rejected_checksum", "duplicate_suppressed")
 def sync_status(tenant_id="default"):
     """Offline sync visibility for ONE tenant: job states -> sync states."""
+    tenant_id = core.validate_tenant_id(tenant_id or "default")
     c = core.db(); _ensure(c); c.commit()
     rows = c.execute("SELECT state, COUNT(*) n FROM jobs "
                      "WHERE COALESCE(tenant_id,'default')=? GROUP BY state",

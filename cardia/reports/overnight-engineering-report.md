@@ -488,3 +488,14 @@ no stroke verdict; Kenya DHA official portal shows 251 applications /
 Targeted clinician-supervised, certification-before-pilot unchanged.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh 2100/2150 + tenant-type silent-empty fix; suite 204
+Fresh 2100: Normal 45 low/0 bord/0 high/5 unrd, Other 34/5/9 high/2.
+2150: Normal 42/1/0/7, Other 38/6/2 high/4. Integrity 0, breaks 0.
+Adversarial: non-string tenant_id silently returned empty clinic
+across stats/queue/sweep/alerts/unresolved/disagreement/facility/
+referral-overdue/provenance/dispatch/sync/integrity (typo tenant =
+false empty). All now validate via core.validate_tenant_id (optional
+variant where None=all); now= non-numeric/NaN validated too.
+Regression test added. Suite 204. Locked thresholds untouched.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

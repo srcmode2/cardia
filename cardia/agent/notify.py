@@ -41,6 +41,8 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
     and never written to audit/logs. Failures retry-bounded via
     clinical.notification_failed semantics (3 attempts, then escalated)."""
     from .clinical import notification_failed
+    tenant_id = core.validate_tenant_id(tenant_id)
+    actor = core.clean_text(actor, "actor", 64)
     c = core.db(); _ensure(c)
     # recover stale claims (dispatcher died mid-send) after 10 min
     c.execute("""UPDATE notifications SET state='failed_retry_pending'

@@ -227,6 +227,16 @@ def validate_tenant_id(tenant_id):
         raise InputError("tenant_id must be a non-empty string up to 64 chars")
     return clean_text(tenant_id, "tenant_id", 64)
 
+def validate_tenant_optional(tenant_id):
+    return None if tenant_id is None else validate_tenant_id(tenant_id)
+
+def validate_now(now):
+    if now is None:
+        return None
+    if type(now) not in (int, float) or now != now or now in (float("inf"), float("-inf")):
+        raise InputError("now must be a finite epoch number")
+    return float(now)
+
 RISK_KEYS = ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular")
 def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='default', consent_status='unknown', consent_version=None, known_afib=None, pacemaker=None):
     validate_tenant_id(tenant_id)
@@ -663,6 +673,7 @@ def _task(c, rid, pid, kind, prio, due, detail):
     return tid
 
 def queue(limit=100, offset=0, tenant_id=None):
+    tenant_id = validate_tenant_optional(tenant_id)
     """Danger-ordered work queue: priority desc, due asc. Not arrival order."""
     if type(limit) is not int or type(offset) is not int:
         raise InputError("limit/offset must be integers")
@@ -817,6 +828,7 @@ def complete_task(task_id, note="", actor="agent"):
     c.commit(); return {"task_id": task_id, "state": "done"}
 
 def sweep(now=None, tenant_id=None):
+    tenant_id = validate_tenant_optional(tenant_id)
     """Autonomous escalation: overdue open tasks get priority bump + audit.
     tenant_id=None is the system scheduler (all tenants); the API passes
     the caller's tenant so one clinic's admin cannot escalate or even
@@ -845,6 +857,7 @@ def sweep(now=None, tenant_id=None):
     c.commit(); return {"escalated": escalated}
 
 def stats(tenant_id=None):
+    tenant_id = validate_tenant_optional(tenant_id)
     """Measured program performance from clinician outcomes — the trust ledger."""
     c = db()
     # clinical environment only; research/dev never inflate programme stats
@@ -931,6 +944,7 @@ def _summarise_alerts(rows):
     }
 
 def patient_alert_summary(patient_id, tenant_id=None):
+    tenant_id = validate_tenant_optional(tenant_id)
     """Per-patient aggregation: how many windows, how many alerts, and
     whether this patient is an alert concentrator. Clinical env only."""
     rows = _alert_rows(tenant_id=tenant_id, patient_id=patient_id)
@@ -940,6 +954,7 @@ def patient_alert_summary(patient_id, tenant_id=None):
                     "alert concentration per patient is the operational unit"}
 
 def alert_aggregation(tenant_id=None, per_patient_limit=100):
+    tenant_id = validate_tenant_optional(tenant_id)
     """Programme view: per-patient windows/alerts + concentration shares.
     MIT-BIH: 23/41 non-AF records had >=1 high window, 11/41 >=5 — this
     view makes that flood visible before it reaches the queue."""

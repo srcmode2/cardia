@@ -1084,3 +1084,29 @@ def test_pipeline_protocol_integrity_drift_type_leaks():
     # valid paths unchanged
     assert drift.population_stability_index(
         [i / 100 for i in range(50)], [i / 100 for i in range(50)]) < 0.01
+
+def test_tenant_type_never_silently_empty():
+    from agent import clinical, core, notify, jobs, integrity
+    import pytest as _pt
+    for fn in (lambda: clinical.unresolved_findings(tenant_id=5),
+               lambda: clinical.disagreement_report(tenant_id=5),
+               lambda: clinical.facility_metrics(tenant_id=5),
+               lambda: clinical.referral_overdue(tenant_id=5),
+               lambda: clinical.provenance("x", tenant_id=5),
+               lambda: core.stats(tenant_id=5),
+               lambda: core.queue(tenant_id=5),
+               lambda: core.sweep(tenant_id=5),
+               lambda: core.alert_aggregation(tenant_id=5),
+               lambda: core.patient_alert_summary("x", tenant_id=5),
+               lambda: notify.dispatch_outbox(tenant_id=5),
+               lambda: notify.dispatch_outbox(actor=5),
+               lambda: jobs.sync_status(tenant_id=5),
+               lambda: integrity.verify(tenant_id=5),
+               lambda: clinical.unresolved_findings(now="tomorrow"),
+               lambda: clinical.facility_metrics(now=float("nan")),
+               lambda: clinical.referral_overdue(now="x")):
+        with _pt.raises(core.InputError):
+            fn()
+    # valid tenant still works, empty is honest empty
+    assert core.stats(tenant_id="clinic-a")["recordings"] == 0
+    assert clinical.unresolved_findings(tenant_id="clinic-a")["count"] == 0

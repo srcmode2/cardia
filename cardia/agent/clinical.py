@@ -428,6 +428,7 @@ def patient_timeline(patient_id, limit=1000):
             "rule": "ai_screening entries never overwrite clinician_decision entries"}
 
 def provenance(recording_id, tenant_id="default"):
+    tenant_id = core.validate_tenant_id(tenant_id)
     """Model provenance per inference: exact model hashes + locked
     thresholds that produced this band. Verifiable against meta."""
     c = core.db()
@@ -451,6 +452,7 @@ def provenance(recording_id, tenant_id="default"):
     return d
 
 def unresolved_findings(tenant_id="default", now=None, limit=500):
+    tenant_id = core.validate_tenant_id(tenant_id); now = core.validate_now(now)
     """Findings not yet clinically closed: high/borderline/unreadable
     without clinician decision, plus open referral/treatment tasks.
     Age in days so nothing silently ages out."""
@@ -480,6 +482,7 @@ def unresolved_findings(tenant_id="default", now=None, limit=500):
             "overdue_count": overdue_total}
 
 def disagreement_report(tenant_id="default"):
+    tenant_id = core.validate_tenant_id(tenant_id)
     """Clinician vs AI band: disagreement is signal, never hidden.
     high+not_afib and low+afib_confirmed counted with denominators."""
     c = core.db()
@@ -572,6 +575,7 @@ def referral_transition(referral_id, nxt, actor, tenant_id="default"):
         c.rollback(); raise
     return {"referral_id": referral_id, "state": nxt, "history": hist}
 def referral_overdue(tenant_id="default", now=None):
+    tenant_id = core.validate_tenant_id(tenant_id); now = core.validate_now(now)
     now = now or time.time(); c = core.db(); _referrals_ensure(c)
     rows = c.execute("""SELECT * FROM referrals WHERE tenant_id=? AND due<?
         AND state NOT IN ('completed','cancelled') ORDER BY due""",
@@ -579,6 +583,7 @@ def referral_overdue(tenant_id="default", now=None):
     return [dict(r) for r in rows]
 
 def facility_metrics(tenant_id="default", now=None):
+    tenant_id = core.validate_tenant_id(tenant_id); now = core.validate_now(now)
     """Operational truth per facility/site: denominators always shown."""
     now = now or time.time(); c = core.db()
     def q(sql, *a): return [dict(r) for r in c.execute(sql, a)]
