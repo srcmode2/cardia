@@ -44,3 +44,16 @@ Errors: 401 bad/missing key, 403 role, 404 unknown id, 422 invalid input.
 - Input bounds: unknown fields rejected (422) on all write models;
   samples capped 300,000; fs 1-10000; due_days 1-90; note/reason capped.
 - `X-Request-ID` echoed/generated on every response for traceability.
+- `POST /tasks/{tid}/acknowledge` (clinician/admin, tenant-scoped):
+  acknowledgement recorded in audit; notification alone never handles
+  urgent work. 404 cross-tenant/unknown.
+- `POST /referrals/{id}/transition` (clinician/admin): guarded referral
+  lifecycle (pending->sent->acknowledged->appointment_booked->attended/
+  missed; failed/cancelled branches); illegal transition 422.
+- `GET /programme/audit-export?limit<=5000` (admin only, tenant-scoped):
+  export itself audited.
+- `GET /programme/referrals-overdue`, `/programme/duplicates`,
+  `/programme/sync-status` (clinician/readonly/admin, tenant-scoped).
+- `POST /programme/notifications/dispatch` (admin): sends only through
+  a registered real provider; honest no-provider result otherwise,
+  nothing fake-sent.

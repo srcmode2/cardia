@@ -139,3 +139,15 @@ Register counts unchanged honestly: 30 PASS / 17 PARTIAL / 3 BLOCKED.
   Integrity issues 0, audit chain breaks 0.
   Script validation/fresh_batch_invariants.py, locked thresholds.
 Register 30 PASS / 17 PARTIAL / 3 BLOCKED unchanged honestly.
+
+## Concurrency batch 2026-12-31 (bit-by-bit continuation)
+Real races found by probing, fixed, regression-tested:
+- Audit hash-chain fork: 3 breaks/40 concurrent writes -> BEGIN IMMEDIATE
+  serializes chain append; 0 breaks.
+- Concurrent same-key ingest 500s (locked/UNIQUE) -> replay winner,
+  bounded locked-retry, busy_timeout before DDL.
+- Concurrent clinician decisions duplicated history+referral tasks ->
+  BEGIN IMMEDIATE check-then-act, rollback on guard raises (lock-leak
+  caught by consent-release test, fixed incl. release-hold/reopen).
+- Pagination/ingest bounds/sweep idempotence/held-decision locked as tests.
+Suite 139+ passed. Locked thresholds untouched.
