@@ -249,9 +249,10 @@ def test_deleted_patient_not_resurrected_by_queued_job():
     # post-deletion upload/job cannot resurrect either
     with pytest.raises(core.InputError):
         clinical.ingest_with_safety(pid, load("A00001"), 300)
-    jobs.enqueue_ingest(pid, load("A00004"), 300, idempotency_key="del-k2")
-    for _ in range(3):
-        state = jobs.run_worker_once()["state"]
-    assert state == "dead_letter"
+    # enqueue now fail-fast for tombstones: queueing would retain the
+    # waveform payload in the job row until dead-letter
+    with pytest.raises(core.InputError):
+        jobs.enqueue_ingest(pid, load("A00004"), 300, idempotency_key="del-k2")
+    assert jobs.run_worker_once() == {"ran": False}
     assert c.execute("SELECT COUNT(*) n FROM recordings WHERE patient_id=?",
                      (pid,)).fetchone()["n"] == 0

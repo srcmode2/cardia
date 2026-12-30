@@ -129,10 +129,15 @@ def set_consent(patient_id, status, version, actor):
     # Serialise consent transitions: concurrent grant/withdraw must
     # not interleave outreach cancellation with a stale status read.
     c.execute("BEGIN IMMEDIATE")
-    row = c.execute("SELECT consent_status, consent_version FROM patients WHERE id=?",
+    row = c.execute("SELECT name, consent_status, consent_version FROM patients WHERE id=?",
                     (patient_id,)).fetchone()
     if not row:
         c.rollback(); raise ValueError("unknown patient")
+    if row["name"] == "[deleted]":
+        # Tombstone cannot re-acquire consent: re-granting would revive
+        # outreach/notification paths for an erased patient.
+        c.rollback()
+        raise core.InputError("patient data deleted: consent cannot be recorded")
     if row["consent_status"] == "granted" and status == "unknown":
         # Downgrading granted->unknown erases the consent record and
         # bypasses outreach cancellation; withdrawal must be explicit.
@@ -384,7 +389,13 @@ def delete_patient_data(patient_id, actor, legal_hold=False):
             c.execute("DELETE FROM jobs WHERE id=?", (r["id"],))
             jobs_deleted += 1
     c.execute("DELETE FROM recordings WHERE patient_id=?", (patient_id,))
-    c.execute("UPDATE patients SET name='[deleted]', phone=NULL, phone_hash=NULL WHERE id=?", (patient_id,))
+    # Tombstone keeps only id/tenant/created for audit linkage: age,
+    # sex, risk factors, known_afib/pacemaker are health data, and a
+    # retained consent_status='granted' revived notification queueing
+    # for the erased patient (verified live). Scrub all of it.
+    c.execute("UPDATE patients SET name='[deleted]', phone=NULL, phone_hash=NULL, "
+              "age=NULL, sex=NULL, risk='{}', known_afib=NULL, pacemaker=NULL, "
+              "consent_status='withdrawn', consent_version=NULL WHERE id=?", (patient_id,))
     core.audit(c, actor, "patient_data_deleted", patient_id,
                f"{len(recs)} recordings, {jobs_deleted} queued jobs")
     c.commit()
@@ -681,8 +692,10 @@ def queue_notification(patient_id, template, channel="sms", tenant_id="default",
     c.execute("""CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY,
         patient_id TEXT, tenant_id TEXT, channel TEXT, template TEXT,
         body TEXT, state TEXT, created REAL, updated REAL)""")
-    p = c.execute("SELECT tenant_id, consent_status FROM patients WHERE id=?", (patient_id,)).fetchone()
+    p = c.execute("SELECT name, tenant_id, consent_status FROM patients WHERE id=?", (patient_id,)).fetchone()
     if not p: raise ValueError("unknown patient")
+    if p["name"] == "[deleted]":
+        raise core.InputError("patient data deleted: notification not authorised")
     if (p["consent_status"] or "unknown") != "granted":
         raise core.InputError("notification requires granted consent; "
                               f"consent_status={p['consent_status'] or 'unknown'}")

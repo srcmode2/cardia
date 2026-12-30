@@ -1693,3 +1693,37 @@ def test_model_meta_tamper_refuses_scoring():
             core._verify_model_meta(meta)
     pid = _patient()
     assert clinical.ingest_with_safety(pid, AFIB, 300)["band"] == "high"
+
+def test_deleted_tombstone_scrubbed_and_not_revivable():
+    """Deletion left age/sex/risk/known_afib and consent_status=
+    'granted' on the tombstone (verified live): health data retained
+    after erasure, notification queueing revived, consent re-grant
+    accepted, and enqueue retained a waveform payload until
+    dead-letter. Tombstone now scrubbed; all revival paths refuse."""
+    from . import jobs
+    pid = core.add_patient("Erase Me", 70, sex="female",
+                           phone="+254700000009",
+                           risk={"hypertension": True},
+                           consent_status="granted", consent_version="v1",
+                           known_afib=False, pacemaker=False)
+    r = clinical.ingest_with_safety(pid, AFIB, 300)  # real AFib trace
+    assert r["band"] == "high"
+    clinical.delete_patient_data(pid, "admin1")
+    row = dict(core.db().execute(
+        "SELECT * FROM patients WHERE id=?", (pid,)).fetchone())
+    assert row["name"] == "[deleted]" and row["phone"] is None
+    assert row["age"] is None and row["sex"] is None
+    assert row["risk"] == "{}" and row["known_afib"] is None
+    assert row["pacemaker"] is None and row["phone_hash"] is None
+    assert row["consent_status"] != "granted"
+    assert row["consent_version"] is None
+    with pytest.raises(core.InputError):
+        clinical.set_consent(pid, "granted", "v2", "admin1")
+    with pytest.raises(core.InputError):
+        clinical.queue_notification(pid, "result_ready",
+                                    clinic="Clinic", ref="R1")
+    with pytest.raises(core.InputError):
+        jobs.enqueue_ingest(pid, NORM, 300)
+    # clean path still works for a live patient
+    pid2 = _patient()
+    assert clinical.ingest_with_safety(pid2, NORM, 300)["band"] == "low"

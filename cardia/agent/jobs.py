@@ -78,6 +78,14 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
     clinical.validate_symptoms(symptoms)  # fail fast, not dead-letter
     lead_config = _validate_lead(lead_config)
     c = core.db(); _ensure(c); c.commit()
+    # Fail fast for a deleted patient: queueing would retain the full
+    # waveform payload in the job row until dead-letter, undoing the
+    # erasure for that copy. Unknown patients keep queue-then-fail
+    # semantics (offline patient sync may lag); tombstones do not.
+    _prow = c.execute("SELECT name FROM patients WHERE id=?",
+                      (patient_id,)).fetchone()
+    if _prow and _prow["name"] == "[deleted]":
+        raise core.InputError("patient data deleted: ingest not authorised")
     jid = uuid.uuid4().hex[:12]
     key = idempotency_key or jid
     payload = {"patient_id": patient_id, "samples": samples, "fs": fs,

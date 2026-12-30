@@ -1141,3 +1141,29 @@ not purged by this path, and legal-hold/retention exceptions remain
 a controller decision with DPIA/ODPC process, not code.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 4750/4800 + deletion tombstone scrub; suite 234
+Fresh 4750: Normal 40 low/2 bord/1 high/7 unrd; fresh 4800: Normal
+45 low/0 bord/0 high/5 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe deletion found tombstone retained health data,
+fixed: delete_patient_data cleared only name/phone, leaving age,
+sex, risk factors, known_afib/pacemaker and consent_status='granted'
+on the tombstone (verified live). Retained 'granted' revived
+notification queueing for the erased patient, set_consent accepted
+re-grant, and enqueue_ingest retained a full waveform payload in
+the job row until dead-letter. Tombstone now scrubbed to
+id/tenant/created linkage only (consent withdrawn, version null);
+set_consent, queue_notification and enqueue_ingest all refuse a
+deleted patient fail-fast. Regression test added; prior
+resurrection test updated to the stronger fail-fast semantics.
+Suite 234.
+Research check: erasure practice (GDPR Art.17 / Kenya DPA s.40) -
+a retained tombstone may keep only the minimal pseudonymous
+linkage needed to prove erasure; personal/health fields and live
+consent state on the tombstone are retained personal data, and
+copies queued for reprocessing undo the erasure. Honest limit:
+audit rows remain by design, backups are not purged by this path,
+and restore-time erasure replay does not exist yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
