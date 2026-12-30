@@ -121,3 +121,9 @@ Per-test DB isolation (conftest tmp_path + dynamic CARDIA_DB + core.DB patch),
 stats test seeds own real CinC records, leak regression test added.
 Full suite 107 passed; two concurrent suite runs 39/39 each, no shared-DB races.
 Register counts unchanged honestly: 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Continuation batch (111 tests)
+- API input bounds: extra=forbid on all models, field length caps,
+  fs 1-10000, samples cap 300k (10min@500Hz), due_days 1-90, note cap.
+- X-Request-ID tracing header + security headers regression test.
+- Full suite 111 passed solo. Register 30/17/3 unchanged honestly.

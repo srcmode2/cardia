@@ -479,6 +479,7 @@ def _task(c, rid, pid, kind, prio, due, detail):
 
 def queue(limit=100, offset=0, tenant_id=None):
     """Danger-ordered work queue: priority desc, due asc. Not arrival order."""
+    limit = min(max(int(limit), 1), 500); offset = max(int(offset), 0)
     c = db()
     rows = c.execute("""SELECT t.*, p.name patient_name, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
@@ -500,6 +501,9 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
         raise InputError("research/development recordings cannot enter clinical decision pathway")
     if rec["state"] not in ("awaiting_clinician", "awaiting_rerecord", "referral_pending"):
         raise InputError(f"decision not allowed from state {rec['state']}")
+    if rec["band"] in ("unreadable", "held") and label != "inconclusive" and len((note or "").strip()) < 10:
+        raise InputError("definitive decision on unreadable recording requires "
+                         "documented visual-read note (>=10 chars); otherwise inconclusive")
     prev = c.execute("SELECT * FROM outcomes WHERE recording_id=?", (recording_id,)).fetchone()
     if prev and prev["clinician_label"] == label:
         return {"recording_id": recording_id, "label": label,

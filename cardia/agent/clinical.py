@@ -98,7 +98,21 @@ def set_consent(patient_id, status, version, actor):
     c.execute("UPDATE patients SET consent_status=?, consent_version=? WHERE id=?",
               (status, version, patient_id))
     core.audit(c, actor, "consent_" + status, patient_id, version or "")
-    c.commit(); return {"patient_id": patient_id, "consent_status": status}
+    cancelled = {"tasks": 0, "notifications": 0}
+    if status in ("withdrawn", "declined"):
+        # stop outreach; clinician_confirm/urgent stay for duty-of-care review
+        cur = c.execute("UPDATE tasks SET state='cancelled' WHERE patient_id=? AND state='open' "
+                        "AND kind IN ('rerecord','repeat_recording','low_band_audit')", (patient_id,))
+        cancelled["tasks"] = cur.rowcount
+        try:
+            cur = c.execute("UPDATE notifications SET state='cancelled_consent' WHERE patient_id=? "
+                            "AND state LIKE 'queued%'", (patient_id,))
+            cancelled["notifications"] = cur.rowcount
+        except Exception:
+            pass
+        core.audit(c, actor, "consent_outreach_stopped", patient_id, str(cancelled))
+    c.commit(); return {"patient_id": patient_id, "consent_status": status,
+                        "outreach_cancelled": cancelled}
 
 def waveform_access(recording_id, actor, purpose, tenant_id="default"):
     """Task 17: every waveform read logged; tenant checked."""
@@ -262,10 +276,13 @@ def patient_timeline(patient_id):
     c = core.db(); events = []
     for r in c.execute("SELECT * FROM recordings WHERE patient_id=? ORDER BY created", (patient_id,)):
         d = dict(r)
-        events.append({"type": "ai_screening", "at": d.get("created"), "recording_id": d["id"],
+        held = d.get("band") == "held"
+        events.append({"type": "governance_hold" if held else "ai_screening",
+                       "at": d.get("created"), "recording_id": d["id"],
                        "band": d.get("band"), "score": d.get("afib_score"),
                        "model_version": (json.loads(d["detail"]).get("model_version") if d.get("detail") else None),
-                       "label": "AI screening result - NOT a diagnosis"})
+                       "label": ("Held: consent/age incomplete, screening not run" if held
+                                 else "AI screening result - NOT a diagnosis")})
     try:
         for r in c.execute("SELECT recording_id,clinician_label,actor,created FROM outcome_history "
                            "WHERE recording_id IN (SELECT id FROM recordings WHERE patient_id=?) "

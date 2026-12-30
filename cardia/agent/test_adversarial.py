@@ -210,3 +210,27 @@ def test_unreadable_definitive_decision_needs_visual_note():
     out = core.clinician_decision(r["recording_id"], "afib_confirmed",
                                   note="visual read of stored waveform by clinician")
     assert out["label"] == "afib_confirmed"
+
+def test_consent_withdrawal_stops_outreach_keeps_clinician_duty():
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    clinical.queue_notification(pid, "appointment_reminder", when="tomorrow")
+    out = clinical.set_consent(pid, "withdrawn", "v2", "worker1")
+    assert out["outreach_cancelled"]["notifications"] == 1
+    c = core.db()
+    assert c.execute("SELECT state FROM notifications WHERE patient_id=?",
+                     (pid,)).fetchone()[0] == "cancelled_consent"
+    # clinician duty task remains open, not silently dropped
+    assert c.execute("SELECT COUNT(*) FROM tasks WHERE recording_id=? AND kind='clinician_confirm' AND state='open'",
+                     (r["recording_id"],)).fetchone()[0] == 1
+    with pytest.raises(Exception):
+        clinical.ingest_with_safety(pid, AFIB, 300)
+
+def test_held_visible_unresolved_timeline_not_screening():
+    pid = core.add_patient("Held Visible", 70)
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    un = clinical.unresolved_findings()
+    assert any(u["recording_id"] == r["recording_id"] for u in un["unresolved"])
+    tl = clinical.patient_timeline(pid)["events"]
+    assert tl and tl[0]["type"] == "governance_hold" and tl[0]["score"] is None
+    assert core.stats()["by_band"].get("held") == 1
