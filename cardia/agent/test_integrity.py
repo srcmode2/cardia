@@ -96,3 +96,11 @@ def test_failed_notification_never_closes_tasks(pid):
     assert out["state"] == "failed_escalated" and out["attempts"] == 3
     after = len([t for t in core.queue(limit=500) if t["recording_id"] == r["recording_id"]])
     assert after == before >= 1
+
+def test_integrity_verifier_clean_and_environment_aware(pid):
+    from agent import integrity
+    clinical.ingest_with_safety(pid, load("A00001"), 300, environment="research")
+    v = integrity.verify()
+    checks = {i["check"] for i in v["issues"]}
+    assert "research_in_clinical_queue" not in checks
+    assert "unreadable_scored" not in checks

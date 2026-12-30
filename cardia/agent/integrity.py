@@ -38,6 +38,20 @@ def verify(tenant_id="default"):
     undecided_high = c.execute("""SELECT COUNT(*) n FROM recordings r
         LEFT JOIN outcomes o ON o.recording_id=r.id WHERE r.tenant_id=?
         AND r.band='high' AND o.recording_id IS NULL""", (tenant_id,)).fetchone()["n"]
+    unstamped = c.execute("""SELECT COUNT(*) n FROM recordings WHERE tenant_id=?
+        AND (model_version IS NULL OR protocol_version IS NULL
+             OR environment IS NULL)""", (tenant_id,)).fetchone()["n"]
+    if unstamped:
+        issues.append({"check": "version_stamp_missing", "count": unstamped,
+                       "note": "pre-stamp recordings; not backfilled"})
+    research_tasks = c.execute("""SELECT COUNT(*) n FROM tasks t
+        JOIN recordings r ON r.id=t.recording_id
+        WHERE t.tenant_id=? AND t.state='open'
+        AND COALESCE(r.environment,'clinical')!='clinical'""",
+        (tenant_id,)).fetchone()["n"]
+    if research_tasks:
+        issues.append({"check": "research_in_clinical_queue", "count": research_tasks,
+                       "severity": "critical: environment separation breach"})
     return {"tenant": tenant_id, "recordings": len(recs),
             "provenance_coverage": (round(1-len(missing_prov)/len(recs), 3)
                                     if recs else None),
