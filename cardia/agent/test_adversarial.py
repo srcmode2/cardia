@@ -1628,3 +1628,21 @@ def test_failed_auth_throttle_and_production_key_strength(monkeypatch):
                 keys={weak: ("admin", "admin", "default")})
     assert api._check_startup_config(
         keys={real: ("admin", "admin", "default")}) == "production"
+
+def test_queue_huge_offset_empty_page_not_500():
+    """?offset=10**30 overflowed SQLite INTEGER: OverflowError in
+    core.queue, HTTP 500 at the API (verified). A page beyond the
+    queue is empty, never a server error; limit already clamped,
+    offset now clamped at core choke point and API alike."""
+    from agent import api
+    from fastapi.testclient import TestClient
+    pid = core.add_patient("Offset Probe", 70, consent_status="granted")
+    r = clinical.ingest_with_safety(pid, AFIB, 300)  # real AFib trace
+    assert r["band"] == "high" and core.queue(limit=10)
+    assert core.queue(limit=10, offset=10**30) == []
+    assert core.queue(limit=10**30, offset=-(10**30))
+    c = TestClient(api.app, raise_server_exceptions=False)
+    resp = c.get("/queue", params={"offset": 10**30})
+    assert resp.status_code == 200 and resp.json() == {"queue": []}
+    resp = c.get("/queue", params={"limit": 10**30, "offset": -5})
+    assert resp.status_code == 200 and resp.json()["queue"]

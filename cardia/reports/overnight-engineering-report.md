@@ -996,3 +996,27 @@ keying; distributed guessing across many addresses is slowed, not
 stopped, which is why the production key-length floor matters.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 4150/4200 + queue offset overflow; suite 228
+Fresh 4150: Normal 38 low/0 bord/1 high/11 unrd; fresh 4200: Normal
+37 low/3 bord/2 high/8 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe pagination found overflow 500, fixed:
+GET /queue?offset=10**30 raised OverflowError (Python int too large
+for SQLite INTEGER) in core.queue and HTTP 500 at the API, verified
+live; limit was already clamped, offset was not. Offset now clamped
+to 10**12 (far beyond any real queue, inside int64) at the core
+choke point and the API, so a page beyond the queue is an empty
+200, semantics unchanged. Probed and held: NaN/Infinity/1e999
+samples 422, duplicate JSON keys last-wins to unknown patient 422,
+deep/big risk and symptoms dicts rejected on unknown keys.
+Regression test added. Suite 228.
+Research check: OWASP API4:2023 Unrestricted Resource Consumption
+(CWE-770/400) - server decides size/cost of every request, cap all
+pagination parameters server-side regardless of client ask; a 500
+on an absurd page parameter tells an attacker the payload reached
+something. Honest limit: offset pagination still walks skipped
+rows in SQLite; cursor/keyset pagination is the scale answer if a
+real clinic queue ever grows large, not needed at current size.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

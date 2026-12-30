@@ -306,7 +306,7 @@ def waveform(rid: str, request: Request):
 @app.get("/queue")
 def get_queue(request: Request, limit: int = 100, offset: int = 0):
     tenant = getattr(request.state, "tenant", "default")
-    rows = core.queue(limit=min(max(limit,1), 500), offset=max(offset,0), tenant_id=tenant)
+    rows = core.queue(limit=min(max(limit,1), 500), offset=min(max(offset,0), 10**12), tenant_id=tenant)
     if getattr(request.state, "role", None) == "readonly":
         for r in rows:  # minimum necessary: no direct identifiers
             r.pop("patient_name", None)

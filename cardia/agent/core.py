@@ -745,7 +745,11 @@ def queue(limit=100, offset=0, tenant_id=None):
     """Danger-ordered work queue: priority desc, due asc. Not arrival order."""
     if type(limit) is not int or type(offset) is not int:
         raise InputError("limit/offset must be integers")
-    limit = min(max(limit, 1), 500); offset = max(offset, 0)
+    # Offset beyond any possible row count is an empty page, but an
+    # unbounded Python int overflows SQLite INTEGER (OverflowError ->
+    # API 500 on ?offset=10**30, verified). Clamp to a value far
+    # beyond any real queue yet inside int64: semantics unchanged.
+    limit = min(max(limit, 1), 500); offset = min(max(offset, 0), 10**12)
     c = db()
     rows = c.execute("""SELECT t.*, p.name patient_name, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
