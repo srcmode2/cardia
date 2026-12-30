@@ -389,3 +389,7 @@ sweep/dispatch role-gated, consent bogus 422, huge note 422,
 unicode label 422, queue param abuse clamped/422, programme
 endpoints 403 for ingest. Consent-by-ingest (point of care) actor+
 version attributed in audit, regression test added. Suite 195.
+Offline envelope now carries symptoms+lead_config through jobs to
+ingest (urgent syncope captured offline escalates after sync, tested
+real normal trace); symptoms validated at enqueue fail-fast instead
+of dead-letter. Duplicate/huge/mismatched envelopes held. Suite 196.

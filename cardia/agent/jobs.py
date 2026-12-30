@@ -39,7 +39,7 @@ def _payload_hash(patient_id, samples, fs, symptoms):
          "symptoms": symptoms}, sort_keys=True, default=str).encode()).hexdigest()
 
 def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="default",
-                   idempotency_key=None):
+                   idempotency_key=None, lead_config=None):
     tenant_id = core.validate_tenant_id(tenant_id or "default")
     core.clean_text(idempotency_key, "idempotency_key", 64)
     if not isinstance(patient_id, str) or not patient_id or len(patient_id) > 64:
@@ -52,11 +52,13 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
            for x in samples):
         raise core.InputError("samples must be numbers")
     core.validate_recording(list(samples), fs)
+    clinical.validate_symptoms(symptoms)  # fail fast, not dead-letter
     c = core.db(); _ensure(c); c.commit()
     jid = uuid.uuid4().hex[:12]
     key = idempotency_key or jid
     payload = {"patient_id": patient_id, "samples": samples, "fs": fs,
-               "symptoms": symptoms, "tenant_id": tenant_id,
+               "symptoms": symptoms, "lead_config": lead_config,
+               "tenant_id": tenant_id,
                "idempotency_key": key}
     # BEGIN IMMEDIATE serialises check-then-insert: a duplicate offline
     # upload (same tenant + local_id) returns the original job instead
@@ -118,7 +120,7 @@ def run_worker_once():
     try:
         res = clinical.ingest_with_safety(p["patient_id"], p["samples"], p["fs"],
             idempotency_key=p["idempotency_key"], symptoms=p["symptoms"],
-            tenant_id=p["tenant_id"])
+            tenant_id=p["tenant_id"], lead_config=p.get("lead_config"))
         c.execute("UPDATE jobs SET state='done', attempts=attempts+1, result=?, "
                   "payload='{}', updated=? WHERE id=?",
                   (json.dumps({"recording_id": res["recording_id"], "band": res["band"]}),
@@ -137,9 +139,13 @@ def run_worker_once():
                       (state, attempts, str(e)[:200], time.time(), job["id"]))
         c.commit(); return {"ran": True, "job_id": job["id"], "state": state, "error": str(e)}
 
-def offline_envelope(patient_id, samples, fs, device_id):
+def offline_envelope(patient_id, samples, fs, device_id, symptoms=None,
+                     lead_config=None):
     core.clean_text(device_id, "device_id", 128)
-    body = json.dumps({"patient_id": patient_id, "samples": samples, "fs": fs},
+    # symptoms/lead captured offline must survive sync: urgent symptoms
+    # recorded on device cannot be dropped by the envelope format.
+    body = json.dumps({"patient_id": patient_id, "samples": samples, "fs": fs,
+                       "symptoms": symptoms, "lead_config": lead_config},
                       sort_keys=True)
     return {"local_id": uuid.uuid4().hex, "device_id": device_id,
             "created": time.time(), "checksum": hashlib.sha256(body.encode()).hexdigest(),
@@ -160,6 +166,8 @@ def accept_offline(envelope, tenant_id="default"):
     except Exception:
         raise core.InputError("offline envelope body malformed")
     return enqueue_ingest(patient_id, samples, fs,
+                          symptoms=p.get("symptoms"),
+                          lead_config=p.get("lead_config"),
                           tenant_id=tenant_id, idempotency_key=envelope["local_id"])
 
 SYNC_STATES = ("local_only", "pending_upload", "uploaded_unconfirmed",

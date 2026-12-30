@@ -106,3 +106,15 @@ def test_notification_template_vars_no_control_chars():
     with pytest.raises(core.InputError):
         clinical.queue_notification(pid, "appointment_reminder",
                                     clinic="X\nDiagnosis: AFib", when="tomorrow")
+
+def test_offline_envelope_preserves_symptoms_and_lead():
+    import numpy as np
+    from agent import core, jobs
+    pid = core.add_patient("Offline Urgent", 70, consent_status="granted")
+    sig = list(np.loadtxt("data/ecg_normal_real.csv", delimiter=",", skiprows=1)[:9000])
+    env = jobs.offline_envelope(pid, sig, 300, "dev1",
+                                symptoms={"syncope": True}, lead_config="lead_i")
+    assert jobs.accept_offline_tracked(env)["sync_state"] == "pending_upload"
+    assert jobs.run_worker_once()["state"] == "done"
+    kinds = [t["kind"] for t in core.queue(limit=50)]
+    assert "urgent_symptom_review" in kinds  # offline syncope not dropped
