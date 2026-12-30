@@ -39,3 +39,13 @@ offline client itself not built). Remaining PARTIAL/BLOCKED still
 need external inputs (Apple/Kardia/DICOM samples, Postgres/Docker
 execution, notification/telephony providers, clinical owner,
 PPB/DHA/DPIA). No thresholds changed, no demo data.
+
+## Addendum: suite pollution fixed
+Full suite initially 91 passed / 4 failed, each failure passing alone:
+test_adversarial used a fixed /tmp DB path, so tampered/polluted rows
+persisted across runs and became the shared suite DB. Fixed to a
+fresh temp DB; one queue assertion that assumed an empty queue now
+checks priority ordering + this recording's task (urgent-symptom
+tasks legitimately rank first). Full suite after: 104 passed
+(agent/ + validation/test_drift.py). Jobs fix committed by the
+concurrent main batch in 3a3e088; register counts unchanged.
