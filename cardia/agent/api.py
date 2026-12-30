@@ -42,6 +42,7 @@ ROUTE_ROLES = [
     ("GET", "/programme/", {"clinician", "readonly", "admin"}),
     ("POST", "/referrals", {"clinician", "admin"}),
     ("POST", "/release-hold", {"clinician", "admin"}),
+    ("POST", "/reopen", {"clinician", "admin"}),
 ]
 _hits = defaultdict(deque)
 
@@ -255,6 +256,25 @@ def release_hold(rid: str, request: Request):
         raise HTTPException(404, "unknown recording")
     try:
         return core.release_governance_hold(rid, actor=getattr(request.state, "actor", "clinician"))
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
+class Reopen(BaseModel):
+    reason: str
+
+@app.post("/recordings/{rid}/reopen")
+def reopen(rid: str, r: Reopen, request: Request):
+    tenant = getattr(request.state, "tenant", "default")
+    c = core.db()
+    rec = c.execute("SELECT tenant_id FROM recordings WHERE id=?", (rid,)).fetchone()
+    if not rec or (rec["tenant_id"] or "default") != tenant:
+        raise HTTPException(404, "unknown recording")
+    try:
+        return core.reopen_decision(rid, r.reason,
+                                    actor=getattr(request.state, "actor", "clinician"))
     except core.InputError as e:
         raise HTTPException(422, str(e))
     except ValueError as e:

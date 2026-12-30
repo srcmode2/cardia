@@ -532,6 +532,45 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
     c.commit()
     return {"recording_id": recording_id, "label": label, "next_task": nxt}
 
+def reopen_decision(recording_id, reason, actor="clinician"):
+    """Governed correction path for a mistaken terminal decision.
+    Requires explicit reason + clinician actor; previous decision stays
+    in append-only outcome_history and audit, current outcome cleared so
+    a fresh decision is required, downstream referral work cancelled,
+    recording returns to awaiting_clinician with a confirm task."""
+    if not reason or len(str(reason).strip()) < 10:
+        raise InputError("reopen requires a documented reason (min 10 chars)")
+    c = db(); now = time.time()
+    rec = c.execute("SELECT * FROM recordings WHERE id=?", (recording_id,)).fetchone()
+    if not rec: raise ValueError("unknown recording")
+    if (rec["environment"] or "clinical") != "clinical":
+        raise InputError("research/development recordings cannot enter clinical decision pathway")
+    if rec["state"] not in ("closed_not_afib", "in_care", "closed_routine"):
+        raise InputError(f"reopen not allowed from state {rec['state']}")
+    prev = c.execute("SELECT clinician_label FROM outcomes WHERE recording_id=?",
+                     (recording_id,)).fetchone()
+    prev_label = prev["clinician_label"] if prev else None
+    c.execute("DELETE FROM outcomes WHERE recording_id=?", (recording_id,))
+    c.execute("""UPDATE tasks SET state='cancelled', done=? WHERE recording_id=?
+                 AND state='open' AND kind IN ('referral_12lead_echo_labs','treatment_check')""",
+              (now, recording_id))
+    try:
+        c.execute("""UPDATE referrals SET state='cancelled', updated=? WHERE recording_id=?
+                     AND state IN ('pending','sent','acknowledged','appointment_booked')""",
+                  (now, recording_id))
+    except Exception:
+        pass
+    c.execute("UPDATE recordings SET state='awaiting_clinician', updated=? WHERE id=?",
+              (now, recording_id))
+    audit(c, actor, "decision_reopened", recording_id,
+          f"from_state={rec['state']} prev_label={prev_label} reason={str(reason).strip()[:200]}")
+    tid = _task(c, recording_id, rec["patient_id"], "clinician_confirm", 5.0,
+                now + 86400, "Reopened for clinician re-review: " + str(reason).strip()[:200])
+    c.commit()
+    return {"recording_id": recording_id, "state": "awaiting_clinician",
+            "previous_label": prev_label, "next_task": tid}
+
+
 def complete_task(task_id, note=""):
     c = db(); now = time.time()
     t = c.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()

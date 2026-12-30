@@ -114,3 +114,24 @@ def test_fs_outside_envelope_unreadable_no_score():
         assert c.execute("SELECT COUNT(*) FROM inference_provenance WHERE recording_id=?",
                          (r["recording_id"],)).fetchone()[0] == 0
     assert clinical.classify_acquisition(AFIB, 1000)["score_allowed"] is False
+
+def test_governed_reopen_corrects_mistaken_flip():
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    core.clinician_decision(r["recording_id"], "not_afib")  # mistaken
+    with pytest.raises(core.InputError):
+        core.clinician_decision(r["recording_id"], "afib_confirmed")  # terminal
+    with pytest.raises(core.InputError):
+        core.reopen_decision(r["recording_id"], "oops")  # reason too short
+    out = core.reopen_decision(r["recording_id"],
+                               "waveform re-read: irregularly irregular, flip was error",
+                               actor="dr-test")
+    assert out["state"] == "awaiting_clinician" and out["previous_label"] == "not_afib"
+    c = core.db()
+    hist = [x[0] for x in c.execute(
+        "SELECT clinician_label FROM outcome_history WHERE recording_id=? ORDER BY id",
+        (r["recording_id"],))]
+    assert hist == ["not_afib"]  # history preserved, current outcome cleared
+    core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr-test")
+    assert c.execute("SELECT state FROM recordings WHERE id=?",
+                     (r["recording_id"],)).fetchone()[0] == "referral_pending"
