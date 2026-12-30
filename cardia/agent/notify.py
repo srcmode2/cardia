@@ -15,6 +15,12 @@ def register_provider(channel, provider):
     core.clean_text(channel, "channel", 32)
     if not isinstance(channel, str) or not channel:
         raise core.InputError("channel must be a non-empty string")
+    # Canonicalise + whitelist: queue_notification only ever stores
+    # sms/whatsapp, so registering "SMS"/"pigeon" would claim a
+    # configured channel dispatch can never match (silent never-send).
+    channel = channel.strip().lower()
+    if channel not in ("sms", "whatsapp"):
+        raise core.InputError("channel must be 'sms' or 'whatsapp'")
     if not callable(getattr(provider, "send", None)):
         raise core.InputError("provider must expose send(channel, destination, body)")
     _PROVIDERS[channel] = provider

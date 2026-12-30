@@ -74,7 +74,7 @@ def referral_letter(patient, recording_detail, outcome_label="afib_confirmed"):
         f"HR={recording_detail.get('heart_rate_bpm')} bpm "
         f"RR-CV={recording_detail.get('rr_cv')}",
         f"Clinician confirmation: {outcome_label}",
-        f"Assessment: {r.get('assessment','')}",
+        f"Assessment: {_clean_line(r.get('assessment',''), 500)}",
         (f"CHA2DS2-VA (ESC 2024, provisional): {sr.get('score')} "
          f"{'; '.join(_comps)}"
          if sr.get('status') == 'calculated' else
@@ -87,5 +87,5 @@ def referral_letter(patient, recording_detail, outcome_label="afib_confirmed"):
         lines.append(f"Missing risk inputs to collect: {', '.join(_missing)}")
     lines += ["Clinician-review considerations (approved protocol, not automatic instructions): 12-lead ECG, CBC/metabolic panel/TSH, transthoracic echo,",
               "anticoagulation and rate/rhythm decision by receiving clinician.",
-              r.get("red_flags", "")]
+              _clean_line(r.get("red_flags", ""), 500)]
     return "\n".join(lines)

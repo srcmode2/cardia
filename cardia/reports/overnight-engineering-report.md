@@ -558,3 +558,22 @@ clinician-supervised screening, not diagnosis; short-duration
 clinical-owner/protocol decision, not changed here.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh 2600/2650 + notify channel/referral text; suite 209
+Fresh 2600: Normal 36 low/2 bord/2 high/10 unrd. 2650: Normal
+43/1/0/6. Integrity 0, breaks 0.
+Adversarial probe notify/pipeline/protocol/reasoning mostly held
+(rhythm_flags/CHA unknown inputs stay unknown/incomplete).
+Leaks fixed: register_provider accepted "SMS"/" sms "/"pigeon"
+claiming configured channels dispatch (exact sms/whatsapp lookup)
+could never match - silent never-send; now canonicalised and
+whitelisted sms/whatsapp. referral_letter crashed TypeError on
+non-string red_flags and assessment newlines could forge letter
+lines; both cleaned/capped. Regression test added.
+Research check: Kenya DPA 2019 health data = sensitive personal
+data; health administration/patient care excluded from small-
+business ODPC registration exemption, registration mandatory
+regardless of size; KMPDC facility registration requires ODPC
+certificate from Jan 2025. Vendor/clinic controller-processor
+roles + DPIA remain pilot gates. Locked thresholds untouched.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

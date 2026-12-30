@@ -1139,3 +1139,27 @@ def test_clinical_record_type_leaks_rejected():
         clinical.anticoagulation_decision_record("discussed", "dr", note=123)
     with pytest.raises(core.InputError):
         clinical.retention_sweep(float("inf"))
+
+def test_provider_channel_canonical_and_referral_text_types():
+    import pytest
+    from agent import core, notify
+    from agent.pipeline import referral_letter
+    class P:
+        def send(self, c, d, b): return "mid"
+    notify.register_provider(" SMS ", P())
+    assert "sms" in notify.configured_channels()
+    assert " SMS " not in notify.configured_channels()
+    for bad in ("pigeon", "email", ""):
+        with pytest.raises(core.InputError):
+            notify.register_provider(bad, P())
+    # non-string assessment/red_flags must not crash or forge lines
+    letter = referral_letter(
+        {"name": "A", "age": 70},
+        {"band": "high", "reasoning": {
+            "assessment": "ok\nFAKE DIAGNOSIS LINE", "red_flags": 123}})
+    assert "\nFAKE DIAGNOSIS LINE" not in letter
+    letter2 = referral_letter(
+        {"name": "A", "age": 70},
+        {"band": "high", "reasoning": {"assessment": None,
+                                       "red_flags": None}})
+    assert "not a diagnosis" in letter2
