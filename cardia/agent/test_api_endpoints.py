@@ -65,3 +65,14 @@ def test_programme_ops_endpoints_roles(monkeypatch):
     assert out.status_code == 200  # honest no-provider result, nothing fake-sent
     assert cl.post("/programme/notifications/dispatch",
                    headers={"X-API-Key": "ck"}).status_code == 403
+
+def test_readonly_programme_minimum_necessary(monkeypatch):
+    cl = _client(monkeypatch)
+    for path in ("/programme/unresolved", "/programme/duplicates",
+                 "/programme/referrals-overdue",
+                 "/programme/alert-aggregation", "/programme/integrity"):
+        assert cl.get(path, headers={"X-API-Key": "rk"}).status_code == 403, path
+        assert cl.get(path, headers={"X-API-Key": "ck"}).status_code == 200, path
+    for path in ("/programme/facility", "/programme/disagreement",
+                 "/programme/sync-status", "/stats"):
+        assert cl.get(path, headers={"X-API-Key": "rk"}).status_code == 200, path

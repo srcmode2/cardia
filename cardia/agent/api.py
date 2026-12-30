@@ -48,6 +48,12 @@ ROUTE_ROLES = [  # specific suffixes first: generic prefixes must not shadow the
     ("GET", "/stats", {"clinician", "readonly", "admin"}),
     ("GET", "/patients/", {"clinician", "admin"}),
     ("GET", "/audit-export", {"admin"}),
+    # patient-level programme views: minimum necessary, not readonly
+    ("GET", "/programme/unresolved", {"clinician", "admin"}),
+    ("GET", "/programme/duplicates", {"clinician", "admin"}),
+    ("GET", "/programme/referrals-overdue", {"clinician", "admin"}),
+    ("GET", "/programme/alert-aggregation", {"clinician", "admin"}),
+    ("GET", "/programme/integrity", {"clinician", "admin"}),
     ("POST", "/notifications/dispatch", {"admin"}),
     ("GET", "/programme/", {"clinician", "readonly", "admin"}),
     ("POST", "/referrals", {"clinician", "admin"}),
