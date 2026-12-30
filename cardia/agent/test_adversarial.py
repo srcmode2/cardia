@@ -1017,3 +1017,21 @@ def test_type_leaks_kill_backup_notify_envelope(tmp_path):
         notify.register_provider(123, object())
     with _pt.raises(core.InputError):
         jobs.offline_envelope("p", [0.1] * 3000, 300, None)
+
+def test_clinical_type_leaks():
+    from agent import clinical, core
+    import pytest as _pt
+    assert len(clinical.bleeding_checklist("x")["unknown"]) == 7
+    assert clinical.eligibility({"age": "old"})["eligible"] is None
+    for fn in (lambda: clinical.validate_symptoms("chest_pain"),
+               lambda: clinical.eligibility("x"),
+               lambda: clinical.anticoagulation_decision_record(123, "dr"),
+               lambda: clinical.anticoagulation_decision_record("started", ""),
+               lambda: clinical.retention_sweep(retention_days="x"),
+               lambda: clinical.retention_sweep(retention_days=-1),
+               lambda: clinical.retention_sweep(legal_hold_ids="abc"),
+               lambda: clinical.duplicate_candidates(limit="x"),
+               lambda: clinical.patient_timeline("x", limit="y"),
+               lambda: clinical.audit_export(limit=1.5)):
+        with _pt.raises(core.InputError):
+            fn()

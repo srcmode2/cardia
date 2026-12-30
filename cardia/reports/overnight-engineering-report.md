@@ -442,3 +442,13 @@ portal migration deadlines late 2026 (secondary vendor sources,
 confirm with DHA); targeted clinician-supervised framing and
 certification-before-pilot stance unchanged. Locked thresholds
 untouched, real data only.
+
+## Batch fresh 1700/1750 + clinical type leaks; suite 200
+Fresh 1700: Normal 39 low/2 bord/0 high/9 unrd, Other 34/5/6 high/5.
+1750: Normal 45/0/1/4, Other 28/5/12 high/5. Integrity 0, breaks 0.
+Clinical probe leaks fixed: bleeding_checklist/eligibility/
+validate_symptoms non-dict AttributeError, anticoagulation assert
+(now InputError + named clinician required), retention_sweep str/
+negative/str-legal-hold, limit str/float in duplicate/audit/timeline/
+provenance/unresolved (shared _int_limit). Unknown stays unknown.
+Regression test added. Suite 200. Locked thresholds untouched.

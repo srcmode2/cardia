@@ -8,7 +8,14 @@ from .protocol import DEFAULT_PROTOCOL
 URGENT_SYMPTOMS = ("chest_pain", "syncope", "severe_breathlessness")
 SYMPTOMS = URGENT_SYMPTOMS + ("breathlessness", "palpitations", "dizziness", "fatigue")
 
+def _int_limit(limit, cap=5000):
+    if type(limit) is not int:
+        raise core.InputError("limit must be an integer")
+    return max(1, min(limit, cap))
+
 def validate_symptoms(symptoms):
+    if symptoms is not None and not isinstance(symptoms, dict):
+        raise core.InputError("symptoms must be an object")
     symptoms = symptoms or {}
     for k, v in symptoms.items():
         if k not in SYMPTOMS or not (v is None or type(v) is bool):
@@ -17,7 +24,11 @@ def validate_symptoms(symptoms):
 
 def eligibility(patient):
     """Task 05: unknown stays unknown; exclusions need facility approval."""
+    if not isinstance(patient, dict):
+        raise core.InputError("patient must be an object")
     age, known, pace = patient.get("age"), patient.get("known_afib"), patient.get("pacemaker")
+    if age is not None and (isinstance(age, bool) or not isinstance(age, (int, float))):
+        return {"eligible": None, "reason": "age not a number: unknown"}
     if known: return {"eligible": False, "reason": "known AFib: management pathway, not screening"}
     if pace: return {"eligible": False, "reason": "pacemaker: clinician review route"}
     if age is None: return {"eligible": None, "reason": "age unknown"}
@@ -163,7 +174,7 @@ def duplicate_candidates(tenant_id="default", limit=1000):
     score>=3 requires phone+name, phone+age or name+age, so only
     pairs sharing a group can qualify. Deleted patients excluded.
     Output capped; highest scores first."""
-    limit = max(1, min(int(limit), 5000))
+    limit = _int_limit(limit)
     c = core.db()
     rows = [dict(r) for r in c.execute(
         "SELECT id,name,age,sex,phone,phone_hash FROM patients "
@@ -198,7 +209,7 @@ def duplicate_candidates(tenant_id="default", limit=1000):
 def audit_export(tenant_id="default", limit=1000):
     """Task 20: tenant-scoped, export itself audited."""
     # Clamp in core too: LIMIT -1 is SQLite-unlimited, not "none".
-    limit = max(1, min(int(limit), 5000))
+    limit = _int_limit(limit)
     c = core.db()
     # tenant stamped at write time; legacy unstamped rows fall back to
     # entity lookup, never to 'default' for unknown entities of others
@@ -232,6 +243,8 @@ def programme_report(tenant_id="default"):
 
 def bleeding_checklist(record):
     """Task 06: collect only; unknown != absent; no score, no recommendation."""
+    if not isinstance(record, dict):
+        record = {}  # unknown != absent: all fields unknown
     fields = ("prior_bleed", "uncontrolled_hypertension", "renal_impairment",
               "liver_impairment", "interacting_meds", "alcohol_excess", "fall_risk")
     out = {f: record.get(f) for f in fields}
@@ -255,16 +268,27 @@ def referral_v2(patient, recording, meds=None, allergies=None, renal=None,
 
 def anticoagulation_decision_record(state, clinician, note=""):
     """Task 08: verify clinician decision exists; never initiate treatment."""
-    assert state in ("discussed", "decision_made", "deferred",
+    if state not in ("discussed", "decision_made", "deferred",
                      "contraindication_documented", "prescription_recorded",
-                     "verification_pending", "monitoring_arranged")
+                     "verification_pending", "monitoring_arranged"):
+        raise core.InputError("unknown anticoagulation decision state")
+    core.clean_text(clinician, "clinician", 128)
+    if not isinstance(clinician, str) or not clinician:
+        raise core.InputError("clinician must be a non-empty string")
     return {"state": state, "clinician": clinician, "note": note,
             "recorded": time.time(),
             "boundary": "clinician decision only; system does not prescribe"}
 
 def retention_sweep(retention_days=3650, legal_hold_ids=(), now=None):
     """Task 18: report-only by default; deletion audited, legal hold respected."""
+    if isinstance(retention_days, bool) or not isinstance(retention_days, (int, float)) \
+            or retention_days != retention_days or retention_days < 0:
+        raise core.InputError("retention_days must be a non-negative number")
+    if isinstance(legal_hold_ids, (str, bytes)) or legal_hold_ids is None:
+        raise core.InputError("legal_hold_ids must be a collection of ids")
     now = now or time.time()
+    if isinstance(now, bool) or not isinstance(now, (int, float)):
+        raise core.InputError("now must be epoch seconds")
     c = core.db()
     cutoff = now - retention_days * 86400
     rows = c.execute("SELECT id FROM recordings WHERE created<?", (cutoff,)).fetchall()
@@ -370,7 +394,7 @@ def _detail_model_version(detail):
 def patient_timeline(patient_id, limit=1000):
     """History that never confuses AI prediction with confirmed diagnosis.
     Every entry is typed: ai_screening | clinician_decision | task | audit."""
-    limit = max(1, min(int(limit), 5000))
+    limit = _int_limit(limit)
     c = core.db(); events = []
     for r in c.execute("SELECT * FROM recordings WHERE patient_id=? ORDER BY created", (patient_id,)):
         d = dict(r)
@@ -394,7 +418,7 @@ def patient_timeline(patient_id, limit=1000):
     except Exception:
         pass
     events.sort(key=lambda e: e["at"] or 0)
-    limit = max(1, min(int(limit), 5000))
+    limit = _int_limit(limit)
     total = len(events)
     if total > limit:
         events = events[-limit:]  # most recent; truncation never silent
@@ -431,7 +455,7 @@ def unresolved_findings(tenant_id="default", now=None, limit=500):
     without clinician decision, plus open referral/treatment tasks.
     Age in days so nothing silently ages out."""
     now = now or time.time(); c = core.db()
-    limit = max(1, min(int(limit), 5000))
+    limit = _int_limit(limit)
     base = """FROM recordings r LEFT JOIN outcomes o ON o.recording_id=r.id
         WHERE r.tenant_id=? AND COALESCE(r.environment,'clinical')='clinical' AND r.state NOT IN ('closed_routine','closed_not_afib','in_care')"""
     total = c.execute(f"SELECT COUNT(*) n {base}", (tenant_id,)).fetchone()["n"]
