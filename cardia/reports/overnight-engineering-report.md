@@ -207,3 +207,8 @@ parse_csv silently dropped extra leads (width>2 took first columns) and
 silently skipped non-numeric rows mid-trace (timeline corruption). Now:
 width>2 rejected with single-lead export instruction; only one leading
 header line may be non-numeric. Regression tests added.
+
+## Fresh real-data batch offset 350-400
+AFib 47 high/3 unreadable/0 missed; Other 35 low/7 borderline/5 high/
+3 unreadable; Normal in fresh-batch-invariants.json. Integrity 0,
+audit chain breaks 0. Locked thresholds.

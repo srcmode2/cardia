@@ -630,6 +630,7 @@ def queue(limit=100, offset=0, tenant_id=None):
 
 def clinician_decision(recording_id, label, note="", actor="clinician"):
     """Human owns diagnosis. Append-only outcomes; guarded transitions."""
+    clean_text(actor, "actor", 64); clean_text(note, "note", 2000)
     if label not in ("afib_confirmed", "not_afib", "inconclusive"):
         raise InputError("label must be afib_confirmed, not_afib or inconclusive")
     c = db(); now = time.time()

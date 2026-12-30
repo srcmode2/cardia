@@ -419,8 +419,10 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
             raise core.InputError("referral requires clinician-confirmed AFib")
         if (rec["environment"] or "clinical") != "clinical":
             raise core.InputError("research/development recordings cannot be referred")
-        if not destination or not str(destination).strip(): raise core.InputError("destination required, not invented")
-        if not (1 <= due_days <= 90): raise core.InputError("due_days must be 1-90")
+        core.clean_text(destination, "destination", 200)
+        if not destination or not destination.strip(): raise core.InputError("destination required, not invented")
+        if isinstance(due_days, bool) or not isinstance(due_days, int) or not (1 <= due_days <= 90):
+            raise core.InputError("due_days must be an integer 1-90")
         dup = c.execute("SELECT id FROM referrals WHERE recording_id=? AND state IN ('pending','sent')", (recording_id,)).fetchone()
         if dup: raise core.InputError("active referral already exists for this recording")
         rid = _uuid.uuid4().hex[:12]; now = time.time()
@@ -433,6 +435,7 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
         c.rollback(); raise
     return {"referral_id": rid, "state": "pending", "due": now + due_days*86400}
 def referral_transition(referral_id, nxt, actor, tenant_id="default"):
+    core.clean_text(actor, "actor", 64)
     # BEGIN IMMEDIATE: concurrent transitions must not both pass the
     # state guard and fork history (e.g. sent + cancelled both landing).
     c = core.db(); _referrals_ensure(c); c.commit()
