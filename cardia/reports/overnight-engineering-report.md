@@ -331,3 +331,9 @@ reasoning output now rendered from DEFAULT_PROTOCOL (was hardcoded copies
 that could drift). CHA2DS2-VA: invalid age / non-boolean risk factors are
 missing inputs, never counted; differential tolerates None/NaN features.
 Locked thresholds untouched, real data only.
+
+## Batch 2026-12-31 pipeline/kill-criteria/rhythm-flags robustness
+parse_csv invalid UTF-8 / non-text now InputError, not crash; referral
+letter strips embedded newlines from patient name/outcome label (forged
+letter lines). Kill-criteria: bool/>1/NaN/negative metrics FAIL, never
+PASS. Rhythm flags tolerate None/NaN features. Locked thresholds untouched.

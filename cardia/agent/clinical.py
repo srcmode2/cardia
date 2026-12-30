@@ -365,6 +365,7 @@ def _detail_model_version(detail):
 def patient_timeline(patient_id, limit=1000):
     """History that never confuses AI prediction with confirmed diagnosis.
     Every entry is typed: ai_screening | clinician_decision | task | audit."""
+    limit = max(1, min(int(limit), 5000))
     c = core.db(); events = []
     for r in c.execute("SELECT * FROM recordings WHERE patient_id=? ORDER BY created", (patient_id,)):
         d = dict(r)

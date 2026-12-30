@@ -11,9 +11,13 @@ def evaluate(metrics):
     """metrics: dict of measured values or None. Returns per-criterion
     PASS/FAIL/UNKNOWN + overall. UNKNOWN never counts as pass."""
     checks = []
-    def chk(name, val, ok):
+    def chk(name, val, ok, hi=1.0):
+        # Out-of-range / non-finite / bool metrics are invalid evidence:
+        # FAIL, never PASS (True>=0.85 and negative cost used to pass).
+        valid = type(val) in (int, float) and val == val and 0 <= val <= hi
         checks.append({"criterion": name, "value": val,
-                       "status": "UNKNOWN" if val is None else "PASS" if ok(val) else "FAIL"})
+                       "status": "UNKNOWN" if val is None else
+                                 "PASS" if valid and ok(val) else "FAIL"})
     chk("itd_sensitivity", metrics.get("itd_sensitivity"), lambda v: v >= 0.85)
     chk("itd_specificity", metrics.get("itd_specificity"), lambda v: v >= 0.90)
     chk("inconclusive_after_repeat", metrics.get("inconclusive_after_repeat"), lambda v: v <= 0.10)
@@ -21,7 +25,8 @@ def evaluate(metrics):
     chk("confirmed_yield_targeted", metrics.get("confirmed_yield"), lambda v: v >= 0.005)
     chk("confirmation_completion", metrics.get("confirmation_completion"), lambda v: v >= 0.70)
     chk("treatment_initiation", metrics.get("treatment_initiation"), lambda v: v >= 0.50)
-    chk("cost_per_confirmed_usd", metrics.get("cost_per_confirmed_usd"), lambda v: v <= 32)
+    chk("cost_per_confirmed_usd", metrics.get("cost_per_confirmed_usd"),
+        lambda v: v <= 32, hi=float("inf"))
     fails = [c for c in checks if c["status"] == "FAIL"]
     unknown = [c for c in checks if c["status"] == "UNKNOWN"]
     return {"checks": checks, "fails": len(fails), "unknown": len(unknown),

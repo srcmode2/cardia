@@ -84,21 +84,26 @@ def normalize_lead_config(value):
 def rhythm_flags(rhy, band):
     """Descriptive layer between screening and clinician interpretation."""
     if not rhy: return []
+    def _f(k):
+        v = rhy.get(k, 0)
+        return float(v) if type(v) in (int, float) and v == v else 0.0
+    sl, ac1 = _f("short_long_frac"), _f("rr_autocorr1")
+    hr, qrs, cv = _f("heart_rate_bpm"), _f("qrs_width_s"), _f("rr_cv")
     flags = []
-    if rhy.get("short_long_frac", 0) >= 0.08 and rhy.get("rr_autocorr1", 0) <= -0.15:
+    if sl >= 0.08 and ac1 <= -0.15:
         flags.append({"flag": "ectopy_pattern_observed",
-                      "evidence": f"short-long {rhy['short_long_frac']:.2f}, autocorr {rhy['rr_autocorr1']:.2f}",
+                      "evidence": f"short-long {sl:.2f}, autocorr {ac1:.2f}",
                       "note": "descriptive only; clinician interpretation required"})
-    if rhy.get("heart_rate_bpm", 0) > 110 and rhy.get("qrs_width_s", 0) > 0.03:
+    if hr > 110 and qrs > 0.03:
         flags.append({"flag": "fast_wide_complex_observed",
-                      "evidence": f"HR {rhy['heart_rate_bpm']:.0f}, QRS width proxy {rhy['qrs_width_s']*1000:.0f}ms",
+                      "evidence": f"HR {hr:.0f}, QRS width proxy {qrs*1000:.0f}ms",
                       "note": "descriptive only"})
-    if rhy.get("rr_cv", 0) >= 0.15 and abs(rhy.get("rr_autocorr1", 0)) < 0.15:
+    if cv >= 0.15 and abs(ac1) < 0.15:
         flags.append({"flag": "irregularly_irregular_pattern",
-                      "evidence": f"rr_cv {rhy['rr_cv']:.2f}, autocorr {rhy['rr_autocorr1']:.2f}",
+                      "evidence": f"rr_cv {cv:.2f}, autocorr {ac1:.2f}",
                       "note": "AF-compatible pattern; not a diagnosis"})
-    if rhy.get("rr_autocorr1", 0) >= 0.3:
+    if ac1 >= 0.3:
         flags.append({"flag": "structured_rr_variation",
-                      "evidence": f"autocorr {rhy['rr_autocorr1']:.2f}",
+                      "evidence": f"autocorr {ac1:.2f}",
                       "note": "sinus arrhythmia pattern possible; descriptive only"})
     return flags

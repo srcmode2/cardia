@@ -918,3 +918,30 @@ def test_unbounded_views_capped_with_totals():
     c = core.db()
     c.execute("UPDATE recordings SET detail='{corrupt' WHERE patient_id=?", (pid,)); c.commit()
     assert clinical.patient_timeline(pid)["events"][0]["model_version"] is None
+
+def test_pipeline_csv_and_referral_injection():
+    from .pipeline import parse_csv, referral_letter
+    for bad in (b"\xff\xfe" * 200, None, 123):
+        with pytest.raises(core.InputError):
+            parse_csv(bad)
+    letter = referral_letter({"name": "Evil\nFAKE LINE", "age": 70},
+        {"band": "high", "afib_score": 0.9, "reasoning": {}},
+        outcome_label="x\nINJECTED")
+    assert "\nFAKE LINE" not in letter and "\nINJECTED" not in letter
+    from .protocol import rhythm_flags
+    assert rhythm_flags({"rr_cv": None, "heart_rate_bpm": None}, "high") == []
+
+def test_sex_enum_normalised_and_script_rejected():
+    import pytest
+    from agent import core
+    pid = core.add_patient("Sex Test", age=70, sex="F", consent_status="granted")
+    row = core.db().execute("SELECT sex FROM patients WHERE id=?", (pid,)).fetchone()
+    assert row["sex"] == "female"
+    with pytest.raises(core.InputError):
+        core.add_patient("Bad", age=70, sex="<script>x</script>", consent_status="granted")
+
+def test_timeline_negative_limit_clamped():
+    from agent import core, clinical
+    pid = core.add_patient("Limit Test", age=70, consent_status="granted")
+    out = clinical.patient_timeline(pid, limit=-5)
+    assert out["events"] == []

@@ -238,8 +238,12 @@ def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='defa
     if age is not None and (isinstance(age, bool) or not isinstance(age, int)
                             or not (0 <= age <= 130)):
         raise InputError("age must be an integer 0-130 or unknown (None)")
-    if sex is not None and (not isinstance(sex, str) or len(sex) > 32):
-        raise InputError("sex must be a short string or unknown (None)")
+    if sex is not None:
+        _sex = {"f": "female", "female": "female", "m": "male",
+                "male": "male", "other": "other", "unknown": "unknown"}
+        if not isinstance(sex, str) or sex.strip().lower() not in _sex:
+            raise InputError("sex must be female/male/other/unknown or None")
+        sex = _sex[sex.strip().lower()]
     if not isinstance(risk or {}, dict):
         raise InputError("risk must be an object of boolean factors")
     risk = risk or {}

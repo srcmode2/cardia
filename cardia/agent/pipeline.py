@@ -7,7 +7,12 @@ def parse_csv(text):
     """Accept: one value/line; comma/semicolon/tab separated; optional header;
     optional time column (first of two numeric columns is time if monotonic)."""
     if isinstance(text, bytes):
-        text = text.decode("utf-8", errors="strict")
+        try:
+            text = text.decode("utf-8", errors="strict")
+        except UnicodeDecodeError as e:
+            raise InputError(f"CSV is not valid UTF-8: {e}")
+    if not isinstance(text, str):
+        raise InputError("CSV input must be text or UTF-8 bytes")
     rows = []
     for idx, line in enumerate(text.strip().splitlines()):
         if not line.strip():
@@ -42,13 +47,22 @@ def parse_csv(text):
         return col1.tolist()
     return col0.tolist()
 
+def _clean_line(v, cap=200):
+    # Referral is a clinical document: embedded newlines/control chars
+    # in names/labels must not forge extra letter lines.
+    return "".join(ch if 32 <= ord(ch) != 127 else " "
+                   for ch in str(v or ""))[:cap]
+
 def referral_letter(patient, recording_detail, outcome_label="afib_confirmed"):
     """Plain referral text from recorded facts only. Screening language."""
-    r = recording_detail.get("reasoning", {})
+    patient = patient or {}
+    recording_detail = recording_detail or {}
+    outcome_label = _clean_line(outcome_label, 64)
+    r = recording_detail.get("reasoning", {}) or {}
     sr = r.get("stroke_risk", {})
     lines = [
         "CARDIA SCREENING REFERRAL (screening result, not a diagnosis)",
-        f"Patient: {patient.get('name','')}  Age: {patient.get('age','unknown')}",
+        f"Patient: {_clean_line(patient.get('name',''))}  Age: {patient.get('age','unknown')}",
         f"Single-lead ECG: band={recording_detail.get('band')} "
         f"score={recording_detail.get('afib_score')} "
         f"HR={recording_detail.get('heart_rate_bpm')} bpm "
