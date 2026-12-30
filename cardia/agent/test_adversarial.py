@@ -455,3 +455,33 @@ def test_chunked_body_cap_and_request_id_sanitized():
     r = c.get("/queue", headers={"X-Request-ID": "a-b\r\nInjected: yes"})
     assert "\r" not in r.headers["x-request-id"]
     assert "Injected" not in r.headers["x-request-id"]
+
+def test_delete_cascades_referral_notification_and_unknown_patient():
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr")
+    clinical.create_referral(r["recording_id"], "Cardiology Clinic X")
+    clinical.queue_notification(pid, "appointment_reminder",
+                                when="tomorrow", clinic="Clinic", ref="R1")
+    clinical.delete_patient_data(pid, "admin")
+    c = core.db()
+    for tbl in ("referrals", "notifications"):
+        assert c.execute(f"SELECT COUNT(*) n FROM {tbl} WHERE patient_id=?",
+                         (pid,)).fetchone()["n"] == 0, tbl
+    with pytest.raises(ValueError):
+        clinical.delete_patient_data("no-such-patient", "admin")
+
+def test_acknowledge_only_open_tasks_with_actor():
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    c = core.db()
+    t = c.execute("SELECT id FROM tasks WHERE recording_id=? AND state='open' LIMIT 1",
+                  (r["recording_id"],)).fetchone()
+    assert clinical.acknowledge_task(t["id"], "dr")["acknowledged_by"] == "dr"
+    with pytest.raises(core.InputError):
+        clinical.acknowledge_task(t["id"], "")
+    core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr")
+    done = c.execute("SELECT id FROM tasks WHERE recording_id=? AND state='done' LIMIT 1",
+                     (r["recording_id"],)).fetchone()
+    with pytest.raises(core.InputError):
+        clinical.acknowledge_task(done["id"], "dr")

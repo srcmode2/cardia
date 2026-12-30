@@ -75,6 +75,17 @@ def verify(tenant_id="default"):
         if n:
             issues.append({"check": f"orphan_{tbl}_{col}", "count": n,
                            "severity": "referential integrity breach (pre-trigger rows)"})
+    tables = {r[0] for r in c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    for tbl, col, ref in (("referrals", "recording_id", "recordings"),
+                          ("referrals", "patient_id", "patients"),
+                          ("notifications", "patient_id", "patients")):
+        if tbl not in tables: continue
+        n = c.execute(f"""SELECT COUNT(*) n FROM {tbl} x LEFT JOIN {ref} y
+            ON y.id=x.{col} WHERE x.{col} IS NOT NULL AND y.id IS NULL""").fetchone()["n"]
+        if n:
+            issues.append({"check": f"orphan_{tbl}_{col}", "count": n,
+                           "severity": "referential integrity breach"})
     # audit hash chain: verify linkage + recompute hashes
     chained = c.execute("SELECT * FROM audit WHERE entry_hash IS NOT NULL ORDER BY id").fetchall()
     unchained = c.execute("SELECT COUNT(*) n FROM audit WHERE entry_hash IS NULL").fetchone()["n"]

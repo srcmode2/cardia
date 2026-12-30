@@ -230,12 +230,22 @@ def delete_patient_data(patient_id, actor, legal_hold=False):
     if legal_hold:
         raise core.InputError("legal hold: deletion blocked")
     c = core.db()
+    if not c.execute("SELECT 1 FROM patients WHERE id=?", (patient_id,)).fetchone():
+        raise ValueError("unknown patient")
     recs = [r["id"] for r in c.execute(
         "SELECT id FROM recordings WHERE patient_id=?", (patient_id,))]
     for rid in recs:
         for tbl in ("waveforms", "tasks", "outcomes", "outcome_history",
                     "inference_provenance"):
             c.execute(f"DELETE FROM {tbl} WHERE recording_id=?", (rid,))
+    # referrals/notifications carry patient linkage + destination/body:
+    # deletion must not leave them orphaned (found by adversarial probe)
+    _referrals_ensure(c)
+    c.execute("DELETE FROM referrals WHERE patient_id=?", (patient_id,))
+    c.execute("""CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY,
+        patient_id TEXT, tenant_id TEXT, channel TEXT, template TEXT,
+        body TEXT, state TEXT, created REAL, updated REAL)""")
+    c.execute("DELETE FROM notifications WHERE patient_id=?", (patient_id,))
     c.execute("DELETE FROM idempotency WHERE patient_id=?", (patient_id,))
     c.execute("DELETE FROM recordings WHERE patient_id=?", (patient_id,))
     c.execute("UPDATE patients SET name='[deleted]', phone=NULL, phone_hash=NULL WHERE id=?", (patient_id,))
@@ -246,8 +256,12 @@ def delete_patient_data(patient_id, actor, legal_hold=False):
 def acknowledge_task(task_id, actor):
     """Task acknowledgement: urgent work is not handled by notification alone."""
     c = core.db()
+    if not actor or not str(actor).strip():
+        raise core.InputError("acknowledging actor required")
     t = c.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
     if not t: raise ValueError("unknown task")
+    if t["state"] != "open":
+        raise core.InputError(f"task is {t['state']}; only open tasks can be acknowledged")
     core.audit(c, actor, "task_acknowledged", task_id, t["kind"]); c.commit()
     return {"task_id": task_id, "acknowledged_by": actor, "kind": t["kind"]}
 
@@ -378,43 +392,57 @@ def _referrals_ensure(c):
     c.execute("""CREATE TABLE IF NOT EXISTS referrals(id TEXT PRIMARY KEY,
         recording_id TEXT, patient_id TEXT, tenant_id TEXT, destination TEXT,
         state TEXT, due REAL, created REAL, updated REAL, history TEXT)""")
+    c.execute("CREATE UNIQUE INDEX IF NOT EXISTS referrals_one_active "
+              "ON referrals(recording_id) WHERE state IN ('pending','sent')")
 def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
-    """Referral only after clinician confirmation; destination explicit."""
+    """Referral only after clinician confirmation; destination explicit.
+    BEGIN IMMEDIATE serialises check-then-insert: concurrent creators
+    must not both pass the single-active guard (flaky 2026-12-31)."""
     import uuid as _uuid
-    c = core.db(); _referrals_ensure(c)
-    rec = c.execute("SELECT * FROM recordings WHERE id=?", (recording_id,)).fetchone()
-    if not rec: raise ValueError("unknown recording")
-    if (rec["tenant_id"] or "default") != tenant_id:
-        raise core.InputError("cross-tenant referral denied")
-    out = c.execute("SELECT clinician_label FROM outcomes WHERE recording_id=?",
-                    (recording_id,)).fetchone()
-    if not out or out["clinician_label"] != "afib_confirmed":
-        raise core.InputError("referral requires clinician-confirmed AFib")
-    if (rec["environment"] or "clinical") != "clinical":
-        raise core.InputError("research/development recordings cannot be referred")
-    if not destination or not str(destination).strip(): raise core.InputError("destination required, not invented")
-    if not (1 <= due_days <= 90): raise core.InputError("due_days must be 1-90")
-    dup = c.execute("SELECT id FROM referrals WHERE recording_id=? AND state IN ('pending','sent')", (recording_id,)).fetchone()
-    if dup: raise core.InputError("active referral already exists for this recording")
-    rid = _uuid.uuid4().hex[:12]; now = time.time()
-    hist = [{"state": "pending", "at": now}]
-    c.execute("INSERT INTO referrals(id,recording_id,patient_id,tenant_id,destination,state,due,created,updated,history) VALUES(?,?,?,?,?,?,?,?,?,?)",
-              (rid, recording_id, rec["patient_id"], tenant_id, destination,
-               "pending", now + due_days*86400, now, now, json.dumps(hist)))
-    core.audit(c, "agent", "referral_created", rid, destination); c.commit()
+    c = core.db(); _referrals_ensure(c); c.commit()
+    c.execute("BEGIN IMMEDIATE")
+    try:
+        rec = c.execute("SELECT * FROM recordings WHERE id=?", (recording_id,)).fetchone()
+        if not rec: raise ValueError("unknown recording")
+        if (rec["tenant_id"] or "default") != tenant_id:
+            raise core.InputError("cross-tenant referral denied")
+        out = c.execute("SELECT clinician_label FROM outcomes WHERE recording_id=?",
+                        (recording_id,)).fetchone()
+        if not out or out["clinician_label"] != "afib_confirmed":
+            raise core.InputError("referral requires clinician-confirmed AFib")
+        if (rec["environment"] or "clinical") != "clinical":
+            raise core.InputError("research/development recordings cannot be referred")
+        if not destination or not str(destination).strip(): raise core.InputError("destination required, not invented")
+        if not (1 <= due_days <= 90): raise core.InputError("due_days must be 1-90")
+        dup = c.execute("SELECT id FROM referrals WHERE recording_id=? AND state IN ('pending','sent')", (recording_id,)).fetchone()
+        if dup: raise core.InputError("active referral already exists for this recording")
+        rid = _uuid.uuid4().hex[:12]; now = time.time()
+        hist = [{"state": "pending", "at": now}]
+        c.execute("INSERT INTO referrals(id,recording_id,patient_id,tenant_id,destination,state,due,created,updated,history) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                  (rid, recording_id, rec["patient_id"], tenant_id, destination,
+                   "pending", now + due_days*86400, now, now, json.dumps(hist)))
+        core.audit(c, "agent", "referral_created", rid, destination); c.commit()
+    except Exception:
+        c.rollback(); raise
     return {"referral_id": rid, "state": "pending", "due": now + due_days*86400}
 def referral_transition(referral_id, nxt, actor, tenant_id="default"):
-    c = core.db(); _referrals_ensure(c)
-    r = c.execute("SELECT * FROM referrals WHERE id=?", (referral_id,)).fetchone()
-    if not r: raise ValueError("unknown referral")
-    if (r["tenant_id"] or "default") != tenant_id:
-        raise core.InputError("cross-tenant referral denied")
-    if nxt not in REFERRAL_TRANSITIONS.get(r["state"], []):
-        raise core.InputError(f"illegal referral transition {r['state']} -> {nxt}")
-    hist = json.loads(r["history"]) + [{"state": nxt, "at": time.time(), "actor": actor}]
-    c.execute("UPDATE referrals SET state=?, updated=?, history=? WHERE id=?",
-              (nxt, time.time(), json.dumps(hist), referral_id))
-    core.audit(c, actor, "referral_" + nxt, referral_id, ""); c.commit()
+    # BEGIN IMMEDIATE: concurrent transitions must not both pass the
+    # state guard and fork history (e.g. sent + cancelled both landing).
+    c = core.db(); _referrals_ensure(c); c.commit()
+    c.execute("BEGIN IMMEDIATE")
+    try:
+        r = c.execute("SELECT * FROM referrals WHERE id=?", (referral_id,)).fetchone()
+        if not r: raise ValueError("unknown referral")
+        if (r["tenant_id"] or "default") != tenant_id:
+            raise core.InputError("cross-tenant referral denied")
+        if nxt not in REFERRAL_TRANSITIONS.get(r["state"], []):
+            raise core.InputError(f"illegal referral transition {r['state']} -> {nxt}")
+        hist = json.loads(r["history"]) + [{"state": nxt, "at": time.time(), "actor": actor}]
+        c.execute("UPDATE referrals SET state=?, updated=?, history=? WHERE id=?",
+                  (nxt, time.time(), json.dumps(hist), referral_id))
+        core.audit(c, actor, "referral_" + nxt, referral_id, ""); c.commit()
+    except Exception:
+        c.rollback(); raise
     return {"referral_id": referral_id, "state": nxt, "history": hist}
 def referral_overdue(tenant_id="default", now=None):
     now = now or time.time(); c = core.db(); _referrals_ensure(c)
