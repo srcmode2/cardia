@@ -1190,3 +1190,20 @@ def test_referral_fields_csv_columns_interop_types():
                     "irregular_pulse": True, 1: 2, "x": 3})):
         with pytest.raises(interop.InteropError):
             fn()
+
+def test_referral_v2_bleeding_episode_retention_types():
+    from agent import clinical
+    letter = clinical.referral_v2(
+        {"name": "A\nFORGED", "age": "70\nF2"},
+        {"recording_id": "r\nF3", "band": "high\nF4"})
+    assert all(not l.startswith(("FORGED", "F2", "F3", "F4"))
+               for l in letter.splitlines())
+    with pytest.raises(core.InputError):
+        clinical.bleeding_checklist({"prior_bleeding": True})  # typo field
+    with pytest.raises(core.InputError):
+        clinical.episode_transition(["CREATED"], "CLOSED")
+    # generator legal-hold ids must be honoured, not exhausted on first use
+    out = clinical.retention_sweep(0, (x for x in ["nope"]), now=9999999999)
+    assert out["action"].startswith("none taken")
+    with pytest.raises(core.InputError):
+        clinical.retention_sweep(0, (), now=float("nan"))

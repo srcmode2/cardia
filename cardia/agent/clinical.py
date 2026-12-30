@@ -247,6 +247,9 @@ def bleeding_checklist(record):
         record = {}  # unknown != absent: all fields unknown
     fields = ("prior_bleed", "uncontrolled_hypertension", "renal_impairment",
               "liver_impairment", "interacting_meds", "alcohol_excess", "fall_risk")
+    _extra = set(record) - set(fields)
+    if _extra:  # a typo'd field must not silently read as unknown
+        raise core.InputError(f"unknown bleeding checklist fields: {sorted(_extra, key=str)}")
     for f in fields:
         v = record.get(f)
         if v is not None and not isinstance(v, bool):
@@ -265,7 +268,10 @@ def referral_v2(patient, recording, meds=None, allergies=None, renal=None,
                      ("renal", renal), ("contraindications", contraindications)):
         if _v is not None:
             core.clean_text(_v, _lbl, 500)
-    def show(label, v): return f"{label}: {v if v else 'UNKNOWN - not recorded'}"
+    def _clean(v):
+        return "".join(ch if 32 <= ord(ch) != 127 else " "
+                       for ch in str(v))[:200]
+    def show(label, v): return f"{label}: {_clean(v) if v else 'UNKNOWN - not recorded'}"
     return "\n".join([
         "CARDIA SCREENING REFERRAL v2 (screening result, not a diagnosis)",
         show("Patient", patient.get("name")), show("Age", patient.get("age")),
@@ -297,15 +303,21 @@ def retention_sweep(retention_days=3650, legal_hold_ids=(), now=None):
         raise core.InputError("retention_days must be a non-negative number")
     if isinstance(legal_hold_ids, (str, bytes)) or legal_hold_ids is None:
         raise core.InputError("legal_hold_ids must be a collection of ids")
-    now = now or time.time()
-    if isinstance(now, bool) or not isinstance(now, (int, float)):
+    if now is None:
+        now = time.time()
+    if isinstance(now, bool) or not isinstance(now, (int, float)) \
+            or now != now or now in (float("inf"), float("-inf")):
         raise core.InputError("now must be epoch seconds")
+    try:
+        _holds = set(legal_hold_ids)  # materialise once: generators exhaust
+    except TypeError:
+        raise core.InputError("legal_hold_ids must be a collection of ids")
     c = core.db()
     cutoff = now - retention_days * 86400
     rows = c.execute("SELECT id FROM recordings WHERE created<?", (cutoff,)).fetchall()
-    eligible = [r["id"] for r in rows if r["id"] not in set(legal_hold_ids)]
+    eligible = [r["id"] for r in rows if r["id"] not in _holds]
     return {"eligible_for_review": eligible, "legal_hold_skipped":
-            [r["id"] for r in rows if r["id"] in set(legal_hold_ids)],
+            [r["id"] for r in rows if r["id"] in _holds],
             "action": "none taken; authorised deletion required"}
 
 def delete_patient_data(patient_id, actor, legal_hold=False):
@@ -392,7 +404,8 @@ EPISODE_TRANSITIONS = {
     "UNREACHABLE": ["FOLLOW_UP_PENDING", "CLOSED"], "FURTHER_TEST_REQUIRED": ["READY_FOR_CAPTURE"],
 }
 def episode_transition(current, nxt):
-    if nxt not in EPISODE_TRANSITIONS.get(current, []):
+    if not isinstance(current, str) or not isinstance(nxt, str) \
+            or nxt not in EPISODE_TRANSITIONS.get(current, []):
         raise core.InputError(f"illegal episode transition {current} -> {nxt}")
     return {"from": current, "to": nxt, "at": time.time()}
 

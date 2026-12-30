@@ -604,3 +604,24 @@ analysis. Cardia reports already separate OOF/external/indeterminate
 annotator/reference detail and demographic fairness remain gaps -
 not clinical validation. Locked thresholds untouched, real data.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh 2800/2850 + referral_v2/bleeding/retention safety; suite 211
+Fresh 2800: Normal 42 low/2 bord/0 high/6 unrd. 2850: Normal
+41/2/0/7. Integrity 0, breaks 0.
+Adversarial probe clinical helpers found leaks, fixed: referral_v2
+patient/age/recording/band interpolated raw (newline line-forging in
+clinical letter); all show() fields cleaned/capped. bleeding_checklist
+silently ignored typo'd/unknown fields (prior_bleeding read as all
+unknown); unknown fields now InputError. episode_transition raised
+TypeError on unhashable current; now InputError. retention_sweep
+consumed legal_hold_ids twice (generator exhausted -> holds lost on
+second pass) and now=0/NaN mishandled; holds materialised once,
+now finite-checked. Regression test added. Suite 211.
+Research check: DECIDE-AI (Vasey et al, BMJ 2022;377:e070904)
+27-item reporting for early small-scale LIVE clinical evaluation:
+clinical utility, safety, human factors, preparation for summative
+trials; distinct from in-silico STARD-AI/TRIPOD-AI and shadow mode.
+Cardia silent-mode design must pre-specify human-factors and safety
+reporting before any live pilot; no live evaluation exists yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
