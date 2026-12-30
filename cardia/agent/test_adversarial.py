@@ -1035,3 +1035,17 @@ def test_clinical_type_leaks():
                lambda: clinical.audit_export(limit=1.5)):
         with _pt.raises(core.InputError):
             fn()
+
+def test_core_reasoning_type_leaks():
+    from agent import core, reasoning
+    import pytest as _pt
+    assert reasoning.differential("x", "high")
+    with _pt.raises(ValueError):
+        reasoning.reason(None, "x", None)
+    assert core.risk_weight("x") == 1.0
+    assert core.risk_weight({"age": "70", "risk": "{}"}) == 2.2
+    for fn in (lambda: core.queue(limit=1.5), lambda: core.queue(offset="x"),
+               lambda: core.sweep(now="tomorrow"),
+               lambda: core.alert_aggregation(per_patient_limit="x")):
+        with _pt.raises(core.InputError):
+            fn()

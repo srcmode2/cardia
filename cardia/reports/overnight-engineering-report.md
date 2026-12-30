@@ -452,3 +452,12 @@ validate_symptoms non-dict AttributeError, anticoagulation assert
 negative/str-legal-hold, limit str/float in duplicate/audit/timeline/
 provenance/unresolved (shared _int_limit). Unknown stays unknown.
 Regression test added. Suite 200. Locked thresholds untouched.
+
+## Batch fresh 1800/1850 + core/reasoning type leaks; suite 201
+Fresh 1800: Normal 38 low/2 bord/1 high/9 unrd, Other 29/4/8 high/9.
+1850: Normal 45/1/1/3, Other 33/8/2 high/7. Integrity 0, breaks 0.
+Probe leaks fixed: differential/reason/risk_weight non-dict crashes
+(risk_weight unknown age now raises weight 2.2, never crashes),
+queue limit float/offset str, sweep now str (silently no-op before),
+alert per_patient_limit str. Regression test added. Suite 201.
+Locked thresholds untouched, real data only.

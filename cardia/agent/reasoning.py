@@ -41,6 +41,8 @@ def cha2ds2_va(age, sex, risk):
 
 def differential(rhy, band):
     """Rank competing explanations from measured rhythm pattern."""
+    if not isinstance(rhy, dict):
+        rhy = {}
     def _f(k):
         v = rhy.get(k, 0)
         return float(v) if type(v) in (int, float) and v == v else 0.0
@@ -82,12 +84,17 @@ def differential(rhy, band):
 
 def reason(patient, analysis, rhy):
     """Full case reasoning: what, why, how sure, what next, what could fool us."""
+    if not isinstance(analysis, dict) or "band" not in analysis:
+        raise ValueError("analysis must be an object with a band")
     band = analysis["band"]
     risk = {}
     age = sex = None
     if patient:
-        age, sex = patient.get("age"), patient.get("sex")
-        r = patient.get("risk")
+        try:
+            age, sex = patient.get("age"), patient.get("sex")
+            r = patient.get("risk")
+        except AttributeError:
+            age = sex = r = None
         risk = json.loads(r) if isinstance(r, str) else (r or {})
     out = {"band": band, "differential": differential(rhy, band) if rhy else [],
            "rhythm_flags": rhythm_flags(rhy, band) if rhy else [],

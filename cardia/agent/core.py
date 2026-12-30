@@ -269,14 +269,24 @@ def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='defa
 def risk_weight(patient):
     """Stroke-risk context raises queue priority (CHA2DS2-VA style factors)."""
     if not patient: return 1.0
-    risk = json.loads(patient["risk"] or "{}")
+    try:
+        raw_risk, age = patient["risk"], patient["age"]
+    except (TypeError, KeyError, IndexError):
+        return 1.0
+    try:
+        risk = json.loads(raw_risk or "{}") if isinstance(raw_risk, str) else (raw_risk or {})
+    except ValueError:
+        risk = {}
+    if not isinstance(risk, dict): risk = {}
+    if isinstance(age, bool) or not isinstance(age, (int, float)):
+        age = None  # unknown age raises weight below, never crashes
     w = 1.0
-    if (patient["age"] or 0) >= 75: w += 1.0
-    elif (patient["age"] or 0) >= 65: w += 0.5
+    if (age or 0) >= 75: w += 1.0
+    elif (age or 0) >= 65: w += 0.5
     for k in ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular"):
         if risk.get(k): w += 0.4 if k != "prior_stroke" else 1.0
         elif k not in risk: w += 0.2  # unknown is not zero-risk
-    if patient["age"] is None: w += 0.2
+    if age is None: w += 0.2
     # Round: sequential 0.2 additions give 1.9999999999999998 for five
     # unknown factors, silently missing the >=2.0 repeat threshold.
     return round(w, 10)
@@ -654,7 +664,9 @@ def _task(c, rid, pid, kind, prio, due, detail):
 
 def queue(limit=100, offset=0, tenant_id=None):
     """Danger-ordered work queue: priority desc, due asc. Not arrival order."""
-    limit = min(max(int(limit), 1), 500); offset = max(int(offset), 0)
+    if type(limit) is not int or type(offset) is not int:
+        raise InputError("limit/offset must be integers")
+    limit = min(max(limit, 1), 500); offset = max(offset, 0)
     c = db()
     rows = c.execute("""SELECT t.*, p.name patient_name, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
@@ -809,6 +821,8 @@ def sweep(now=None, tenant_id=None):
     tenant_id=None is the system scheduler (all tenants); the API passes
     the caller's tenant so one clinic's admin cannot escalate or even
     see another clinic's overdue tasks."""
+    if now is not None and (isinstance(now, bool) or not isinstance(now, (int, float))):
+        raise InputError("now must be epoch seconds")
     now = now or time.time(); c = db(); escalated = []
     c.execute("BEGIN IMMEDIATE")  # concurrent sweeps: one escalates
     q = "SELECT * FROM tasks WHERE state='open' AND due<?"
@@ -929,6 +943,8 @@ def alert_aggregation(tenant_id=None, per_patient_limit=100):
     """Programme view: per-patient windows/alerts + concentration shares.
     MIT-BIH: 23/41 non-AF records had >=1 high window, 11/41 >=5 — this
     view makes that flood visible before it reaches the queue."""
+    if type(per_patient_limit) is not int:
+        raise InputError("per_patient_limit must be an integer")
     rows = _alert_rows(tenant_id=tenant_id)
     by_patient = {}
     for r in rows:
