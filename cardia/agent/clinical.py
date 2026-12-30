@@ -276,8 +276,17 @@ def acknowledge_task(task_id, actor):
     if not t: raise ValueError("unknown task")
     if t["state"] != "open":
         raise core.InputError(f"task is {t['state']}; only open tasks can be acknowledged")
+    if t["acknowledged_by"]:
+        # first acknowledgement stands; repeats are replay, not new audit spam
+        return {"task_id": task_id, "acknowledged_by": t["acknowledged_by"],
+                "acknowledged_at": t["acknowledged_at"], "kind": t["kind"],
+                "idempotent_replay": True}
+    now = time.time()
+    c.execute("UPDATE tasks SET acknowledged_by=?, acknowledged_at=? WHERE id=? AND acknowledged_by IS NULL",
+              (actor, now, task_id))
     core.audit(c, actor, "task_acknowledged", task_id, t["kind"]); c.commit()
-    return {"task_id": task_id, "acknowledged_by": actor, "kind": t["kind"]}
+    return {"task_id": task_id, "acknowledged_by": actor,
+            "acknowledged_at": now, "kind": t["kind"]}
 
 EPISODE_TRANSITIONS = {
     "CREATED": ["CONSENT_PENDING", "ELIGIBILITY_PENDING", "CANCELLED"],

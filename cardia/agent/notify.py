@@ -44,6 +44,15 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
                  WHERE state='sending' AND updated<?""", (time.time()-600,))
     c.commit()
     limit = max(1, min(int(limit), 500))
+    # consent rechecked at dispatch: withdrawal after queueing must
+    # never send, even if cancellation raced the dispatcher
+    c.execute("""UPDATE notifications SET state='cancelled_consent'
+                 WHERE tenant_id=? AND state IN
+                   ('queued_no_provider','failed_retry_pending')
+                   AND patient_id IN (SELECT id FROM patients
+                     WHERE COALESCE(consent_status,'unknown')!='granted')""",
+              (tenant_id,))
+    c.commit()
     rows = c.execute(
         """SELECT n.*, p.phone FROM notifications n
            JOIN patients p ON p.id=n.patient_id

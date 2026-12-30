@@ -95,6 +95,8 @@ def db():
                             ("inference_provenance", "lead_config", "TEXT"),
                             ("tasks", "tenant_id", "TEXT DEFAULT 'default'"),
                             ("tasks", "escalated_tier", "INT DEFAULT 0"),
+                            ("tasks", "acknowledged_by", "TEXT"),
+                            ("tasks", "acknowledged_at", "REAL"),
                             ("audit", "tenant_id", "TEXT DEFAULT 'default'"),
                             ("audit", "prev_hash", "TEXT"),
                             ("audit", "entry_hash", "TEXT")]:

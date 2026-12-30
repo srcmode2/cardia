@@ -172,7 +172,7 @@ def test_delete_patient_data_leaves_no_orphans():
 
 def test_notification_dispatch_no_provider_is_honest_noop():
     from agent import notify
-    p = core.add_patient("Notify Test", phone="+254700000001")
+    p = core.add_patient("Notify Test", phone="+254700000001", consent_status="granted", consent_version="v1")
     n = clinical.queue_notification(p, "appointment_reminder", when="tomorrow", clinic="Clinic", ref="R1")
     out = notify.dispatch_outbox()
     assert n["notification_id"] in {s["notification_id"] for s in out["skipped_no_provider"]}
@@ -188,7 +188,7 @@ def test_notification_dispatch_provider_success_and_failure():
             self.calls.append((channel, destination))
             if self.fail: raise RuntimeError("provider down")
             return "msg-123"
-    p = core.add_patient("Notify Two", phone="+254700000002")
+    p = core.add_patient("Notify Two", phone="+254700000002", consent_status="granted", consent_version="v1")
     n = clinical.queue_notification(p, "appointment_reminder", when="tomorrow", clinic="Clinic", ref="R1")
     notify.register_provider("sms", StubProvider())
     try:

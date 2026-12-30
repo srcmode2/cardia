@@ -745,3 +745,30 @@ def test_audit_log_injection_neutralised():
     row = c.execute("SELECT actor,action,detail FROM audit ORDER BY id DESC LIMIT 1").fetchone()
     assert all(ord(ch) >= 32 and ord(ch) != 127
                for f in row for ch in (f or ""))
+
+def test_acknowledge_stored_idempotent_visible_in_queue():
+    pid = _patient()
+    clinical.ingest_with_safety(pid, AFIB, 300)
+    q = core.queue()
+    t = q[0]
+    a1 = clinical.acknowledge_task(t["id"], "dr-a")
+    a2 = clinical.acknowledge_task(t["id"], "dr-b")
+    assert a1["acknowledged_by"] == "dr-a" and a2["acknowledged_by"] == "dr-a"
+    assert a2["idempotent_replay"] is True
+    row = [x for x in core.queue() if x["id"] == t["id"]][0]
+    assert row["acknowledged_by"] == "dr-a" and row["acknowledged_at"]
+    c = core.db()
+    n = c.execute("SELECT COUNT(*) FROM audit WHERE action='task_acknowledged' AND entity=?",
+                  (t["id"],)).fetchone()[0]
+    assert n == 1
+
+def test_notification_requires_granted_consent():
+    pid = core.add_patient("No Consent Notify", age=70)
+    with pytest.raises(core.InputError):
+        clinical.queue_notification(pid, "appointment_reminder", when="tomorrow", clinic="Clinic")
+    clinical.set_consent(pid, "granted", "v1", "nurse")
+    n = clinical.queue_notification(pid, "appointment_reminder", when="tomorrow", clinic="Clinic")
+    assert n["state"] == "queued_no_provider"
+    clinical.set_consent(pid, "withdrawn", "v1", "nurse")
+    with pytest.raises(core.InputError):
+        clinical.queue_notification(pid, "appointment_reminder", when="friday", clinic="Clinic")
