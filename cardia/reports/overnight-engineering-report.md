@@ -61,3 +61,10 @@ over vendor parsers. Success metric = whole pathway, not detection.
 Tests: 55 passed. Thresholds untouched. No diagnosis/treatment autonomy.
 Register statuses unchanged: remaining PARTIAL/BLOCKED need external
 inputs (samples, Postgres/Docker execution, clinical owner, approvals).
+
+## Batches 7-12
+Audit tenant stamping (b76a19a), notification outbox (ebebc7f),
+acquisition taxonomy (b8a95ac), real-data regression (3d80a40),
+integrity verifier (21e9178), integrity doc. Tests: 59 passed.
+Morning handover due 07:00 Asia/Dubai 2026-12-31 via hourly cron;
+this subagent run reports batches to parent for relay.
