@@ -649,3 +649,10 @@ def test_control_chars_and_bool_samples_rejected():
         core.ingest(pid, [True] + sig[1:], 300)
     with pytest.raises(core.InputError):
         core.ingest(pid, sig, 300, source="dev\nFAKE")
+
+def test_research_not_in_unresolved_or_disagreement():
+    pid = _patient()
+    clinical.ingest_with_safety(pid, AFIB, 300, environment="research")
+    assert clinical.unresolved_findings()["count"] == 0
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    assert clinical.unresolved_findings()["count"] == 1

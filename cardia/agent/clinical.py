@@ -353,7 +353,7 @@ def unresolved_findings(tenant_id="default", now=None):
         (SELECT COUNT(*) FROM tasks t WHERE t.recording_id=r.id AND t.state='open') open_tasks,
         (SELECT MIN(t.due) FROM tasks t WHERE t.recording_id=r.id AND t.state='open') earliest_due
         FROM recordings r LEFT JOIN outcomes o ON o.recording_id=r.id
-        WHERE r.tenant_id=? AND r.state NOT IN ('closed_routine','closed_not_afib','in_care')
+        WHERE r.tenant_id=? AND COALESCE(r.environment,'clinical')='clinical' AND r.state NOT IN ('closed_routine','closed_not_afib','in_care')
         ORDER BY r.created""", (tenant_id,)).fetchall()
     out = []
     for r in rows:
@@ -369,7 +369,8 @@ def disagreement_report(tenant_id="default"):
     c = core.db()
     rows = c.execute("""SELECT r.band, o.clinician_label, COUNT(*) n
         FROM recordings r JOIN outcomes o ON o.recording_id=r.id
-        WHERE r.tenant_id=? GROUP BY r.band, o.clinician_label""", (tenant_id,)).fetchall()
+        WHERE r.tenant_id=? AND COALESCE(r.environment,'clinical')='clinical'
+        GROUP BY r.band, o.clinician_label""", (tenant_id,)).fetchall()
     matrix = {}
     for r in rows: matrix.setdefault(r["band"], {})[r["clinician_label"]] = r["n"]
     def rate(band, label):

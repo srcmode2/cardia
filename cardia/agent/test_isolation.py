@@ -22,7 +22,7 @@ def test_isolation_c_pollutes_globals():
     os.environ["CARDIA_DB"] = "/tmp/leaked-should-not-persist.db"
     api.KEYS["leaked"] = ("admin", "root", "default")
     api._hits["leaked"].append(0)
-    notify.register_provider("sms", object())
+    notify.register_provider("sms", type("P", (), {"send": lambda s, *a: None})())
     core._PHI_KEY = "leaked"
 
 def test_isolation_d_globals_restored():
