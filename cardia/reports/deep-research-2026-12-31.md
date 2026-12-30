@@ -248,3 +248,46 @@ closed-loop follow-up, measured accuracy/coverage, honest PPV.
 Not defensible: mass screening benefit, autonomous diagnosis/treatment,
 clinical validation, regulatory readiness, willingness to pay. Next
 breakthrough consistency/traceability/operational safety, not AI features.
+
+## Addendum: detailed lane findings
+
+### Kenya specifics
+PPB guideline face Feb 2026 Rev0; 16 Apr 2026 portal publication secondary.
+Conditional category: diagnose serious=III, drive critical=III, inform
+serious=II, diagnose critical=IV in play. Proposed fees local CatIII $1,000
+foreign $2,000 + admin; confirm. Ten dossier sets incl clinical evidence
+sens/spec/PPV/NPV in intended Kenyan population, Essential Principles,
+labelling/version, V&V tested=registered version, cybersecurity, GMLP.
+Locked model simpler than continuous learning; intended-use change = new
+application.
+DHA Reg37(1): facility shall not use uncertified solution. Reg38 HMIS4 +
+self-attestation + ODPC + DPIA + security/backup policies + cyber assessment.
+Certificate 2y. Fees vendor KES20k, testing mHealth 50k/outpatient 100k/
+telemedicine 250k bucket unverified. Reg12 MFA/RBAC/encryption/audit all
+actions tamper-proof retained ≥20y quarterly review. Breach DHA 48h HMIS1,
+corrective 72h after; ODPC processor→controller 48h, controller→Commissioner
+72h real risk. DPIA §31, 60-day pre-processing submission secondary-verified
+— critical path. Kenya Core v1.0.0 Active 2026-10-02 primary, KPS draft
+0.1.0 not normative. Intended-use lock + PPB/DHA written classification first.
+
+### LMIC economics specifics
+LMIC meta 37 reports: confirmed AF 1.24%, newly detected 0.95%, prediction
+interval 0.08-9.97%; confirmation completion 57.5-61.8%, anticoagulation
+coverage eligible 22.8%. Sri Lanka n=10,000 ≥50: targeted 47 cases $1,496
+($31.83/new case derived) vs systematic 48 $2,123, systematic vs targeted
+$628/additional case — targeted wins. Nigeria model $1.60/screened,
+$1,363/QALY warfarin vs $12,587 NOAC, modelled not measured. VITAL-AF
+screening new AF 1.72% vs 1.59% NS. BASEL intention-to-diagnose AliveCor
+79/69 vs 95/96 excluding inconclusive — denominator honesty decisive.
+Kill criteria proposed: ITD sens<85/spec<90, inconclusive>10% after repeat,
+PPV<50% at real prevalence, confirmed yield<0.5% targeted, confirmation
+<70%, treatment initiation<50% eligible, cost/confirmed >>$32 benchmark
+without offset, no buyer for cascade.
+
+### Standards gaps ranked
+Intended use/reference/analysis unit definition; no prospective DECIDE-AI
+live evaluation; AFDB 44-unit precision/representativeness; quality-gate
+denominator reporting; fairness/subgroup absent; OOF leakage audit reporting;
+calibration/output meaning; human factors untested; ISO14971 file not
+evidenced; IEC62304/ISO13485 maturity unknown. STARD-AI primary now,
+TRIPOD+AI if probability claims, DECIDE-AI to design live study.
