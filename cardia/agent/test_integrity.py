@@ -54,3 +54,45 @@ def test_borderline_repeat_schedule_reconciled(pid):
     assert dues == [2, 4], dues
     assert all(f"day +{d}" in t["detail"] for t, d in zip(
         sorted(repeats, key=lambda x: x["due"]), [2, 4]))
+
+def test_urgent_symptom_overrides_low_score_priority(pid):
+    r = clinical.ingest_with_safety(pid, load("A00001"), 300, symptoms={"syncope": True})
+    tasks = [t for t in core.queue(limit=500) if t["recording_id"] == r["recording_id"]]
+    urgent = [t for t in tasks if t["kind"] == "urgent_symptom_review"]
+    assert urgent and urgent[0]["priority"] >= 10.0
+    assert r["band"] == "low"  # score did not suppress escalation
+
+def test_incomplete_cha_never_zero_and_unknown_risk_raises_priority():
+    from agent.reasoning import cha2ds2_vasc
+    out = cha2ds2_vasc(None, None, {})
+    assert out["status"] == "incomplete" and out["score"] is None and out["missing_inputs"]
+    p_unknown = core.add_patient("Unknown Risk", age=None, risk={})
+    p_known_low = core.add_patient("Known Low", age=50, risk={
+        "hypertension": False, "diabetes": False, "prior_stroke": False,
+        "heart_failure": False, "vascular": False})
+    c = core.db()
+    wu = core.risk_weight(c.execute("SELECT * FROM patients WHERE id=?", (p_unknown,)).fetchone())
+    wk = core.risk_weight(c.execute("SELECT * FROM patients WHERE id=?", (p_known_low,)).fetchone())
+    assert wu > wk, (wu, wk)
+
+def test_duplicate_ingest_no_duplicate_tasks(pid):
+    key = "dup-test-" + str(time.time())
+    r1 = clinical.ingest_with_safety(pid, load("A00004"), 300, idempotency_key=key,
+                                     symptoms={"chest_pain": True})
+    n1 = len([t for t in core.queue(limit=500) if t["recording_id"] == r1["recording_id"]])
+    r2 = clinical.ingest_with_safety(pid, load("A00004"), 300, idempotency_key=key,
+                                     symptoms={"chest_pain": True})
+    assert r2.get("idempotent_replay") and r2["recording_id"] == r1["recording_id"]
+    n2 = len([t for t in core.queue(limit=500) if t["recording_id"] == r1["recording_id"]])
+    assert n1 == n2 and n1 >= 1
+
+def test_failed_notification_never_closes_tasks(pid):
+    r = clinical.ingest_with_safety(pid, load("A00004"), 300, symptoms={"chest_pain": True})
+    before = len([t for t in core.queue(limit=500) if t["recording_id"] == r["recording_id"]])
+    n = clinical.queue_notification(pid, "result_ready", clinic="Clinic", ref="R9")
+    out = None
+    for _ in range(3):
+        out = clinical.notification_failed(n["notification_id"], "provider timeout")
+    assert out["state"] == "failed_escalated" and out["attempts"] == 3
+    after = len([t for t in core.queue(limit=500) if t["recording_id"] == r["recording_id"]])
+    assert after == before >= 1

@@ -442,3 +442,27 @@ def classify_acquisition(samples, fs, band=None):
                 "score_allowed": True, **meta}
     return {"class": "valid", "action": "screening band applies",
             "score_allowed": True, **meta}
+
+def notification_failed(notification_id, error, actor="system"):
+    """Failed delivery never closes clinical work. Retry-bounded, then
+    escalates visibly; linked open tasks stay open."""
+    c = core.db()
+    c.execute("""CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY,
+        patient_id TEXT, tenant_id TEXT, channel TEXT, template TEXT,
+        body TEXT, state TEXT, created REAL, updated REAL)""")
+    cols = {r[1] for r in c.execute("PRAGMA table_info(notifications)")}
+    if "attempts" not in cols:
+        c.execute("ALTER TABLE notifications ADD COLUMN attempts INT DEFAULT 0")
+    n = c.execute("SELECT * FROM notifications WHERE id=?", (notification_id,)).fetchone()
+    if not n: raise ValueError("unknown notification")
+    attempts = (n["attempts"] or 0) + 1
+    state = "failed_escalated" if attempts >= 3 else "failed_retry_pending"
+    c.execute("UPDATE notifications SET state=?, attempts=?, updated=? WHERE id=?",
+              (state, attempts, time.time(), notification_id))
+    core.audit(c, actor, "notification_failed", notification_id, f"{state}: {error}"[:200])
+    c.commit()
+    open_tasks = c.execute("SELECT COUNT(*) n FROM tasks WHERE patient_id=? AND state='open'",
+                           (n["patient_id"],)).fetchone()["n"]
+    return {"notification_id": notification_id, "state": state, "attempts": attempts,
+            "open_tasks_unchanged": open_tasks,
+            "note": "clinical tasks are not closed by notification failure"}
