@@ -151,3 +151,13 @@ Real races found by probing, fixed, regression-tested:
   caught by consent-release test, fixed incl. release-hold/reopen).
 - Pagination/ingest bounds/sweep idempotence/held-decision locked as tests.
 Suite 139+ passed. Locked thresholds untouched.
+
+## Continuation batch 2026-12-31 (141 tests)
+- Fixed clinician_decision UnboundLocalError on bad label (rollback before
+  connection); research urgent-symptom rejection now asserted in test.
+- Full suite 141 passed solo.
+- Fresh real-data batch offset 250-300/class (n=184; noisy exhausted at 34):
+  Normal 46 low/4 unreadable/0 high; AFib 43 high/7 unreadable/0 missed;
+  Other 6 high/11 borderline/26 low/7 unreadable; Noisy 34/34 unreadable.
+  Integrity issues 0, audit chain breaks 0. Locked thresholds.
+Register 30 PASS / 17 PARTIAL / 3 BLOCKED unchanged honestly.
