@@ -1,0 +1,56 @@
+{
+  "dataset": "DCASE 2020 Task 2 dev (MIMII fan/pump), Zenodo 3678171, CC BY-NC-SA 4.0, evaluation only",
+  "protocol": "Unsupervised: baseline from train normal clips of same machine id; AUC on test normal vs anomaly",
+  "engine": "Resona fused verdict: 50% log-mel/physics centre+kNN distance + 50% CLAP embedding kNN distance (k=3), each normalised by baseline leave-one-out median. No training on this data.",
+  "results": [
+    {
+      "machine": "fan",
+      "machine_id": "00",
+      "auc": 0.5911,
+      "baseline_clips": 40,
+      "test_normal": 30,
+      "test_anomaly": 30,
+      "median_distance_normal": 0.979,
+      "median_distance_anomaly": 1.267,
+      "physics_auc": 0.5878,
+      "clap_auc": 0.5578
+    },
+    {
+      "machine": "fan",
+      "machine_id": "02",
+      "auc": 0.5689,
+      "baseline_clips": 40,
+      "test_normal": 30,
+      "test_anomaly": 30,
+      "median_distance_normal": 0.955,
+      "median_distance_anomaly": 1.009,
+      "physics_auc": 0.64,
+      "clap_auc": 0.5
+    },
+    {
+      "machine": "pump",
+      "machine_id": "00",
+      "auc": 0.9233,
+      "baseline_clips": 40,
+      "test_normal": 30,
+      "test_anomaly": 30,
+      "median_distance_normal": 1.174,
+      "median_distance_anomaly": 2.434,
+      "physics_auc": 0.9122,
+      "clap_auc": 0.8333
+    },
+    {
+      "machine": "pump",
+      "machine_id": "02",
+      "auc": 0.8344,
+      "baseline_clips": 40,
+      "test_normal": 30,
+      "test_anomaly": 30,
+      "median_distance_normal": 0.951,
+      "median_distance_anomaly": 1.555,
+      "physics_auc": 0.52,
+      "clap_auc": 0.9111
+    }
+  ],
+  "mean_auc": 0.7294
+}

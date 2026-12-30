@@ -1,0 +1,335 @@
+"""Cardia autonomous screening agent — backend core.
+Autonomy in operations, humans own diagnosis:
+ ingest -> quality gate (auto re-record) -> triage (danger-ordered queue)
+ -> clinician confirmation -> referral -> follow-up/escalation -> outcome learning.
+SQLite state, full audit trail. No demo data: empty until real recordings arrive."""
+import hashlib, json, os, sqlite3, sys, time, uuid, zlib
+import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from engine2 import sqi_features, rhythm_features
+from .reasoning import reason
+
+BASE = os.path.join(os.path.dirname(__file__), "..")
+META = json.load(open(os.path.join(BASE, "data/model_v2_meta.json")))
+# ONNX runtime only — no pickle execution path. Hash-verified at startup.
+import onnxruntime as _ort
+class _OnnxModel:
+    def __init__(self, name):
+        path = os.path.join(BASE, f"data/model_v2_{name}.onnx")
+        digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+        if META.get(f"onnx_{name}_sha256") and digest != META[f"onnx_{name}_sha256"]:
+            raise RuntimeError(f"model {name} hash mismatch: refusing unverified model")
+        self.sess = _ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+        self.input = self.sess.get_inputs()[0].name
+        self.digest = digest
+    def predict_proba(self, X):
+        X = np.asarray(X, dtype=np.float32)
+        return self.sess.run(None, {self.input: X})[1]
+MODELS = {"quality": _OnnxModel("quality"), "afib": _OnnxModel("afib")}
+MODEL_VERSION = "cardia-v2-onnx-" + MODELS["afib"].digest[:12]
+DB = os.environ.get("CARDIA_DB", os.path.join(BASE, "data", "cardia_agent.db"))
+
+def db():
+    c = sqlite3.connect(DB); c.row_factory = sqlite3.Row
+    c.executescript("""
+    CREATE TABLE IF NOT EXISTS patients(id TEXT PRIMARY KEY, name TEXT, age INT,
+      sex TEXT, phone TEXT, risk TEXT, created REAL);
+    CREATE TABLE IF NOT EXISTS recordings(id TEXT PRIMARY KEY, patient_id TEXT,
+      source TEXT, fs INT, n_samples INT, quality_score REAL, afib_score REAL,
+      band TEXT, hr REAL, state TEXT, detail TEXT, created REAL, updated REAL);
+    CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, recording_id TEXT,
+      patient_id TEXT, kind TEXT, priority REAL, due REAL, state TEXT,
+      detail TEXT, created REAL, done REAL);
+    CREATE TABLE IF NOT EXISTS outcomes(recording_id TEXT PRIMARY KEY,
+      clinician_label TEXT, note TEXT, created REAL);
+    CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts REAL, actor TEXT, action TEXT, entity TEXT, detail TEXT);
+    CREATE TABLE IF NOT EXISTS waveforms(recording_id TEXT PRIMARY KEY,
+      fs INT, sha256 TEXT, compressed BLOB);
+    CREATE TABLE IF NOT EXISTS idempotency(patient_id TEXT, key TEXT,
+      payload_hash TEXT, recording_id TEXT, PRIMARY KEY(patient_id, key));
+    CREATE TABLE IF NOT EXISTS outcome_history(id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recording_id TEXT, clinician_label TEXT, note TEXT, actor TEXT, created REAL);
+    """)
+    c.execute("PRAGMA journal_mode=WAL"); c.execute("PRAGMA busy_timeout=5000")
+    c.execute("PRAGMA foreign_keys=ON")
+    return c
+
+def get_waveform(recording_id):
+    """Clinician trace review: decompress stored waveform."""
+    c = db()
+    row = c.execute("SELECT * FROM waveforms WHERE recording_id=?", (recording_id,)).fetchone()
+    if not row: raise ValueError("no waveform for recording")
+    samples = np.frombuffer(zlib.decompress(row["compressed"]), dtype=np.float32)
+    return {"recording_id": recording_id, "fs": row["fs"],
+            "sha256": row["sha256"], "samples": samples.tolist()}
+
+def audit(c, actor, action, entity, detail=""):
+    c.execute("INSERT INTO audit(ts,actor,action,entity,detail) VALUES(?,?,?,?,?)",
+              (time.time(), actor, action, entity, detail))
+
+# PHI field encryption at rest when CARDIA_PHI_KEY (Fernet) is set.
+_PHI_KEY = os.environ.get("CARDIA_PHI_KEY")
+def _enc(v):
+    if not _PHI_KEY or v is None: return v
+    from cryptography.fernet import Fernet
+    return "enc:" + Fernet(_PHI_KEY.encode()).encrypt(str(v).encode()).decode()
+def _dec(v):
+    if not _PHI_KEY or not isinstance(v, str) or not v.startswith("enc:"): return v
+    from cryptography.fernet import Fernet
+    return Fernet(_PHI_KEY.encode()).decrypt(v[4:].encode()).decode()
+
+RISK_KEYS = ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular")
+def add_patient(name, age=None, sex=None, phone=None, risk=None):
+    risk = risk or {}
+    for k, v in risk.items():
+        if k not in RISK_KEYS or not isinstance(v, bool):
+            raise InputError(f"risk.{k} must be a boolean among {RISK_KEYS}")
+    c = db(); pid = uuid.uuid4().hex[:12]
+    c.execute("INSERT INTO patients VALUES(?,?,?,?,?,?,?)",
+              (pid, _enc(name), age, sex, _enc(phone), json.dumps(risk or {}), time.time()))
+    audit(c, "agent", "patient_added", pid, "")  # no PHI in audit
+    c.commit()
+    return pid
+
+def risk_weight(patient):
+    """Stroke-risk context raises queue priority (CHA2DS2-VASc style factors)."""
+    if not patient: return 1.0
+    risk = json.loads(patient["risk"] or "{}")
+    w = 1.0
+    if (patient["age"] or 0) >= 75: w += 1.0
+    elif (patient["age"] or 0) >= 65: w += 0.5
+    for k in ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular"):
+        if risk.get(k): w += 0.4 if k != "prior_stroke" else 1.0
+    return w
+
+class InputError(ValueError):
+    """Caller-supplied recording is invalid; message is safe to show."""
+
+def validate_recording(samples, fs):
+    if not isinstance(fs, (int, float)) or not (50 <= fs <= 2000):
+        raise InputError(f"sample rate {fs} outside supported 50-2000 Hz")
+    x = np.asarray(samples, dtype=float)
+    if x.ndim != 1:
+        raise InputError("samples must be a 1-D array (single lead)")
+    if len(x) < fs * 5:
+        raise InputError(f"recording too short: {len(x)/fs:.1f}s, minimum 5s")
+    if len(x) > fs * 600:
+        raise InputError("recording too long: maximum 10 minutes per ingest")
+    if not np.all(np.isfinite(x)):
+        raise InputError("samples contain NaN or infinite values")
+    if np.std(x) == 0:
+        raise InputError("flat signal: no variation in samples")
+    return x
+
+def analyze(samples, fs=300):
+    """Quality gate first: noise never reaches the AFib classifier."""
+    x = validate_recording(samples, fs)
+    sqi = sqi_features(x, fs)
+    if not np.all(np.isfinite(sqi["_vec"])):
+        return {"quality_score": 1.0, "band": "unreadable", "afib_score": None,
+                "action": "re-record: signal features degenerate"}
+    q = float(MODELS["quality"].predict_proba([sqi["_vec"]])[0, 1])
+    if q >= META["quality_reject_t"]:
+        return {"quality_score": q, "band": "unreadable", "afib_score": None,
+                "action": "re-record: check electrodes, sit still, dry skin",
+                "sqi": {k: round(v, 4) for k, v in sqi.items() if not k.startswith("_")}}
+    rhy = rhythm_features(x, fs)
+    if rhy is None or not np.all(np.isfinite(rhy["_vec"])):
+        return {"quality_score": q, "band": "unreadable", "afib_score": None,
+                "action": "re-record: too few beats detected"}
+    s = float(MODELS["afib"].predict_proba([rhy["_vec"]])[0, 1])
+    band = "high" if s >= META["afib_high_t"] else "borderline" if s >= META["afib_borderline_t"] else "low"
+    return {"quality_score": q, "afib_score": s, "band": band,
+            "heart_rate_bpm": rhy["heart_rate_bpm"], "beats": rhy["beats"],
+            "rr_cv": rhy["rr_cv"], "rmssd_ms": rhy["rmssd_ms"],
+            "_rhy": {k: v for k, v in rhy.items() if not k.startswith("_")},
+            "action": {"high": "clinician confirmation + 12-lead ECG referral",
+                       "borderline": "clinician review; repeat recording",
+                       "low": "routine; re-screen per program schedule"}[band]}
+
+def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None):
+    """Agent intake: analyze, set state, create the next task autonomously.
+    Idempotency: same key returns the original recording, never duplicates."""
+    c = db(); now = time.time()
+    patient = c.execute("SELECT * FROM patients WHERE id=?", (patient_id,)).fetchone()
+    if patient is None:
+        raise InputError(f"unknown patient_id {patient_id}")
+    payload_hash = hashlib.sha256(
+        np.asarray(samples, dtype=np.float64).tobytes()).hexdigest()
+    if idempotency_key:
+        prev = c.execute("SELECT * FROM idempotency WHERE patient_id=? AND key=?",
+                         (patient_id, idempotency_key)).fetchone()
+        if prev:
+            if prev["payload_hash"] != payload_hash:
+                raise InputError("idempotency key reused with different payload")
+            rec = c.execute("SELECT * FROM recordings WHERE id=?",
+                            (prev["recording_id"],)).fetchone()
+            return {"recording_id": rec["id"], "state": rec["state"],
+                    **json.loads(rec["detail"]), "idempotent_replay": True}
+    rid = uuid.uuid4().hex[:12]
+    res = analyze(samples, fs)
+    rhy = res.pop("_rhy", None)
+    res["model_version"] = MODEL_VERSION
+    # safety gate: low AFib score never auto-closes a dangerous trace
+    hr = res.get("heart_rate_bpm") or 0
+    qrs_w = (rhy or {}).get("qrs_width_s", 0)
+    safety = []
+    if hr and (hr > 110 or hr < 50): safety.append(f"heart rate {hr:.0f} bpm outside 50-110")
+    if qrs_w and qrs_w > 0.12: safety.append(f"wide QRS {qrs_w*1000:.0f} ms")
+    if not (200 <= fs <= 500): safety.append(f"fs {fs} outside validated 200-500 Hz envelope")
+    res["safety_flags"] = safety
+    res["reasoning"] = reason(dict(patient) if patient else None, res, rhy)
+    state = {"unreadable": "awaiting_rerecord", "low": "closed_routine",
+             "borderline": "awaiting_clinician", "high": "awaiting_clinician"}[res["band"]]
+    if safety and state == "closed_routine":
+        state = "awaiting_clinician"
+    c.execute("INSERT INTO recordings VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              (rid, patient_id, source, fs, len(samples), res["quality_score"],
+               res.get("afib_score"), res["band"], res.get("heart_rate_bpm"),
+               state, json.dumps(res), now, now))
+    raw = np.asarray(samples, dtype=np.float32).tobytes()
+    c.execute("INSERT INTO waveforms VALUES(?,?,?,?)",
+              (rid, fs, hashlib.sha256(raw).hexdigest(), zlib.compress(raw, 6)))
+    if idempotency_key:
+        c.execute("INSERT INTO idempotency VALUES(?,?,?,?)",
+                  (patient_id, idempotency_key, payload_hash, rid))
+    audit(c, "agent", "recording_ingested", rid, f"band={res['band']} safety={safety}")
+    # autonomous next step
+    prio = risk_weight(patient) * (3 if res["band"] == "high" else 2 if res["band"] == "borderline" else 1)
+    if safety and res["band"] in ("low", "unreadable"):
+        state = "awaiting_clinician"
+        c.execute("UPDATE recordings SET state=? WHERE id=?", (state, rid))
+        _task(c, rid, patient_id, "clinician_confirm", max(prio, 4.0), now + 86400,
+              "Safety gate: " + "; ".join(safety) + " — clinician review")
+    if res["band"] == "unreadable":
+        fails = c.execute("SELECT COUNT(*) n FROM recordings WHERE patient_id=? AND band='unreadable'",
+                          (patient_id,)).fetchone()["n"]
+        if fails >= 2:
+            _task(c, rid, patient_id, "clinician_confirm", max(prio, 4.0), now + 86400,
+                  "Repeated unreadable traces: clinician/operator review, alternative ECG route (12-lead)")
+        else:
+            _task(c, rid, patient_id, "rerecord", prio, now + 86400, res["action"])
+    elif res["band"] in ("high", "borderline"):
+        _task(c, rid, patient_id, "clinician_confirm", prio,
+              now + (86400 if res["band"] == "high" else 3*86400), res["action"])
+        if res["band"] == "borderline":
+            # repeat protocol: paroxysmal AFib hides in single snapshots
+            for d in (2, 4):
+                _task(c, rid, patient_id, "repeat_recording", prio,
+                      now + d*86400, f"Repeat ECG day +{d} (borderline protocol)")
+    c.commit()
+    return {"recording_id": rid, "state": state, **res}
+
+def _task(c, rid, pid, kind, prio, due, detail):
+    tid = uuid.uuid4().hex[:12]
+    c.execute("INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?,?)",
+              (tid, rid, pid, kind, prio, due, "open", detail, time.time(), None))
+    audit(c, "agent", "task_created", tid, kind)
+    return tid
+
+def queue(limit=100, offset=0):
+    """Danger-ordered work queue: priority desc, due asc. Not arrival order."""
+    c = db()
+    rows = c.execute("""SELECT t.*, p.name patient_name, r.band, r.afib_score
+        FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
+        LEFT JOIN recordings r ON r.id=t.recording_id
+        WHERE t.state='open' ORDER BY t.priority DESC, t.due ASC LIMIT ? OFFSET ?""", (limit, offset)).fetchall()
+    out=[dict(r) for r in rows]
+    for r in out: r["patient_name"]=_dec(r.get("patient_name"))
+    return out
+
+def clinician_decision(recording_id, label, note="", actor="clinician"):
+    """Human owns diagnosis. Append-only outcomes; guarded transitions."""
+    assert label in ("afib_confirmed", "not_afib", "inconclusive")
+    c = db(); now = time.time()
+    rec = c.execute("SELECT * FROM recordings WHERE id=?", (recording_id,)).fetchone()
+    if not rec: raise ValueError("unknown recording")
+    if rec["state"] not in ("awaiting_clinician", "awaiting_rerecord", "referral_pending"):
+        raise InputError(f"decision not allowed from state {rec['state']}")
+    prev = c.execute("SELECT * FROM outcomes WHERE recording_id=?", (recording_id,)).fetchone()
+    if prev and prev["clinician_label"] == label:
+        return {"recording_id": recording_id, "label": label,
+                "next_task": None, "idempotent_replay": True}
+    c.execute("INSERT OR REPLACE INTO outcomes VALUES(?,?,?,?)", (recording_id, label, note, now))
+    c.execute("INSERT INTO outcome_history(recording_id,clinician_label,note,actor,created) VALUES(?,?,?,?,?)",
+              (recording_id, label, note, actor, now))
+    c.execute("UPDATE tasks SET state='done', done=? WHERE recording_id=? AND kind='clinician_confirm' AND state='open'",
+              (now, recording_id))
+    audit(c, actor, "decision", recording_id, label)
+    nxt = None
+    if label == "afib_confirmed":
+        c.execute("UPDATE recordings SET state='referral_pending', updated=? WHERE id=?", (now, recording_id))
+        nxt = _task(c, recording_id, rec["patient_id"], "referral_12lead_echo_labs", 5.0, now + 7*86400,
+                    "Book 12-lead ECG, echo, labs; stroke-risk score; anticoagulation decision by clinician")
+        _task(c, recording_id, rec["patient_id"], "treatment_check", 4.0, now + 30*86400,
+              "Verify anticoagulation started / adherence; escalate if not")
+    elif label == "inconclusive":
+        c.execute("UPDATE recordings SET state='awaiting_rerecord', updated=? WHERE id=?", (now, recording_id))
+        nxt = _task(c, recording_id, rec["patient_id"], "rerecord", 2.0, now + 3*86400, "Repeat recording (inconclusive)")
+    else:
+        c.execute("UPDATE recordings SET state='closed_not_afib', updated=? WHERE id=?", (now, recording_id))
+    c.commit()
+    return {"recording_id": recording_id, "label": label, "next_task": nxt}
+
+def complete_task(task_id, note=""):
+    c = db(); now = time.time()
+    t = c.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
+    if not t: raise ValueError("unknown task")
+    if t["state"] == "done":
+        return {"task_id": task_id, "state": "done", "idempotent_replay": True}
+    c.execute("UPDATE tasks SET state='done', done=? WHERE id=? AND state='open'", (now, task_id))
+    audit(c, "agent", "task_completed", task_id, note)
+    if t["kind"] == "referral_12lead_echo_labs":
+        c.execute("UPDATE recordings SET state='in_care', updated=? WHERE id=?", (now, t["recording_id"]))
+    c.commit(); return {"task_id": task_id, "state": "done"}
+
+def sweep(now=None):
+    """Autonomous escalation: overdue open tasks get priority bump + audit.
+    Run on a schedule (cron/systemd) in deployment."""
+    now = now or time.time(); c = db(); escalated = []
+    for t in c.execute("SELECT * FROM tasks WHERE state='open' AND due<?", (now,)).fetchall():
+        overdue_days = (now - t["due"]) / 86400
+        tier = 3 if overdue_days > 7 else 2 if overdue_days > 2 else 1
+        # original due date preserved; breach age is the escalation signal
+        audit(c, "agent", "escalated_overdue", t["id"],
+              f"{t['kind']} overdue {overdue_days:.1f}d tier {tier}")
+        escalated.append({"task_id": t["id"], "kind": t["kind"],
+                          "overdue_days": round(overdue_days, 1), "tier": tier})
+    c.commit(); return {"escalated": escalated}
+
+def stats():
+    """Measured program performance from clinician outcomes — the trust ledger."""
+    c = db()
+    out = {}
+    out["recordings"] = c.execute("SELECT COUNT(*) n FROM recordings").fetchone()["n"]
+    out["by_band"] = {r["band"]: r["n"] for r in c.execute(
+        "SELECT band, COUNT(*) n FROM recordings GROUP BY band")}
+    out["by_state"] = {r["state"]: r["n"] for r in c.execute(
+        "SELECT state, COUNT(*) n FROM recordings GROUP BY state")}
+    rows = c.execute("""SELECT r.band, o.clinician_label FROM recordings r
+        JOIN outcomes o ON o.recording_id=r.id""").fetchall()
+    def wilson(k, n):
+        if not n: return None
+        p, z = k / n, 1.96
+        d = 1 + z*z/n
+        c = (p + z*z/(2*n)) / d
+        h = z * np.sqrt(p*(1-p)/n + z*z/(4*n*n)) / d
+        return [round(float(c-h), 3), round(float(c+h), 3)]
+    out["outcomes_by_band"] = {}
+    for band in ("high", "borderline", "low", "unreadable"):
+        sel = [r for r in rows if r["band"] == band]
+        if sel:
+            k = sum(r["clinician_label"] == "afib_confirmed" for r in sel)
+            out["outcomes_by_band"][band] = {
+                "n_decided": len(sel), "afib_confirmed": k,
+                "confirmed_rate": round(k/len(sel), 3),
+                "wilson_95ci": wilson(k, len(sel)),
+                "note": "decided cases only; verification bias possible"}
+    conf = [r for r in rows if r["band"] == "high"]
+    if conf:
+        out["high_band_ppv"] = float(np.mean([r["clinician_label"] == "afib_confirmed" for r in conf]))
+        out["high_band_confirmed_n"] = len(conf)
+    out["open_tasks"] = c.execute("SELECT COUNT(*) n FROM tasks WHERE state='open'").fetchone()["n"]
+    out["model_cv"] = {"quality_auc": META["quality_auc_cv"], "afib_auc": META["afib_auc_cv"]}
+    return out

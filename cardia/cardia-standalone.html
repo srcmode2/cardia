@@ -1,0 +1,118 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cardia — ECG triage</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#fff;color:#111}
+main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:28px;margin:0 0 4px}.sub{color:#666;margin:0 0 24px;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+input,select{padding:11px 12px;border:1px solid #ddd;border-radius:10px;font-size:15px}
+button{background:#111;color:#fff;border:0;padding:12px 20px;border-radius:10px;font-size:15px;cursor:pointer}
+button:disabled{opacity:.4}
+.drop{border:1.5px dashed #ccc;border-radius:14px;padding:26px;text-align:center;color:#555}
+canvas{width:100%;height:220px;border:1px solid #eee;border-radius:14px;background:
+ repeating-linear-gradient(0deg,#fdf2f2 0 1px,transparent 1px 12px),
+ repeating-linear-gradient(90deg,#fdf2f2 0 1px,transparent 1px 12px),#fff}
+.big{display:flex;gap:36px;margin:20px 0}.big b{font-size:44px;display:block;line-height:1}
+.big span{color:#777;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+.gauge{height:12px;border-radius:6px;background:linear-gradient(90deg,#2e9e5b 0 20%,#e8a13a 20% 50%,#d64545 50% 100%);position:relative;margin:10px 0 4px}
+.needle{position:absolute;top:-4px;width:4px;height:20px;background:#111;border-radius:2px}
+.bands{display:flex;justify-content:space-between;color:#888;font-size:12px}
+.panel{border:1px solid #eee;border-radius:14px;padding:16px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.grid div b{display:block;font-size:20px}.grid div span{color:#888;font-size:12px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+small{color:#888}details{margin-top:26px;color:#555;font-size:14px}
+</style></head><body><main>
+<h1>Cardia</h1><p class="sub">Single-lead ECG triage · AFib screening, not diagnosis</p>
+<div class="row"><input id="patient" placeholder="Patient name / ID" value="Live test patient">
+<select id="rate"><option>250</option><option selected>300</option><option>500</option></select></div>
+<div class="drop" id="drop">Tap or drop ECG CSV here<input type="file" id="file" accept=".csv,.txt" hidden></div>
+<div class="row"><button id="analyze" disabled>Analyze</button><span id="fname"></span></div>
+<div id="result"></div>
+<details><summary>Validation — measured</summary>
+<p>PhysioNet CinC 2017, 8,528 real ECGs. AFib vs Normal AUC 0.968 · AFib vs all non-AFib AUC 0.935 (5-fold CV).
+HuBERT-ECG frozen embeddings on 1,200 ECGs: 0.822 / 0.786 — signal engine wins for AFib; fusion 0.966 / 0.909.</p></details>
+</main>
+<script>
+let samples=null;
+const $=id=>document.getElementById(id);
+$("drop").onclick=()=>$("file").click();
+$("drop").ondragover=e=>e.preventDefault();
+$("drop").ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0]);};
+$("file").onchange=e=>load(e.target.files[0]);
+async function load(f){if(!f)return;const t=await f.text();
+ samples=t.split(/[\s,;]+/).map(Number).filter(v=>isFinite(v));
+ $("fname").textContent=f.name+" · "+samples.length+" samples";
+ $("analyze").disabled=samples.length<100;}
+function median(a){const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)];}
+function analyze(x,fs){
+ const med=median(x);let y=x.map(v=>v-med);
+ // detrend: subtract 0.6s moving average; smooth 40ms
+ const ma=(a,w)=>a.map((_,i)=>{let s=0,c=0;for(let j=Math.max(0,i-w);j<Math.min(a.length,i+w);j++){s+=a[j];c++;}return s/c;});
+ const base=ma(y,Math.floor(0.3*fs));y=y.map((v,i)=>v-base[i]);
+ y=ma(y,Math.max(1,Math.floor(0.02*fs)));
+ const sq=y.map((v,i)=>{const d=i?y[i]-y[i-1]:0;return d*d;});
+ const integ=ma(sq,Math.floor(0.06*fs));
+ const sorted=[...integ].sort((a,b)=>a-b);
+ const thr=0.35*sorted[Math.floor(0.995*sorted.length)];
+ let peaks=[];
+ for(let i=1;i<integ.length-1;i++){
+  if(integ[i]>thr&&integ[i]>=integ[i-1]&&integ[i]>=integ[i+1]){
+   if(peaks.length&&i-peaks[peaks.length-1]<0.35*fs)continue;
+   let lo=Math.max(0,i-Math.floor(0.08*fs)),hi=Math.min(y.length,i+Math.floor(0.08*fs)),best=lo;
+   for(let j=lo;j<hi;j++)if(Math.abs(y[j])>Math.abs(y[best]))best=j;
+   if(!peaks.length||best-peaks[peaks.length-1]>0.35*fs)peaks.push(best);}}
+ const rr=[];for(let i=1;i<peaks.length;i++){const v=(peaks[i]-peaks[i-1])/fs;if(v>0.3&&v<2)rr.push(v);}
+ if(peaks.length<5||rr.length<4)return{error:"Signal too weak or short — re-record.",y,peaks};
+ const mean=rr.reduce((a,b)=>a+b,0)/rr.length;
+ const sd=Math.sqrt(rr.reduce((a,b)=>a+(b-mean)**2,0)/rr.length);
+ const drr=rr.slice(1).map((v,i)=>v-rr[i]);
+ const rmssd=Math.sqrt(drr.reduce((a,b)=>a+b*b,0)/drr.length)*1000;
+ const hr=60/median(rr),cv=sd/mean;
+ const hist=new Array(12).fill(0);
+ rr.forEach(v=>{const b=Math.min(11,Math.max(0,Math.floor((v-0.3)/0.1)));hist[b]++;});
+ let ent=0;hist.forEach(h=>{if(h){const p=h/rr.length;ent-=p*Math.log2(p);}});
+ let tp=0;for(let i=1;i<drr.length;i++)if(Math.sign(drr[i])*Math.sign(drr[i-1])<0)tp++;
+ const tpr=drr.length>1?tp/(drr.length-1):0;
+ const amps=peaks.map(p=>Math.abs(y[p]));
+ const ampMean=amps.reduce((a,b)=>a+b,0)/amps.length;
+ const ampCv=Math.sqrt(amps.reduce((a,b)=>a+(b-ampMean)**2,0)/amps.length)/(ampMean+1e-9);
+ const vec=[cv,rmssd/1000,ent,tpr,sd,drr.reduce((a,b)=>a+Math.abs(b),0)/drr.length,hr/100,ampCv];
+ const mu=[0.12263,0.13700,1.17454,0.49839,0.10369,0.08796,0.74235,0.17591];
+ const sdv=[0.11011,0.14737,0.70929,0.15921,0.09637,0.11194,0.17523,0.14204];
+ const w=[-0.32643,-0.49927,1.48462,0.91087,0.62918,0.32814,0.95538,-0.38529];
+ let z=-1.78764;vec.forEach((v,i)=>z+=w[i]*(v-mu[i])/sdv[i]);
+ const score=1/(1+Math.exp(-z));
+ return{y,peaks,hr,cv,rmssd,ent,tpr,score,beats:peaks.length,dur:x.length/fs};}
+$("analyze").onclick=()=>{
+ const r=analyze(samples,Number($("rate").value));
+ const el=$("result");
+ if(r.error){el.innerHTML=`<div class="panel">${r.error}</div>`;return;}
+ const band=r.score<0.2?["Low","#2e9e5b","Routine. Next recording on schedule."]:
+   r.score<0.5?["Borderline","#e8a13a","Repeat recording within 7 days."]:
+   ["High","#d64545","Clinician review soon. Referral note ready below."];
+ el.innerHTML=`
+ <canvas id="trace" width="1400" height="440"></canvas>
+ <div class="big"><div><b>${r.score.toFixed(2)}</b><span>AFib score</span></div>
+ <div><b>${Math.round(r.hr)}</b><span>bpm</span></div>
+ <div><b>${r.beats}</b><span>beats</span></div></div>
+ <div class="gauge"><div class="needle" style="left:${Math.min(99,r.score*100)}%"></div></div>
+ <div class="bands"><span>Low</span><span>Borderline</span><span>High</span></div>
+ <div class="panel"><span class="dot" style="background:${band[1]}"></span><b>${band[0]}</b> — ${band[2]}
+ ${r.score>=0.5?`<p><small>Referral: ${$("patient").value}, single-lead ECG ${r.dur.toFixed(0)}s, HR ${Math.round(r.hr)} bpm, AFib screening score ${r.score.toFixed(2)} (high). Please review rhythm; screening only, not diagnosis.</small></p>`:""}</div>
+ <div class="grid">
+ <div><b>${r.cv.toFixed(3)}</b><span>RR irregularity (CV)</span></div>
+ <div><b>${Math.round(r.rmssd)} ms</b><span>RMSSD</span></div>
+ <div><b>${r.ent.toFixed(2)}</b><span>RR entropy</span></div>
+ <div><b>${r.tpr.toFixed(2)}</b><span>Turning-point ratio</span></div></div>`;
+ const c=$("trace"),ctx=c.getContext("2d");
+ const y=r.y,mn=Math.min(...y),mx=Math.max(...y);
+ ctx.strokeStyle="#111";ctx.lineWidth=2;ctx.beginPath();
+ y.forEach((v,i)=>{const px=i/(y.length-1)*c.width,py=c.height-((v-mn)/(mx-mn))*(c.height-30)-15;
+  i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
+ ctx.stroke();ctx.fillStyle="#d64545";
+ r.peaks.forEach(p=>{const px=p/(y.length-1)*c.width,py=c.height-((y[p]-mn)/(mx-mn))*(c.height-30)-15;
+  ctx.beginPath();ctx.arc(px,py,5,0,7);ctx.fill();});
+};
+</script></body></html>

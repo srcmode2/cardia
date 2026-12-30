@@ -1,0 +1,144 @@
+"""Cardia agent REST API v2.2.
+Auth: CARDIA_API_KEYS="key:role:actor,key2:role:actor" roles:
+  ingest (patients+recordings), clinician (queue, waveform, decision, tasks),
+  readonly (queue, stats), admin (all + sweep). Legacy CARDIA_API_KEY = admin.
+Production fails closed without keys. Rate limit 240 req/min/key, body cap 20MB.
+Errors: 401 auth, 403 role, 404 unknown, 413 too large, 422 invalid, 429 rate."""
+import os, time
+from collections import defaultdict, deque
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from typing import Optional
+from . import core
+
+app = FastAPI(title="Cardia autonomous screening agent", version="2.2.0")
+
+def _keys():
+    out = {}
+    for part in os.environ.get("CARDIA_API_KEYS", "").split(","):
+        bits = part.strip().split(":")
+        if len(bits) == 3 and bits[0]:
+            out[bits[0]] = (bits[1], bits[2])
+    legacy = os.environ.get("CARDIA_API_KEY")
+    if legacy:
+        out[legacy] = ("admin", "admin")
+    return out
+
+KEYS = _keys()
+if os.environ.get("CARDIA_ENV") == "production" and not KEYS:
+    raise RuntimeError("API keys required in production (fail closed)")
+
+ROUTE_ROLES = [
+    ("POST", "/patients", {"ingest", "admin"}),
+    ("POST", "/recordings", {"ingest", "admin"}),
+    ("GET", "/recordings/", {"clinician", "admin"}),
+    ("GET", "/queue", {"clinician", "readonly", "admin"}),
+    ("POST", "/decision", {"clinician", "admin"}),
+    ("POST", "/tasks/", {"clinician", "admin"}),
+    ("POST", "/sweep", {"admin"}),
+    ("GET", "/stats", {"clinician", "readonly", "admin"}),
+]
+_hits = defaultdict(deque)
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    if request.url.path == "/health":
+        return await call_next(request)
+    cl = request.headers.get("content-length")
+    if cl and int(cl) > 20 * 1024 * 1024:
+        return JSONResponse(status_code=413, content={"detail": "body over 20MB cap"})
+    if KEYS:
+        key = request.headers.get("x-api-key", "")
+        if key not in KEYS:
+            return JSONResponse(status_code=401, content={"detail": "missing or invalid X-API-Key"})
+        role, actor = KEYS[key]
+        request.state.role, request.state.actor = role, actor
+        now = time.time(); dq = _hits[key]
+        while dq and dq[0] < now - 60:
+            dq.popleft()
+        if len(dq) >= 240:
+            return JSONResponse(status_code=429, content={"detail": "rate limit 240/min"})
+        dq.append(now)
+        for method, prefix, roles in ROUTE_ROLES:
+            if request.method == method and prefix in request.url.path:
+                if role not in roles:
+                    return JSONResponse(status_code=403,
+                        content={"detail": f"role {role} cannot {method} {request.url.path}"})
+                break
+    return await call_next(request)
+
+class Patient(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    age: Optional[int] = Field(default=None, ge=0, le=130)
+    sex: Optional[str] = None
+    phone: Optional[str] = None
+    risk: Optional[dict] = None
+
+class Recording(BaseModel):
+    patient_id: str
+    samples: list[float]
+    fs: int = 300
+    source: str = "upload"
+    idempotency_key: Optional[str] = Field(default=None, max_length=64)
+
+class Decision(BaseModel):
+    label: str
+    note: str = ""
+
+@app.post("/patients", status_code=201)
+def create_patient(p: Patient):
+    try:
+        return {"patient_id": core.add_patient(p.name, p.age, p.sex, p.phone, p.risk)}
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+
+@app.post("/recordings", status_code=201)
+def ingest(r: Recording):
+    try:
+        return core.ingest(r.patient_id, r.samples, r.fs, r.source, r.idempotency_key)
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+
+@app.get("/recordings/{rid}/waveform")
+def waveform(rid: str):
+    try:
+        return core.get_waveform(rid)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+@app.get("/queue")
+def get_queue(limit: int = 100, offset: int = 0):
+    return {"queue": core.queue(limit=min(limit, 500), offset=offset)}
+
+@app.post("/recordings/{rid}/decision")
+def decide(rid: str, d: Decision, request: Request):
+    actor = getattr(request.state, "actor", "clinician")
+    try:
+        return core.clinician_decision(rid, d.label, d.note, actor=actor)
+    except AssertionError:
+        raise HTTPException(422, "label must be afib_confirmed, not_afib or inconclusive")
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+@app.post("/tasks/{tid}/complete")
+def complete(tid: str):
+    try:
+        return core.complete_task(tid)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+@app.post("/sweep")
+def sweep():
+    return core.sweep()
+
+@app.get("/stats")
+def stats():
+    return core.stats()
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "version": "2.2.0", "model_version": core.MODEL_VERSION,
+            "model_cv": {k: core.META[k] for k in ("quality_auc_cv", "afib_auc_cv")}}

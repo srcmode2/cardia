@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resona — acoustic baseline monitoring for rotating machines</title>
+<meta name="description" content="Enroll a machine's normal sound, then scan it on a route. Resona measures deviation from that machine's own baseline with log-mel physics and a Hugging Face CLAP model. Validated on real DCASE/MIMII machine recordings.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span>RESONA</div>
+  <nav>
+    <a href="#console">Console</a><a href="#agent">Agent</a><a href="#fleet">Fleet</a><a href="#markets">Markets</a><a href="#validation">Validation</a>
+  </nav>
+  <div class="sysstat"><span class="dot" id="sysDot"></span><span id="sysText">checking backend…</span></div>
+</header>
+
+<section class="hero">
+  <div class="hero-copy">
+    <p class="kicker">ACOUSTIC CONDITION MONITORING · BASELINE-FIRST</p>
+    <h1>A machine knows what it sounds like when it's healthy.</h1>
+    <p class="lede">Resona enrolls that normal sound, then measures how far each new recording has drifted from it — log-mel spectral physics on the backend, a Hugging Face CLAP audio model in your browser. No universal “healthy” claim, no invented fault probabilities: deviation from the machine's own baseline, calibrated against its own normal variation.</p>
+    <div class="hero-cta">
+      <a class="btn primary" href="#console">Open the console</a>
+      <a class="btn ghost" href="#validation">See measured validation</a>
+    </div>
+    <ul class="hero-proof" id="heroProof">
+      <li><strong>—</strong><span>mean AUC, real DCASE/MIMII recordings</span></li>
+      <li><strong>0</strong><span>synthetic or simulated data in this product</span></li>
+      <li><strong>2</strong><span>independent engines: physics + CLAP</span></li>
+    </ul>
+  </div>
+  <div class="hero-panel">
+    <div class="panel-head"><span>HOW A SCAN IS JUDGED</span><span class="tag warn">REAL METHOD</span></div>
+    <ol class="method-steps">
+      <li><strong>Enroll.</strong> Record the machine in known-good state, several times, same position and load.</li>
+      <li><strong>Calibrate.</strong> Leave-one-out distances inside the baseline define what normal variation looks like for <em>this</em> machine.</li>
+      <li><strong>Scan.</strong> A new recording gets a distance, a percentile against baseline variation, and the frequency bands that moved most.</li>
+      <li><strong>Decide.</strong> Consistent, deviating, or anomalous — with the numbers shown, so a maintenance lead can overrule it.</li>
+    </ol>
+    <p class="panel-note">This is the unsupervised protocol of the DCASE anomalous-sound challenge, productised for phone-based routes.</p>
+  </div>
+</section>
+
+<main id="console" class="console">
+  <div class="console-head">
+    <h2>Inspection console</h2>
+    <p>Real recordings only: microphone or uploaded audio from an actual machine. First enroll a baseline for the asset, then scan it over time.</p>
+  </div>
+
+  <div class="grid">
+    <section class="card capture">
+      <h3><span class="step">01</span> Asset &amp; recording</h3>
+      <label class="field">Asset
+        <select id="assetSelect"><option value="">— add an asset below first —</option></select>
+      </label>
+      <div class="mode-toggle" role="tablist">
+        <button id="modeBaseline" class="mode active" type="button">Enroll baseline</button>
+        <button id="modeScan" class="mode" type="button">Scan machine</button>
+      </div>
+      <p class="hint" id="modeHint">Baseline mode: record this machine in known-good state. Enroll at least 3 clips, ideally 5–10 across normal loads, to calibrate normal variation.</p>
+      <div class="btnrow">
+        <button class="btn primary" id="recordBtn" type="button">● Record 10 s</button>
+        <label class="btn ghost filebtn">Upload audio<input type="file" id="fileInput" accept="audio/*" hidden></label>
+      </div>
+      <p class="hint">Hold the phone 20–50 cm from the bearing housing or motor fins, same position every time. Steady load, no talking, at least 2 seconds.</p>
+      <label class="check"><input type="checkbox" id="useModel" checked>
+        Run Hugging Face CLAP model in browser <span class="hint">(embedding + acoustic descriptors; first load downloads the model)</span></label>
+      <button class="btn analyze" id="analyzeBtn" disabled type="button">Enroll this recording</button>
+      <button class="btn ghost" id="monitorBtn" type="button" style="width:100%;margin-top:10px">▶ Continuous monitor (scan mode)</button>
+      <p class="hint">Continuous monitor listens and scans every 6 seconds against the baseline, alerting in-page when deviation crosses into deviating/anomalous. Leave it running next to a critical machine.</p>
+      <div class="progress" id="progress" hidden><div class="bar" id="progressBar"></div><span id="progressText"></span></div>
+      <p class="status" id="status" role="status"></p>
+    </section>
+
+    <section class="card signal">
+      <h3><span class="step">02</span> Signal</h3>
+      <div class="canvas-label">WAVEFORM <span id="waveMeta">no recording yet</span></div>
+      <canvas id="wave" width="720" height="140"></canvas>
+      <div class="canvas-label">SPECTROGRAM <span>log frequency · time →</span></div>
+      <canvas id="spectro" width="720" height="220"></canvas>
+      <div class="features" id="features">
+        <p class="empty">Measured physics features (kurtosis, crest factor, band energy, tonal peak) appear here after analysis.</p>
+      </div>
+    </section>
+
+    <section class="card verdict">
+      <h3><span class="step">03</span> Verdict</h3>
+      <div id="verdictEmpty" class="empty-block">
+        <p>Nothing enrolled or scanned yet.</p>
+        <p class="hint">Add a real asset, enroll 3+ baseline recordings of it running normally, then scan. Without a baseline, Resona will refuse to judge abnormality — that refusal is the product working as designed.</p>
+      </div>
+      <div id="verdictBody" hidden></div>
+    </section>
+  </div>
+</main>
+
+<section id="fleet" class="fleet">
+  <div class="console-head">
+    <h2>Fleet board</h2>
+    <p>Your assets, their enrolled baselines and scan history. Starts empty — everything here is data you put in.</p>
+  </div>
+  <div class="fleet-grid" id="fleetGrid"></div>
+  <form class="add-asset" id="addAsset">
+    <input name="name" placeholder="Asset name, e.g. P-101 Cooling Water Pump" required maxlength="80">
+    <input name="kind" placeholder="Type, e.g. centrifugal pump" maxlength="60">
+    <input name="site" placeholder="Location" maxlength="60">
+    <select name="criticality" style="width:auto;margin-top:0">
+      <option value="medium">Medium criticality</option><option value="critical">Critical</option>
+      <option value="high">High</option><option value="low">Low</option></select>
+    <button class="btn ghost" type="submit">Add asset</button>
+    <a class="btn ghost" href="/api/export.csv">Export scans CSV</a>
+  </form>
+  <div class="history" id="history"></div>
+</section>
+
+<section id="agent" class="fleet">
+  <div class="console-head">
+    <h2>The agent layer</h2>
+    <p>Scanning is the sensor. The agent is the operator: it triages every verdict against trend, baseline quality, sibling assets and technician outcomes, plans the inspection route, and drafts the work order — with every step's evidence shown.</p>
+  </div>
+  <div class="model-grid">
+    <div class="model-card"><h3>Triage agent</h3><p>Runs on every scan. Checks baseline quality, trend velocity, physics/CLAP agreement, common-cause signals across the fleet, and outcome history. Decides urgency and re-scan interval, and writes the work order.</p></div>
+    <div class="model-card"><h3>Route agent</h3><p>Plans today's inspection route across all assets, ranked by measured deviation, baseline completeness, scan recency and criticality — a reason attached to every stop.</p>
+      <button class="btn primary" id="routeBtn" type="button">Plan today's route</button>
+      <div id="routeOut" style="margin-top:14px"></div></div>
+    <div class="model-card"><h3>Learning loop</h3><p>After inspection, the technician records the outcome — confirmed fault, false alarm, or benign change. Future triage on that asset cites its own outcome history, and repeated false alarms trigger a baseline re-enrollment recommendation.</p></div>
+  </div>
+</section>
+
+<section id="markets" class="fleet">
+  <div class="console-head">
+    <h2>One acoustic platform, every physical operation</h2>
+    <p>Anything that rotates, pumps, compresses, flows or leaks has a normal sound — and changes it before it fails. The same baseline engine and agent serve all of them; only the route changes.</p>
+  </div>
+  <div class="model-grid">
+    <div class="model-card"><h3>Manufacturing</h3><p>Motors, pumps, fans, compressors, gearboxes, conveyors. The long tail of unmonitored assets that permanent sensing never reaches, covered by a phone route.</p></div>
+    <div class="model-card"><h3>Water &amp; utilities</h3><p>Booster pumps, sewage lift stations, blowers, dosing pumps. Remote sites where a failed pump is discovered by an alarm — or by a customer.</p></div>
+    <div class="model-card"><h3>Facilities &amp; HVAC</h3><p>Air handlers, chillers, cooling towers, elevator machines. Portfolio-wide routes across buildings, one baseline per asset, agent-ranked by risk.</p></div>
+    <div class="model-card"><h3>Marine &amp; energy</h3><p>Engine-room auxiliaries, generators, wind-turbine drivetrains, compressor stations. Continuous monitor mode watches critical machines between rounds.</p></div>
+    <div class="model-card"><h3>Agriculture &amp; food</h3><p>Irrigation pumps, grain dryers, milking systems, refrigeration compressors. Seasonal equipment that must not fail in the short window it matters.</p></div>
+    <div class="model-card"><h3>Compressed air &amp; leaks</h3><p>Leak hiss is an acoustic signature with a direct energy cost. Baseline the plant room, and deviation flags new leaks and degrading compressors together.</p></div>
+  </div>
+</section>
+
+<section id="validation" class="fleet">
+  <div class="console-head">
+    <h2>Validation on real machine recordings</h2>
+    <p id="validationNote">Loading measured results…</p>
+  </div>
+  <div class="history" id="validationTable"></div>
+  <p class="hint" id="validationLimits"></p>
+</section>
+
+<section id="method" class="why">
+  <div class="why-col">
+    <p class="kicker">WHY BASELINE-FIRST</p>
+    <h2>Generic fault classifiers don't know your machine.</h2>
+    <p>A bearing that has always whined slightly, a pump next to a loud compressor, a fan at a different speed — a universal model reads all of that as fault or misses the real change inside it. The research literature on anomalous machine sound converged on the opposite approach: learn each machine's normal signature, then detect deviation. That is the DCASE Task 2 protocol, and it is what Resona implements.</p>
+    <p>The wedge is deployment cost. Permanent vibration sensing is priced per asset, so plants monitor only critical machines and run the long tail to failure. A phone route covers the long tail first, and the drift data it collects shows exactly which assets justify permanent sensors later.</p>
+  </div>
+  <div class="why-col">
+    <p class="kicker">WHAT IT DOES NOT CLAIM</p>
+    <h2>Honest limits, in the product.</h2>
+    <ul class="moat">
+      <li><strong>Deviation is not diagnosis.</strong> Resona says “this machine no longer sounds like itself, mostly in these bands.” Naming the failed part still takes inspection.</li>
+      <li><strong>CLAP descriptors are descriptors.</strong> Zero-shot labels like “grinding” are shown with raw scores as acoustic hints, never as probabilities of a fault.</li>
+      <li><strong>Baseline quality is everything.</strong> Enroll a sick machine and Resona will defend sickness as normal. Enrollment is a maintenance decision, not a formality.</li>
+      <li><strong>Validation is bounded.</strong> Measured AUC on DCASE/MIMII fan and pump recordings is published in the app, including where it is weak. Field performance on your machines is a pilot question, not a brochure number.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="model">
+  <p class="kicker">UNDER THE HOOD</p>
+  <h2>Two engines, one calibrated verdict</h2>
+  <div class="model-grid">
+    <div class="model-card">
+      <h3>Log-mel + physics distance</h3>
+      <p>Backend computes a 206-dimension fingerprint per recording: log-mel spectral shape, per-band dynamics, modulation, and physics scalars (kurtosis, crest factor, spectral flatness, band energy). Distance from baseline uses robust median/MAD z-scores per dimension, grouped so you can see <em>what kind</em> of change occurred.</p>
+    </div>
+    <div class="model-card">
+      <h3>CLAP embedding distance</h3>
+      <p><code>Xenova/clap-htsat-unfused</code> from Hugging Face runs in your browser via Transformers.js and produces a 512-dimension audio embedding. Scans report cosine distance to the nearest baseline embedding, calibrated the same leave-one-out way. Audio for this step never leaves the device.</p>
+    </div>
+    <div class="model-card">
+      <h3>Calibration, not thresholds from thin air</h3>
+      <p>Every status is relative to the asset's own leave-one-out baseline distances: consistent (within p95 of normal variation), deviating, or anomalous (more than twice the typical distance). Change the baseline and the calibration changes with it — visibly.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span>RESONA — screening and prioritisation aid. Confirm with inspection before safety decisions.</span>
+  <span id="footStat"></span>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
