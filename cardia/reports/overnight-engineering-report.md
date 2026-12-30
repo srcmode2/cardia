@@ -1094,3 +1094,27 @@ filesystem write can edit both consistently; signed releases / verified
 deployment remain a pilot gate. Not clinical validation.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 4550/4600 + poison-job head-of-line fix; suite 232
+Fresh 4550: Normal 42 low/5 bord/0 high/3 unrd; fresh 4600: Normal
+36 low/1 bord/1 high/12 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe job worker found poison-message wedge, fixed:
+json.loads sat outside run_worker_once's try, so one corrupt payload
+row crashed the worker before attempts incremented; stale-claim
+recovery then re-crashed on the same oldest job every 15 min,
+head-of-line blocking every later valid recording forever (verified
+live). Payload parse/validation now inside the try so corrupt rows
+burn attempts and dead-letter with payload cleared; corrupt
+attempts/max_attempts (NULL/text) no longer crash the failure path;
+running rows with NULL updated now recover via COALESCE instead of
+wedging in 'running'. Regression test added. Suite 232.
+Research check: poison-message/DLQ practice - deterministic failures
+(malformed payload) must be bounded by max attempts and set aside,
+or an ordered consumer blocks everything behind the head message;
+DLQ depth needs watching/replay, which Cardia does not yet alert on
+(sync_status exposes dead_letter count only). Honest limit: corrupt
+jobs still burn 3 attempts rather than dead-lettering at once, and
+no DLQ alerting/replay tooling exists yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

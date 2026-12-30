@@ -134,8 +134,10 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
 def _claim_next(c):
     """Atomically claim the oldest pending job; recover stale claims."""
     now = time.time()
+    # COALESCE: a running row with NULL/corrupt updated (legacy or
+    # tampered) must still recover, never wedge in 'running' forever.
     c.execute("UPDATE jobs SET state='pending', updated=? WHERE state='running' "
-              "AND updated<?", (now, now - STALE_CLAIM_S))
+              "AND COALESCE(updated,0)<?", (now, now - STALE_CLAIM_S))
     c.commit()
     while True:
         job = c.execute("SELECT * FROM jobs WHERE state='pending' "
@@ -153,19 +155,35 @@ def run_worker_once():
     c = core.db(); _ensure(c); c.commit()
     job = _claim_next(c)
     if not job: return {"ran": False}
-    p = json.loads(job["payload"])
     try:
+        # Parse INSIDE the try: a corrupt payload row (bad JSON, non-dict,
+        # missing keys) previously crashed the worker before attempts
+        # incremented, so stale-claim recovery re-crashed on the same
+        # oldest job forever and head-of-line blocked every later job.
+        # Corrupt rows must burn attempts and dead-letter like any
+        # other terminal failure.
+        p = json.loads(job["payload"] or "{}")
+        if not isinstance(p, dict):
+            raise core.InputError("job payload is not an object")
         res = clinical.ingest_with_safety(p["patient_id"], p["samples"], p["fs"],
-            idempotency_key=p["idempotency_key"], symptoms=p["symptoms"],
-            tenant_id=p["tenant_id"], lead_config=p.get("lead_config"))
+            idempotency_key=p.get("idempotency_key") or job["id"],
+            symptoms=p.get("symptoms"),
+            tenant_id=p.get("tenant_id") or job["tenant_id"] or "default",
+            lead_config=p.get("lead_config"))
         c.execute("UPDATE jobs SET state='done', attempts=attempts+1, result=?, "
                   "payload='{}', updated=? WHERE id=?",
                   (json.dumps({"recording_id": res["recording_id"], "band": res["band"]}),
                    time.time(), job["id"]))
         c.commit(); return {"ran": True, "job_id": job["id"], "state": "done"}
     except Exception as e:
-        attempts = job["attempts"] + 1
-        state = "dead_letter" if attempts >= job["max_attempts"] else "pending"
+        # Corrupt attempts/max_attempts (NULL, text) must not crash the
+        # failure path itself and wedge the job in 'running'.
+        def _int_or(v, default):
+            return v if isinstance(v, int) and not isinstance(v, bool) else default
+        attempts = _int_or(job["attempts"], 0) + 1
+        state = ("dead_letter"
+                 if attempts >= max(1, _int_or(job["max_attempts"], 3))
+                 else "pending")
         if state == "dead_letter":
             # Data minimisation: waveform payload cleared on terminal
             # failure too, not retained indefinitely in the job row.

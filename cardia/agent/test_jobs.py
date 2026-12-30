@@ -198,3 +198,34 @@ def test_offline_envelope_body_cap_and_fail_fast_creation():
     env = jobs.offline_envelope(pid, sig, 300, "dev1")
     assert jobs.accept_offline_tracked(env)["sync_state"] == "pending_upload"
     assert jobs.run_worker_once()["state"] == "done"
+
+def test_corrupt_job_payload_dead_letters_not_head_of_line_block():
+    # Regression: json.loads sat outside the worker try, so one corrupt
+    # payload row crashed run_worker_once before attempts incremented;
+    # stale-claim recovery re-crashed on the same oldest job forever,
+    # blocking every later (valid) recording behind it.
+    import time
+    pid = core.add_patient("Corrupt Job", age=70, consent_status="granted")
+    good = jobs.enqueue_ingest(pid, load("A00001"), 300)
+    c = core.db(); jobs._ensure(c)
+    c.execute("INSERT INTO jobs(id,kind,payload,state,attempts,max_attempts,"
+              "created,updated,tenant_id,idempotency_key,payload_hash) "
+              "VALUES('corrupt1','ingest','{not json','pending',NULL,NULL,"
+              "?,?,'default','k-corrupt','h1')",
+              (time.time() - 100, time.time() - 100))
+    c.execute("INSERT INTO jobs(id,kind,payload,state,attempts,max_attempts,"
+              "created,updated,tenant_id,idempotency_key,payload_hash) "
+              "VALUES('corrupt2','ingest','[1,2]','running',0,3,"
+              "?,NULL,'default','k-corrupt2','h2')",
+              (time.time() - 90,))
+    c.commit()
+    states = [jobs.run_worker_once().get("state") for _ in range(8)]
+    assert "done" in states  # valid job behind corrupt rows still ran
+    rows = {r["id"]: r["state"] for r in
+            c.execute("SELECT id,state FROM jobs").fetchall()}
+    assert rows["corrupt1"] == "dead_letter"
+    assert rows["corrupt2"] == "dead_letter"  # NULL updated recovered
+    assert rows[good["job_id"]] == "done"
+    # corrupt payload cleared on dead-letter (data minimisation)
+    assert c.execute("SELECT payload FROM jobs WHERE id='corrupt1'"
+                     ).fetchone()["payload"] == "{}"
