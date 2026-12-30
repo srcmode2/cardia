@@ -1,0 +1,176 @@
+"""External real-data test: Chapman-Shaoxing + Ningbo 12-lead ECG database
+(PhysioNet ecg-arrhythmia 1.0.0, 46,277 .hea records in SHA256SUMS, 10s, 500 Hz).
+
+NEW dataset for Cardia (not CinC2017 training, not AFDB, not MIT-BIH).
+Systematic sample: every 151st .hea in SHA256SUMS order (~302 records),
+files hash-verified against the published SHA256SUMS before use.
+Lead I only (channel 0, name verified), fs=500 (envelope boundary),
+10s duration (below the >=30s preferred; stated, not hidden).
+Labels from header #Dx SNOMED-CT codes. Locked thresholds via
+agent.core.analyze - never modified here. No simulation.
+
+Caveats: single systematic sample, not the full database; published
+label-errata exist for this dataset (duplicate waveform pairs with
+differing AF/flutter labels across sites), so label noise is possible;
+10s/500Hz/12-lead-device domain differs from the intended single-lead
+>=30s screening device. This is pipeline/external evidence, not
+clinical validation.
+"""
+import collections, concurrent.futures, hashlib, json, math, os, sys, urllib.request, warnings
+warnings.filterwarnings("ignore")
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import numpy as np, wfdb
+from agent.core import analyze, MODEL_VERSION, META
+
+BASE = os.path.join(os.path.dirname(__file__), "..")
+CACHE = os.path.join(BASE, "data", "chapman")
+ROOT = "https://physionet.org/files/ecg-arrhythmia/1.0.0/"
+STEP = 151
+AFIB, AFLUTTER, SR = "164889003", "164890007", "426783006"
+
+
+def fetch(rel):
+    path = os.path.join(CACHE, rel)
+    if os.path.exists(path) and os.path.getsize(path) > 0:
+        return path
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    req = urllib.request.Request(ROOT + rel, headers={"User-Agent": "cardia-eval"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        data = r.read()
+    with open(path + ".part", "wb") as f:
+        f.write(data)
+    os.replace(path + ".part", path)
+    return path
+
+
+def wilson(k, n):
+    if not n:
+        return None
+    p, z = k / n, 1.96
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return [round(c - h, 4), round(c + h, 4)]
+
+
+def auc(pos, neg):
+    if not pos or not neg:
+        return None
+    vals = np.concatenate([pos, neg])
+    order = np.argsort(vals)
+    r = np.empty(len(vals), float)
+    i = 0
+    sv = vals[order]
+    while i < len(vals):
+        j = i
+        while j + 1 < len(vals) and sv[j + 1] == sv[i]:
+            j += 1
+        r[order[i:j + 1]] = (i + j) / 2 + 1
+        i = j + 1
+    return round(float((r[:len(pos)].sum() - len(pos) * (len(pos) + 1) / 2)
+                       / (len(pos) * len(neg))), 4)
+
+
+def main():
+    sha_path = fetch("SHA256SUMS.txt")
+    hashes, heas = {}, []
+    for line in open(sha_path):
+        parts = line.split()
+        if len(parts) == 2:
+            hashes[parts[1]] = parts[0]
+            if parts[1].endswith(".hea"):
+                heas.append(parts[1])
+    heas.sort()
+    sample = heas[::STEP]
+    print(f"universe {len(heas)} records, systematic sample {len(sample)} (step {STEP})")
+    rels = [r for h in sample for r in (h, h[:-4] + ".mat")]
+    with concurrent.futures.ThreadPoolExecutor(8) as ex:
+        list(ex.map(fetch, rels))
+    rows, bad_hash = [], 0
+    for hea in sample:
+        for rel in (hea, hea[:-4] + ".mat"):
+            digest = hashlib.sha256(open(os.path.join(CACHE, rel), "rb").read()).hexdigest()
+            if digest != hashes.get(rel):
+                bad_hash += 1
+        rec_path = os.path.join(CACHE, hea[:-4])
+        rec = wfdb.rdrecord(rec_path)
+        assert rec.sig_name[0] == "I", rec.sig_name
+        comments = {c.split(":")[0].strip().lstrip("#"): c.split(":", 1)[1].strip()
+                    for c in (rec.comments or []) if ":" in c}
+        dx = [d.strip() for d in comments.get("Dx", "").split(",") if d.strip()]
+        if AFIB in dx:
+            group = "AFIB"
+        elif AFLUTTER in dx:
+            group = "AFLUTTER"
+        elif dx == [SR]:
+            group = "SR_only"
+        elif SR in dx:
+            group = "SR_plus_other"
+        else:
+            group = "OTHER_noSR"
+        try:
+            age = int(comments.get("Age", ""))
+        except ValueError:
+            age = None
+        res = analyze(list(rec.p_signal[:, 0]), int(rec.fs))
+        rows.append({"record": os.path.basename(hea)[:-4], "path": hea,
+                     "dx": dx, "group": group, "age": age,
+                     "sex": comments.get("Sex"), "fs": int(rec.fs),
+                     "duration_s": round(len(rec.p_signal) / rec.fs, 1),
+                     "band": res["band"], "afib_score": res.get("afib_score"),
+                     "quality_score": res.get("quality_score"),
+                     "hr": res.get("heart_rate_bpm")})
+    print(f"hash mismatches: {bad_hash}")
+    summary = {}
+    for g in sorted({r["group"] for r in rows}):
+        rs = [r for r in rows if r["group"] == g]
+        bands = collections.Counter(r["band"] for r in rs)
+        scored = [r for r in rs if r["afib_score"] is not None]
+        summary[g] = {"n": len(rs), "bands": dict(bands),
+                      "coverage": round(len(scored) / len(rs), 4) if rs else None,
+                      "high_rate_scored": round(
+                          sum(r["band"] == "high" for r in scored) / len(scored), 4)
+                      if scored else None}
+        print(g, summary[g])
+    af = [r for r in rows if r["group"] == "AFIB" and r["afib_score"] is not None]
+    sr = [r for r in rows if r["group"] == "SR_only" and r["afib_score"] is not None]
+    sens_k = sum(r["band"] == "high" for r in af)
+    spec_k = sum(r["band"] != "high" for r in sr)
+    metrics = {
+        "auc_afib_vs_sr_only_scored": auc([r["afib_score"] for r in af],
+                                          [r["afib_score"] for r in sr]),
+        "sensitivity_high_afib": [sens_k, len(af), wilson(sens_k, len(af))],
+        "specificity_not_high_sr_only": [spec_k, len(sr), wilson(spec_k, len(sr))],
+        "afib_missed_low": sum(r["band"] == "low" for r in af),
+    }
+    print(metrics)
+    subgroups = {}
+    for name, key in (("age_ge65", lambda r: r["age"] is not None and r["age"] >= 65),
+                      ("age_lt65", lambda r: r["age"] is not None and r["age"] < 65),
+                      ("female", lambda r: r["sex"] == "Female"),
+                      ("male", lambda r: r["sex"] == "Male")):
+        sub = {}
+        for g in ("AFIB", "SR_only"):
+            rs = [r for r in rows if r["group"] == g and key(r)
+                  and r["afib_score"] is not None]
+            if rs:
+                sub[g] = {"n_scored": len(rs),
+                          "high": sum(r["band"] == "high" for r in rs)}
+        subgroups[name] = sub
+        print(name, sub)
+    out = {"dataset": "PhysioNet ecg-arrhythmia 1.0.0 (Chapman-Shaoxing+Ningbo)",
+           "sampling": f"every {STEP}th .hea in SHA256SUMS order",
+           "universe_records": len(heas), "sample_n": len(rows),
+           "hash_mismatches": bad_hash, "lead": "I", "fs": 500,
+           "duration_s": 10, "model_version": MODEL_VERSION,
+           "thresholds_locked": {k: META[k] for k in
+                                 ("quality_reject_t", "afib_borderline_t", "afib_high_t")},
+           "summary": summary, "metrics": metrics, "subgroups": subgroups,
+           "rows": rows}
+    with open(os.path.join(BASE, "reports", "external-chapman-results.json"), "w") as f:
+        json.dump(out, f, indent=1)
+    print("wrote reports/external-chapman-results.json")
+
+
+if __name__ == "__main__":
+    main()

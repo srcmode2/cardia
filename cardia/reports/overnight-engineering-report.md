@@ -1219,3 +1219,38 @@ acknowledge, and a duplicate already sent outside Cardia cannot be
 recalled by this code.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman + stale-send recovery; suite 237
+CinC2017 fresh batches exhausted, so new external real data:
+PhysioNet ecg-arrhythmia 1.0.0 (Chapman-Shaoxing+Ningbo), systematic
+sample every 151st .hea of 46,277 (n=307), files SHA256-verified
+against published sums (0 mismatches), lead I, 500 Hz, 10 s.
+AFIB n=16: 12 high / 4 unreadable / 0 low (coverage 75.0% - quality
+gate rejects a quarter of AFIB in this 10s/500Hz domain, the clear
+weakness); scored sensitivity 12/12 Wilson [0.758,1.0], small-n.
+SR-only n=42: 41 low / 1 unreadable / 0 high; specificity 41/41
+Wilson [0.914,1.0]; AUC AFIB vs SR-only scored 1.0 (small-n, not
+certainty). Atrial flutter n=51: 32 high / 5 borderline / 7 low /
+7 unreadable (72.7% of scored flagged high - clinically reviewable,
+false positive for an AFib label). OTHER_noSR n=186: 9 high (5.1%
+of scored). Age/sex subgroups recorded in
+reports/external-chapman-results.json (AFIB scored: >=65 10/10 high,
+<65 2/2, female 4/4, male 8/8; SR-only 0 high in every subgroup) -
+counts too small for fairness claims. Caveats: 10s below >=30s
+preferred, AFIB concentrated in early record IDs (site mix), known
+label errata in this dataset, systematic sample not full database.
+Script: validation/external_chapman_eval.py. Not clinical validation.
+Adversarial probe notification dispatch found stale-claim recovery
+never counted an attempt: dispatcher dying mid-send (provider may
+already have accepted) recovered to retry-pending with attempts
+unchanged, so a crash loop could re-send unboundedly (attempts=3
+stale 'sending' still sent, verified live). Recovery now counts the
+crashed send, escalates failed_escalated at 3 without re-sending,
+audits recovery, and invalid limit no longer mutates state before
+raising. Regression test added. Suite 237.
+Research check: at-least-once delivery practice - a send whose
+outcome is unknown after a crash must be bounded and visible, never
+silently retried forever; true exactly-once needs a provider
+idempotency key, which does not exist yet (stated in code).
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

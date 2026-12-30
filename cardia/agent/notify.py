@@ -49,15 +49,34 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
     from .clinical import notification_failed
     tenant_id = core.validate_tenant_id(tenant_id)
     actor = core.require_actor(actor)
-    c = core.db(); _ensure(c)
-    # recover stale claims (dispatcher died mid-send) after 10 min
-    c.execute("""UPDATE notifications SET state='failed_retry_pending'
-                 WHERE tenant_id=? AND state='sending' AND updated<?""",
-              (tenant_id, time.time()-600))
-    c.commit()
     if isinstance(limit, bool) or not isinstance(limit, int):
         raise core.InputError("limit must be an integer")
     limit = max(1, min(limit, 500))
+    c = core.db(); _ensure(c)
+    # Recover stale claims (dispatcher died mid-send) after 10 min.
+    # The crashed send may already have been accepted by the provider,
+    # so recovery must count as an attempt: previously attempts never
+    # incremented on this path, so a crash-looping dispatcher could
+    # re-send the same notification without bound (verified live with
+    # attempts=3 still sending). At the 3-attempt bound it escalates
+    # visibly instead of sending again. Delivery is at-least-once;
+    # no provider idempotency key exists yet (stated, not hidden).
+    stale = c.execute(
+        """SELECT id, COALESCE(attempts,0) AS attempts FROM notifications
+           WHERE tenant_id=? AND state='sending' AND updated<?""",
+        (tenant_id, time.time()-600)).fetchall()
+    for s in stale:
+        attempts = s["attempts"] + 1
+        state = ("failed_escalated" if attempts >= 3
+                 else "failed_retry_pending")
+        cur = c.execute(
+            """UPDATE notifications SET state=?, attempts=?, updated=?
+               WHERE id=? AND state='sending' AND updated<?""",
+            (state, attempts, time.time(), s["id"], time.time()-600))
+        if cur.rowcount == 1:  # concurrent recoverer already counted it
+            core.audit(c, actor, "notification_stale_claim_recovered",
+                       s["id"], f"{state} attempts={attempts}")
+    c.commit()
     # consent rechecked at dispatch: withdrawal after queueing must
     # never send, even if cancellation raced the dispatcher
     c.execute("""UPDATE notifications SET state='cancelled_consent'

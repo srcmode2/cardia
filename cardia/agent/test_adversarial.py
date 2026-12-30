@@ -1791,3 +1791,55 @@ def test_no_duplicate_active_referral_beyond_pending_sent():
               (rid, pid)); c.commit()
     checks = {i["check"] for i in integrity.verify()["issues"]}
     assert "duplicate_active_referrals" in checks
+
+def test_stale_sending_recovery_counts_attempt_and_escalates():
+    """Dispatcher dying mid-send: stale-claim recovery never counted an
+    attempt, so a crash loop could re-send unboundedly (attempts=3
+    stale 'sending' still sent, verified live). Recovery now counts
+    the crashed send and escalates at the bound without re-sending."""
+    import time as _time
+    from agent import notify
+    pid = core.add_patient("Stale", phone="+254700000010",
+                           consent_status="granted", consent_version="v1")
+    n = clinical.queue_notification(pid, "appointment_reminder",
+                                    clinic="Clinic", when="tomorrow", ref="R1")
+    c = core.db(); notify._ensure(c)
+    calls = []
+    class P:
+        def send(self, channel, dest, body):
+            calls.append(dest); return "mid-stale"
+    notify.register_provider("sms", P())
+    try:
+        # attempts=2 + crashed send = 3 -> escalated, provider not called
+        c.execute("UPDATE notifications SET state='sending', attempts=2, "
+                  "updated=? WHERE id=?",
+                  (_time.time() - 3600, n["notification_id"])); c.commit()
+        notify.dispatch_outbox()
+        row = c.execute("SELECT state,attempts FROM notifications WHERE id=?",
+                        (n["notification_id"],)).fetchone()
+        assert tuple(row) == ("failed_escalated", 3)
+        assert calls == []
+        # attempts=0 + crashed send = 1 -> retry pending, then sends once
+        n2 = clinical.queue_notification(pid, "appointment_reminder",
+                                         clinic="Clinic", when="friday", ref="R2")
+        c.execute("UPDATE notifications SET state='sending', attempts=0, "
+                  "updated=? WHERE id=?",
+                  (_time.time() - 3600, n2["notification_id"])); c.commit()
+        out = notify.dispatch_outbox()
+        row2 = c.execute("SELECT state,attempts FROM notifications WHERE id=?",
+                         (n2["notification_id"],)).fetchone()
+        assert tuple(row2) == ("sent", 1)
+        assert len(calls) == 1
+        # invalid limit must not mutate state before raising
+        n3 = clinical.queue_notification(pid, "appointment_reminder",
+                                         clinic="Clinic", when="monday", ref="R3")
+        c.execute("UPDATE notifications SET state='sending', attempts=0, "
+                  "updated=? WHERE id=?",
+                  (_time.time() - 3600, n3["notification_id"])); c.commit()
+        with pytest.raises(core.InputError):
+            notify.dispatch_outbox(limit="x")
+        row3 = c.execute("SELECT state,attempts FROM notifications WHERE id=?",
+                         (n3["notification_id"],)).fetchone()
+        assert tuple(row3) == ("sending", 0)
+    finally:
+        notify._PROVIDERS.pop("sms", None)
