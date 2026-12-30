@@ -8,7 +8,8 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from engine2 import sqi_features, rhythm_features
 from .reasoning import reason
-from .protocol import PROTOCOL_VERSION, PREPROCESSING_VERSION, ENVIRONMENTS, DEFAULT_PROTOCOL
+from .protocol import (PROTOCOL_VERSION, PREPROCESSING_VERSION, ENVIRONMENTS,
+                       DEFAULT_PROTOCOL, normalize_lead_config, LEAD_REVIEW_STATUSES)
 
 BASE = os.path.join(os.path.dirname(__file__), "..")
 META = json.load(open(os.path.join(BASE, "data/model_v2_meta.json")))
@@ -64,7 +65,7 @@ def db():
     # versioned migrations (task 14): additive columns, recorded once
     c.execute("CREATE TABLE IF NOT EXISTS schema_migrations(version INT PRIMARY KEY, applied REAL)")
     cols = {t: {r[1] for r in c.execute(f"PRAGMA table_info({t})")}
-            for t in ("patients", "recordings", "tasks", "audit")}
+            for t in ("patients", "recordings", "tasks", "audit", "inference_provenance")}
     for table, col, typ in [("patients", "tenant_id", "TEXT DEFAULT 'default'"),
                             ("patients", "consent_status", "TEXT DEFAULT 'unknown'"),
                             ("patients", "consent_version", "TEXT"),
@@ -77,6 +78,8 @@ def db():
                             ("recordings", "environment", "TEXT DEFAULT 'clinical'"),
                             ("recordings", "model_version", "TEXT"),
                             ("recordings", "protocol_version", "TEXT"),
+                            ("recordings", "lead_config", "TEXT"),
+                            ("inference_provenance", "lead_config", "TEXT"),
                             ("tasks", "tenant_id", "TEXT DEFAULT 'default'"),
                             ("tasks", "escalated_tier", "INT DEFAULT 0"),
                             ("audit", "tenant_id", "TEXT DEFAULT 'default'"),
@@ -271,6 +274,19 @@ def governance_hold_reasons(patient, environment):
         reasons.append("age unknown (validated population is adults; age required)")
     return reasons
 
+def _ectopy_note(res):
+    """Ectopy flag surfaced where the clinician works: the queue task.
+    MIT-BIH dose-response: frequent ectopy is the dominant FP mechanism,
+    so a high/borderline flag with ectopy pattern must say so up front.
+    Descriptive only; never changes band or locked thresholds."""
+    flags = ((res.get("reasoning") or {}).get("rhythm_flags") or [])
+    for f in flags:
+        if f.get("flag") == "ectopy_pattern_observed":
+            return (f" Ectopy pattern observed ({f.get('evidence','')}) — "
+                    "frequent ectopy mimics AFib on RR features; descriptive "
+                    "flag only, clinician interpretation required.")
+    return ""
+
 def _pathway_tasks(c, rid, patient_id, patient, res, safety, now):
     """Autonomous next step for a scored clinical recording. Returns state."""
     state = {"unreadable": "awaiting_rerecord", "low": "closed_routine",
@@ -281,7 +297,7 @@ def _pathway_tasks(c, rid, patient_id, patient, res, safety, now):
     if safety and res["band"] in ("low", "unreadable"):
         state = "awaiting_clinician"
         _task(c, rid, patient_id, "clinician_confirm", max(prio, 4.0), now + 86400,
-              "Safety gate: " + "; ".join(safety) + " \u2014 clinician review")
+              "Safety gate: " + "; ".join(safety) + " \u2014 clinician review" + _ectopy_note(res))
     if res["band"] == "unreadable":
         fails = c.execute("SELECT COUNT(*) n FROM recordings WHERE patient_id=? AND band='unreadable'",
                           (patient_id,)).fetchone()["n"]
@@ -293,7 +309,7 @@ def _pathway_tasks(c, rid, patient_id, patient, res, safety, now):
     elif res["band"] in ("high", "borderline"):
         sla_h = DEFAULT_PROTOCOL["review_sla_hours"][res["band"]]
         _task(c, rid, patient_id, "clinician_confirm", prio,
-              now + sla_h*3600, res["action"])
+              now + sla_h*3600, res["action"] + _ectopy_note(res))
         if res["band"] == "borderline":
             for d in DEFAULT_PROTOCOL["repeat_days_borderline"]:
                 _task(c, rid, patient_id, "repeat_recording", prio,
@@ -321,18 +337,22 @@ def _analyze_in_envelope(samples, fs):
     return res, res.pop("_rhy", None), []
 
 
-def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, environment="clinical"):
+def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, environment="clinical", lead_config=None):
     """Agent intake: analyze, set state, create the next task autonomously.
     Idempotency: same key returns the original recording, never duplicates."""
     if environment not in ENVIRONMENTS:
         raise InputError(f"environment must be one of {ENVIRONMENTS}")
+    try:
+        lead, lead_status, lead_note = normalize_lead_config(lead_config)
+    except ValueError as e:
+        raise InputError(str(e))
     c = db(); now = time.time()
     patient = c.execute("SELECT * FROM patients WHERE id=?", (patient_id,)).fetchone()
     if patient is None:
         raise InputError(f"unknown patient_id {patient_id}")
     payload_hash = hashlib.sha256(
         np.asarray(samples, dtype=np.float64).tobytes()
-        + f"|fs={fs}|env={environment}".encode()).hexdigest()
+        + f"|fs={fs}|env={environment}|lead={lead}".encode()).hexdigest()
     if idempotency_key:
         prev = c.execute("SELECT * FROM idempotency WHERE patient_id=? AND key=?",
                          (patient_id, idempotency_key)).fetchone()
@@ -356,12 +376,14 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, e
                "preprocessing_version": PREPROCESSING_VERSION,
                "thresholds_locked": dict(DEFAULT_PROTOCOL["thresholds_locked"]),
                "environment": environment,
+               "lead_config": lead,
+               "lead_validation": {"status": lead_status, "note": lead_note},
                "validation_report": "docs/model-card-and-validation-report.md",
                "safety_flags": []}
-        c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version,lead_config) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (rid, patient_id, source, fs, len(samples), None, None,
                    "held", None, "on_hold_governance", json.dumps(res), now, now,
-                   environment, MODEL_VERSION, PROTOCOL_VERSION))
+                   environment, MODEL_VERSION, PROTOCOL_VERSION, lead))
         raw = np.asarray(samples, dtype=np.float32).tobytes()
         c.execute("INSERT INTO waveforms(recording_id,fs,sha256,compressed) VALUES(?,?,?,?)",
                   (rid, fs, hashlib.sha256(raw).hexdigest(), zlib.compress(raw, 6)))
@@ -379,6 +401,8 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, e
     res["preprocessing_version"] = PREPROCESSING_VERSION
     res["thresholds_locked"] = dict(DEFAULT_PROTOCOL["thresholds_locked"])
     res["environment"] = environment
+    res["lead_config"] = lead
+    res["lead_validation"] = {"status": lead_status, "note": lead_note}
     res["validation_report"] = "docs/model-card-and-validation-report.md"
     # safety gate: low AFib score never auto-closes a dangerous trace
     hr = res.get("heart_rate_bpm") or 0
@@ -387,16 +411,18 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, e
     lo, hi = DEFAULT_PROTOCOL["low_band_safety_hr_bpm"]
     if hr and (hr > hi or hr < lo): safety.append(f"heart rate {hr:.0f} bpm outside {lo}-{hi}")
     if qrs_w and qrs_w > DEFAULT_PROTOCOL["wide_qrs_s"]: safety.append(f"wide QRS {qrs_w*1000:.0f} ms")
+    if lead_status in LEAD_REVIEW_STATUSES:
+        safety.append(f"lead {lead} {lead_status}: {lead_note}")
     res["safety_flags"] = safety
     res["reasoning"] = reason(dict(patient) if patient else None, res, rhy)
     state = {"unreadable": "awaiting_rerecord", "low": "closed_routine",
              "borderline": "awaiting_clinician", "high": "awaiting_clinician"}[res["band"]]
     if safety and state == "closed_routine":
         state = "awaiting_clinician"
-    c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version,lead_config) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (rid, patient_id, source, fs, len(samples), res["quality_score"],
                res.get("afib_score"), res["band"], res.get("heart_rate_bpm"),
-               state, json.dumps(res), now, now, environment, MODEL_VERSION, PROTOCOL_VERSION))
+               state, json.dumps(res), now, now, environment, MODEL_VERSION, PROTOCOL_VERSION, lead))
     raw = np.asarray(samples, dtype=np.float32).tobytes()
     c.execute("INSERT INTO waveforms(recording_id,fs,sha256,compressed) VALUES(?,?,?,?)",
               (rid, fs, hashlib.sha256(raw).hexdigest(), zlib.compress(raw, 6)))
@@ -404,11 +430,11 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, e
         c.execute("INSERT INTO idempotency(patient_id,key,payload_hash,recording_id) VALUES(?,?,?,?)",
                   (patient_id, idempotency_key, payload_hash, rid))
     if not res.pop("_no_inference", False):
-        c.execute("INSERT OR REPLACE INTO inference_provenance VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT OR REPLACE INTO inference_provenance(recording_id,model_version,quality_model_sha256,afib_model_sha256,quality_threshold,borderline_threshold,high_threshold,input_sha256,fs,n_samples,band,quality_score,afib_score,created,lead_config) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (rid, MODEL_VERSION, MODELS["quality"].digest, MODELS["afib"].digest,
                    META["quality_reject_t"], META["afib_borderline_t"], META["afib_high_t"],
                    payload_hash, fs, len(samples), res["band"],
-                   res["quality_score"], res.get("afib_score"), now))
+                   res["quality_score"], res.get("afib_score"), now, lead))
     audit(c, "agent", "recording_ingested", rid, f"band={res['band']} safety={safety}")
     # autonomous next step (clinical environment only; research/dev never enter clinical queue)
     if environment != "clinical":
@@ -432,12 +458,15 @@ def release_governance_hold(recording_id, actor="clinician"):
     hold = governance_hold_reasons(patient, rec["environment"] or "clinical")
     if hold:
         raise InputError("governance hold remains: " + "; ".join(hold))
+    lead, lead_status, lead_note = normalize_lead_config(rec["lead_config"])
     wf = get_waveform(recording_id)
     res, rhy, envelope_safety = _analyze_in_envelope(wf["samples"], wf["fs"])
     res.update({"model_version": MODEL_VERSION, "protocol_version": PROTOCOL_VERSION,
                 "preprocessing_version": PREPROCESSING_VERSION,
                 "thresholds_locked": dict(DEFAULT_PROTOCOL["thresholds_locked"]),
                 "environment": rec["environment"] or "clinical",
+                "lead_config": lead,
+                "lead_validation": {"status": lead_status, "note": lead_note},
                 "validation_report": "docs/model-card-and-validation-report.md",
                 "governance_hold_released_by": actor})
     hr = res.get("heart_rate_bpm") or 0
@@ -446,6 +475,8 @@ def release_governance_hold(recording_id, actor="clinician"):
     lo, hi = DEFAULT_PROTOCOL["low_band_safety_hr_bpm"]
     if hr and (hr > hi or hr < lo): safety.append(f"heart rate {hr:.0f} bpm outside {lo}-{hi}")
     if qrs_w and qrs_w > DEFAULT_PROTOCOL["wide_qrs_s"]: safety.append(f"wide QRS {qrs_w*1000:.0f} ms")
+    if lead_status in LEAD_REVIEW_STATUSES:
+        safety.append(f"lead {lead} {lead_status}: {lead_note}")
     res["safety_flags"] = safety
     res["reasoning"] = reason(dict(patient), res, rhy)
     c.execute("""UPDATE recordings SET quality_score=?, afib_score=?, band=?, hr=?,
@@ -454,13 +485,13 @@ def release_governance_hold(recording_id, actor="clinician"):
                res.get("heart_rate_bpm"), json.dumps(res), now, recording_id))
     payload_hash = hashlib.sha256(
         np.asarray(wf["samples"], dtype=np.float64).tobytes()
-        + f"|fs={wf['fs']}|env={res['environment']}".encode()).hexdigest()
+        + f"|fs={wf['fs']}|env={res['environment']}|lead={lead}".encode()).hexdigest()
     if not res.pop("_no_inference", False):
-        c.execute("INSERT OR REPLACE INTO inference_provenance VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT OR REPLACE INTO inference_provenance(recording_id,model_version,quality_model_sha256,afib_model_sha256,quality_threshold,borderline_threshold,high_threshold,input_sha256,fs,n_samples,band,quality_score,afib_score,created,lead_config) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (recording_id, MODEL_VERSION, MODELS["quality"].digest, MODELS["afib"].digest,
                    META["quality_reject_t"], META["afib_borderline_t"], META["afib_high_t"],
                    payload_hash, wf["fs"], len(wf["samples"]), res["band"],
-                   res["quality_score"], res.get("afib_score"), now))
+                   res["quality_score"], res.get("afib_score"), now, lead))
     c.execute("""UPDATE tasks SET state='done', done=? WHERE recording_id=?
                  AND kind='governance_hold' AND state='open'""", (now, recording_id))
     audit(c, actor, "governance_hold_released", recording_id, f"band={res['band']}")
@@ -481,13 +512,24 @@ def queue(limit=100, offset=0, tenant_id=None):
     """Danger-ordered work queue: priority desc, due asc. Not arrival order."""
     limit = min(max(int(limit), 1), 500); offset = max(int(offset), 0)
     c = db()
-    rows = c.execute("""SELECT t.*, p.name patient_name, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment
+    rows = c.execute("""SELECT t.*, p.name patient_name, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
         WHERE t.state='open' AND COALESCE(r.environment,'clinical')='clinical'
         AND (? IS NULL OR COALESCE(t.tenant_id,'default')=?) ORDER BY t.priority DESC, t.due ASC LIMIT ? OFFSET ?""", (tenant_id, tenant_id, limit, offset)).fetchall()
     out=[dict(r) for r in rows]
-    for r in out: r["patient_name"]=_dec(r.get("patient_name"))
+    for r in out:
+        r["patient_name"]=_dec(r.get("patient_name"))
+        detail = r.pop("recording_detail", None)
+        flags = []
+        try:
+            flags = (json.loads(detail or "{}").get("reasoning") or {}).get("rhythm_flags") or []
+        except (ValueError, AttributeError):
+            flags = []
+        r["rhythm_flags"] = flags
+        r["ectopy_pattern_observed"] = any(
+            f.get("flag") == "ectopy_pattern_observed" for f in flags)
+        r["lead_config"] = r.get("lead_config") or "unknown"
     return out
 
 def clinician_decision(recording_id, label, note="", actor="clinician"):
@@ -664,3 +706,81 @@ def stats(tenant_id=None):
         + (" AND t.tenant_id=?" if tenant_id is not None else ""), args).fetchone()["n"]
     out["model_cv"] = {"quality_auc": META["quality_auc_cv"], "afib_auc": META["afib_auc_cv"]}
     return out
+
+def _alert_rows(tenant_id=None, patient_id=None):
+    c = db()
+    where = "COALESCE(r.environment,'clinical')='clinical'"
+    args = []
+    if tenant_id is not None:
+        where += " AND COALESCE(r.tenant_id,'default')=?"; args.append(tenant_id)
+    if patient_id is not None:
+        where += " AND r.patient_id=?"; args.append(patient_id)
+    return [dict(r) for r in c.execute(
+        f"""SELECT r.id, r.patient_id, r.band, r.lead_config, r.detail, r.created,
+            (SELECT COUNT(*) FROM tasks t WHERE t.recording_id=r.id AND t.state='open') open_tasks
+            FROM recordings r WHERE {where} ORDER BY r.created""", args)]
+
+def _summarise_alerts(rows):
+    """Windows = recordings. Alert = high band (borderline counted apart).
+    Concentration answers the MIT-BIH finding: per-window alerts flood a
+    clinic when a few ectopy-heavy patients generate most of them."""
+    bands = {b: sum(r["band"] == b for r in rows)
+             for b in ("low", "borderline", "high", "unreadable", "held")}
+    readable = bands["low"] + bands["borderline"] + bands["high"]
+    ectopy = 0
+    for r in rows:
+        try:
+            flags = (json.loads(r["detail"] or "{}").get("reasoning") or {}).get("rhythm_flags") or []
+        except (ValueError, AttributeError):
+            flags = []
+        ectopy += any(f.get("flag") == "ectopy_pattern_observed" for f in flags)
+    return {
+        "windows": len(rows), "readable_windows": readable,
+        "coverage": round(readable / len(rows), 3) if rows else None,
+        "by_band": bands, "alerts_high": bands["high"],
+        "alert_rate_readable": round(bands["high"] / readable, 3) if readable else None,
+        "ectopy_flagged_windows": ectopy,
+        "open_tasks": sum(r["open_tasks"] for r in rows),
+        "leads": {lead: sum((r["lead_config"] or "unknown") == lead for r in rows)
+                  for lead in sorted({(r["lead_config"] or "unknown") for r in rows})},
+        "first_window": min((r["created"] for r in rows), default=None),
+        "last_window": max((r["created"] for r in rows), default=None),
+    }
+
+def patient_alert_summary(patient_id, tenant_id=None):
+    """Per-patient aggregation: how many windows, how many alerts, and
+    whether this patient is an alert concentrator. Clinical env only."""
+    rows = _alert_rows(tenant_id=tenant_id, patient_id=patient_id)
+    return {"patient_id": patient_id, "environment": "clinical",
+            **_summarise_alerts(rows),
+            "note": "windows are recordings, not independent patients; "
+                    "alert concentration per patient is the operational unit"}
+
+def alert_aggregation(tenant_id=None):
+    """Programme view: per-patient windows/alerts + concentration shares.
+    MIT-BIH: 23/41 non-AF records had >=1 high window, 11/41 >=5 — this
+    view makes that flood visible before it reaches the queue."""
+    rows = _alert_rows(tenant_id=tenant_id)
+    by_patient = {}
+    for r in rows:
+        by_patient.setdefault(r["patient_id"], []).append(r)
+    patients = [{"patient_id": pid, **_summarise_alerts(rs)}
+                for pid, rs in by_patient.items()]
+    patients.sort(key=lambda p: (-p["alerts_high"], -p["windows"]))
+    total_alerts = sum(p["alerts_high"] for p in patients)
+    def share(n):
+        return round(sum(p["alerts_high"] for p in patients[:n]) / total_alerts, 3) \
+            if total_alerts else None
+    return {
+        "tenant": tenant_id, "environment": "clinical",
+        "patients": len(patients), "windows": len(rows),
+        "alerts_high": total_alerts,
+        "patients_with_alert": sum(p["alerts_high"] >= 1 for p in patients),
+        "patients_with_5plus_alerts": sum(p["alerts_high"] >= 5 for p in patients),
+        "max_alerts_one_patient": max((p["alerts_high"] for p in patients), default=0),
+        "top_patient_alert_share": share(1), "top5_patient_alert_share": share(5),
+        "per_patient": patients,
+        "note": "concentration shares are of high-band alerts; a high share "
+                "means review capacity should target those patients first, "
+                "not that alerts are false",
+    }

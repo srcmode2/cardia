@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, FileResponse
 from pydantic import BaseModel, Field
 from typing import Optional
-from . import core, clinical
+from . import core, clinical, integrity
 
 app = FastAPI(title="Cardia autonomous screening agent", version="2.2.0")
 
@@ -319,3 +319,7 @@ def set_consent(pid: str, cbody: Consent, request: Request):
         raise HTTPException(422, "status must be granted/declined/withdrawn/unknown")
     return clinical.set_consent(pid, cbody.status, cbody.version,
                                 getattr(request.state, "actor", "clinician"))
+
+@app.get("/programme/integrity")
+def programme_integrity(request: Request):
+    return integrity.verify(getattr(request.state, "tenant", "default"))

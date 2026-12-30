@@ -276,3 +276,11 @@ def test_api_security_headers_and_bad_content_length():
     r2 = c.post("/patients", content=b"{}", headers={
         "content-type": "application/json", "content-length": "not-a-number"})
     assert r2.status_code in (400, 422)  # never 500
+
+def test_integrity_endpoint_shape():
+    from fastapi.testclient import TestClient
+    from .api import app
+    r = TestClient(app).get("/programme/integrity", headers={"X-API-Key": "ak"})
+    assert r.status_code == 200
+    body = r.json()
+    assert "issues" in body and isinstance(body["issues"], list)

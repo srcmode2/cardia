@@ -21,7 +21,65 @@ DEFAULT_PROTOCOL = {
     "inconclusive_rerecord_days": 3, "repeated_unreadable_threshold": 2,
     "low_band_audit_every": 20, "low_band_audit_due_days": 14,
     "thresholds_locked": {"quality": 0.05, "borderline": 0.05, "high": 0.15},
+    # MIT-BIH external finding 2026-12-31: lead placement changes coverage
+    # (V5 unreadable 10.0% vs MLII 3.7%). Lead is recorded + validated on
+    # every ingest; unvalidated leads never auto-close a low band.
+    "lead_configurations": "see LEAD_CONFIGURATIONS registry below",
+    "unvalidated_lead_action": "clinician_review_no_auto_close",
 }
+
+# canonical lead -> (validation status, evidence note). Statuses are
+# evidence labels, not approvals: protocol itself is still DRAFT.
+LEAD_CONFIGURATIONS = {
+    "lead_i": ("validated_training",
+               "CinC 2017 single-lead configuration the models were trained/validated on"),
+    "mlii": ("external_evaluated",
+             "MIT-BIH Arrhythmia channel 0 in 45/48 records; unreadable 3.7% (external test 2026-12-31)"),
+    "v5": ("external_evaluated_coverage_warning",
+           "MIT-BIH records 102/104/114 only (180 windows); unreadable 10.0% vs MLII 3.7%"),
+    "lead_ii": ("known_unvalidated", "no Cardia validation data for this lead"),
+    "lead_iii": ("known_unvalidated", "no Cardia validation data for this lead"),
+    "avr": ("known_unvalidated", "no Cardia validation data for this lead"),
+    "avl": ("known_unvalidated", "no Cardia validation data for this lead"),
+    "avf": ("known_unvalidated", "no Cardia validation data for this lead"),
+    "v1": ("known_unvalidated", "no Cardia validation data for this lead"),
+    "v2": ("known_unvalidated", "no Cardia validation data for this lead"),
+    "v3": ("known_unvalidated", "no Cardia validation data for this lead"),
+    "v4": ("known_unvalidated", "no Cardia validation data for this lead"),
+    "v6": ("known_unvalidated", "no Cardia validation data for this lead"),
+    "unknown": ("not_recorded",
+                "lead not supplied at ingest; recorded as unknown, never assumed lead_i"),
+}
+_LEAD_ALIASES = {
+    "i": "lead_i", "lead1": "lead_i", "lead_1": "lead_i", "limb_i": "lead_i",
+    "handheld_lead_i": "lead_i", "alivecor_lead_i": "lead_i",
+    "ii": "lead_ii", "lead2": "lead_ii", "lead_2": "lead_ii",
+    "iii": "lead_iii", "lead3": "lead_iii", "lead_3": "lead_iii",
+    "ml_ii": "mlii", "modified_lead_ii": "mlii", "modified_ii": "mlii",
+    "": "unknown", "none": "unknown", "not_recorded": "unknown",
+}
+# Leads whose score may be shown but must not auto-close / pass silently.
+LEAD_REVIEW_STATUSES = ("external_evaluated_coverage_warning", "known_unvalidated")
+
+def normalize_lead_config(value):
+    """Validate a caller-supplied lead configuration.
+    Returns (canonical, status, note). Raises ValueError on an
+    unrecognised lead string: a typo'd lead must fail loudly at ingest,
+    not be silently stored as if validated. None -> unknown/not_recorded
+    (legacy callers), recorded honestly rather than assumed."""
+    if value is None:
+        canonical = "unknown"
+    elif not isinstance(value, str) or len(value) > 32:
+        raise ValueError("lead_config must be a short string, e.g. 'lead_i', 'MLII', 'V5'")
+    else:
+        key = value.strip().lower().replace(" ", "_").replace("-", "_")
+        canonical = _LEAD_ALIASES.get(key, key)
+        if canonical not in LEAD_CONFIGURATIONS:
+            raise ValueError(
+                f"unrecognised lead_config {value!r}; known leads: "
+                + ", ".join(sorted(LEAD_CONFIGURATIONS)))
+    status, note = LEAD_CONFIGURATIONS[canonical]
+    return canonical, status, note
 
 def rhythm_flags(rhy, band):
     """Descriptive layer between screening and clinician interpretation."""
