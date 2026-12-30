@@ -324,3 +324,10 @@ labelled global-chain, undecided-high counts clinical environment only.
 Backup destination guard uses realpath (symlink to live DB refused);
 verify_restore reports missing file/tables honestly instead of crashing.
 Locked thresholds untouched, real data only.
+
+## Batch 2026-12-31 reasoning single-source + defensive unknowns
+Red-flag HR thresholds, protocol version and borderline repeat days in
+reasoning output now rendered from DEFAULT_PROTOCOL (was hardcoded copies
+that could drift). CHA2DS2-VA: invalid age / non-boolean risk factors are
+missing inputs, never counted; differential tolerates None/NaN features.
+Locked thresholds untouched, real data only.

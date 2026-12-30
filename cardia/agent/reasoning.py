@@ -3,13 +3,15 @@ Deterministic evidence engine: every statement traces to a measured feature.
 Differential diagnosis, evidence for/against, uncertainty, next best action,
 guideline pathway. No generative text, no invented findings."""
 import json
+from .protocol import DEFAULT_PROTOCOL, rhythm_flags
 
 def cha2ds2_va(age, sex, risk):
     """Stroke-risk score from recorded factors only. Unknown = not counted,
     and reported as missing so nobody mistakes absence for absence of risk."""
-    risk = risk or {}
+    risk = risk if isinstance(risk, dict) else {}
     score, parts, missing = 0, [], []
-    if age is None:
+    if type(age) is not int or not (0 <= age <= 130):
+        age = None
         missing.append("age")
     elif age >= 75:
         score += 2; parts.append("age>=75 (+2)")
@@ -20,9 +22,10 @@ def cha2ds2_va(age, sex, risk):
                             ("diabetes", 1, "diabetes"),
                             ("prior_stroke", 2, "prior stroke/TIA"),
                             ("vascular", 1, "vascular disease")]:
-        if risk.get(key):
+        if risk.get(key) is True:
             score += pts; parts.append(f"{label} (+{pts})")
-        elif key not in risk:
+        elif risk.get(key) is not False:
+            # unknown / non-boolean: missing, never counted either way
             missing.append(key)
     # CHA2DS2-VA (ESC 2024): sex is not a scoring component, so unknown
     # sex does not make the assessment incomplete
@@ -38,9 +41,11 @@ def cha2ds2_va(age, sex, risk):
 
 def differential(rhy, band):
     """Rank competing explanations from measured rhythm pattern."""
-    cv = rhy.get("rr_cv", 0); sl = rhy.get("short_long_frac", 0)
-    ac1 = rhy.get("rr_autocorr1", 0); ent = rhy.get("rr_entropy", 0)
-    hr = rhy.get("heart_rate_bpm", 0)
+    def _f(k):
+        v = rhy.get(k, 0)
+        return float(v) if type(v) in (int, float) and v == v else 0.0
+    cv, sl = _f("rr_cv"), _f("short_long_frac")
+    ac1, ent, hr = _f("rr_autocorr1"), _f("rr_entropy"), _f("heart_rate_bpm")
     cands = []
     # AFib: irregularly irregular, high entropy, no pattern, no autocorrelation
     af = 0
@@ -75,8 +80,6 @@ def differential(rhy, band):
            [{"condition": "no rhythm abnormality pattern", "evidence_strength": 0,
              "evidence": [f"RR CV {cv:.3f}", f"heart rate {hr:.0f} bpm"]}]
 
-from .protocol import rhythm_flags
-
 def reason(patient, analysis, rhy):
     """Full case reasoning: what, why, how sure, what next, what could fool us."""
     band = analysis["band"]
@@ -108,13 +111,17 @@ def reason(patient, analysis, rhy):
     elif band == "borderline":
         out["assessment"] = "Indeterminate: pattern neither clearly regular nor AFib-like."
         out["uncertainty"] = "high — borderline band is where ectopy and early/paroxysmal AFib overlap"
-        out["next_action"] = "Clinician review plus repeat recordings on separate days (paroxysmal AFib hides)"
+        _d = DEFAULT_PROTOCOL["repeat_days_borderline"]
+        out["next_action"] = (f"Clinician review plus repeat recordings day +{_d[0]} and "
+                              f"day +{_d[1]} (paroxysmal AFib hides)")
     else:
         out["assessment"] = "Regular rhythm pattern; no AFib signal in this trace."
         out["uncertainty"] = "a single short trace cannot exclude paroxysmal AFib"
         out["next_action"] = "Routine re-screen per program schedule; sooner if palpitations/syncope/stroke symptoms"
+    _lo, _hi = DEFAULT_PROTOCOL["urgent_hr_bpm"]
     out["red_flags"] = ("Escalate same day regardless of band if: chest pain, severe breathlessness, "
-                        "syncope, focal weakness/speech change, HR>130 or <40 with symptoms (protocol v0.1-draft)")
+                        f"syncope, focal weakness/speech change, HR>{_hi} or <{_lo} with symptoms "
+                        f"(protocol {DEFAULT_PROTOCOL['version']})")
     return out
 
 cha2ds2_vasc = cha2ds2_va  # legacy name; score is CHA2DS2-VA

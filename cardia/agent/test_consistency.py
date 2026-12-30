@@ -27,7 +27,10 @@ def test_no_stale_hr_escalation_threshold():
         s = read(p)
         assert "HR>150" not in s and "hr > 150" not in s, p
     assert DEFAULT_PROTOCOL["urgent_hr_bpm"] == [40, 130]
-    assert "HR>130 or <40" in read("agent/reasoning.py")
+    # rendered from protocol single source, not a hardcoded copy
+    from agent.reasoning import reason as _reason
+    assert "HR>130 or <40" in _reason(None, {"band": "low"}, None)["red_flags"]
+    assert "HR>130" not in read("agent/reasoning.py")
     # narrower low-band gate is distinct and named as such
     assert DEFAULT_PROTOCOL["low_band_safety_hr_bpm"] == [50, 110]
 
@@ -72,10 +75,22 @@ def test_afdb_numbers_agree_with_denominators():
 
 def test_protocol_version_consistent():
     assert DEFAULT_PROTOCOL["version"] == PROTOCOL_VERSION == "0.1-draft"
-    assert "protocol v0.1-draft" in read("agent/reasoning.py")
+    from agent.reasoning import reason as _reason
+    assert "protocol 0.1-draft" in _reason(None, {"band": "low"}, None)["red_flags"]
 
 def test_clinician_ui_escapes_queue_fields():
     html = open("static/clinician.html").read()
     assert "const esc=" in html
     for field in ("patient_name", "detail", "band", "kind", "recording_id"):
         assert f"${{t.{field}" not in html, f"unescaped {field} in clinician UI"
+
+def test_cha_and_differential_defensive_unknowns():
+    # non-boolean risk / invalid age = missing, never counted
+    out = cha2ds2_va("70", None, {"hypertension": "yes", "diabetes": False,
+        "heart_failure": False, "prior_stroke": False, "vascular": False})
+    assert out["status"] == "incomplete" and out["score"] is None
+    assert "age" in out["missing_inputs"]
+    assert "hypertension" in out["missing_inputs"]
+    from agent.reasoning import differential
+    d = differential({"rr_cv": None, "heart_rate_bpm": None}, "low")
+    assert d and d[0]["condition"]
