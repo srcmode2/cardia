@@ -60,3 +60,14 @@ Worth continuing, not worth clinical use yet. Core auth/tenant/quality-gate
 held; workflow corners (research leak, urgent closure, referral lifecycle)
 were genuinely unsafe and are now fixed+tested. Consent/age-unknown and
 out-of-envelope scoring must close before any pilot. Not clinical validation.
+
+## Open findings closed (follow-up batches)
+- Consent unknown / age unknown: governance hold (band=held, no score,
+  no provenance, governance_hold task cannot close while held), release
+  path scores stored waveform after consent+age recorded. Consent API.
+- fs outside 200-500: unreadable, no score, documented decision.
+- Decision reopen: governed, reason required, history preserved.
+- Test isolation: per-test temp DB (conftest + dynamic CARDIA_DB).
+- Route-role shadowing fixed (clinician reopen/release/consent).
+Remaining: /clinician shell role, app-level tenant isolation, protocol
+DRAFT, prospective validation, PPB/DHA/DPIA. Not clinical validation.

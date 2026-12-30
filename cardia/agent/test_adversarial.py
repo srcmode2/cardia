@@ -196,3 +196,17 @@ def test_request_id_and_security_headers():
     assert r.headers["x-request-id"] == "abc-123"
     assert r.headers["cache-control"] == "no-store"
     assert r.headers["x-frame-options"] == "DENY"
+
+def test_queue_limit_clamped_in_core():
+    assert len(core.queue(limit=-1)) <= 500
+    assert core.queue(limit=1, offset=-5) is not None
+
+def test_unreadable_definitive_decision_needs_visual_note():
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 1000)  # outside envelope, unreadable
+    assert r["band"] == "unreadable"
+    with pytest.raises(core.InputError):
+        core.clinician_decision(r["recording_id"], "afib_confirmed")
+    out = core.clinician_decision(r["recording_id"], "afib_confirmed",
+                                  note="visual read of stored waveform by clinician")
+    assert out["label"] == "afib_confirmed"
