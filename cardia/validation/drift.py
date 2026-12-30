@@ -1,0 +1,79 @@
+"""Score/feature drift monitor for Cardia (task 29).
+
+Compares a reference distribution (e.g. validation OOF scores, or a site's
+first-month scores) with a current window. PSI thresholds 0.10/0.25 are the
+conventional credit-scoring heuristics, NOT clinically validated cut-offs:
+they trigger human review of case-mix/device/site changes, never automatic
+model changes. No patient data is stored by this module.
+"""
+import numpy as np
+
+BANDS = ("low", "borderline", "high")  # shipped thresholds 0.05 / 0.15
+
+
+def population_stability_index(expected, actual, bins=10):
+    """PSI of `actual` against `expected` using expected-quantile bins."""
+    expected = np.asarray(expected, float)
+    actual = np.asarray(actual, float)
+    expected = expected[np.isfinite(expected)]
+    actual = actual[np.isfinite(actual)]
+    if len(expected) < 20 or len(actual) < 20:
+        raise ValueError("drift check needs >=20 finite values per window")
+    edges = np.unique(np.quantile(expected, np.linspace(0, 1, bins + 1)))
+    if len(edges) < 3:
+        raise ValueError("reference distribution too degenerate for PSI")
+    edges[0], edges[-1] = -np.inf, np.inf
+    e = np.histogram(expected, edges)[0] / len(expected)
+    a = np.histogram(actual, edges)[0] / len(actual)
+    e = np.clip(e, 1e-4, None)
+    a = np.clip(a, 1e-4, None)
+    return float(np.sum((a - e) * np.log(a / e)))
+
+
+def _band_fracs(scores, borderline_t=0.05, high_t=0.15):
+    s = np.asarray(scores, float)
+    return {
+        "low": float(np.mean(s < borderline_t)),
+        "borderline": float(np.mean((s >= borderline_t) & (s < high_t))),
+        "high": float(np.mean(s >= high_t)),
+    }
+
+
+def score_drift(reference_scores, current_scores,
+                borderline_t=0.05, high_t=0.15):
+    """Drift report for AFib scores. Alert levels are review triggers only."""
+    ref = np.asarray(reference_scores, float)
+    cur = np.asarray(current_scores, float)
+    psi = population_stability_index(ref, cur)
+    level = "stable" if psi < 0.10 else "moderate" if psi < 0.25 else "major"
+    ref_b = _band_fracs(ref, borderline_t, high_t)
+    cur_b = _band_fracs(cur, borderline_t, high_t)
+    return {
+        "n_reference": int(len(ref)), "n_current": int(len(cur)),
+        "psi": psi, "alert_level": level,
+        "mean_reference": float(ref.mean()), "mean_current": float(cur.mean()),
+        "median_reference": float(np.median(ref)),
+        "median_current": float(np.median(cur)),
+        "band_fracs_reference": ref_b, "band_fracs_current": cur_b,
+        "band_frac_delta": {k: cur_b[k] - ref_b[k] for k in BANDS},
+        "action": ("none" if level == "stable" else
+                   "human review: check case-mix, device, site, quality-gate "
+                   "rejection rate before any model/threshold change"),
+    }
+
+
+def feature_drift(reference, current):
+    """PSI per named feature. Inputs: dict name -> sequence of values."""
+    out = {}
+    for name, ref_vals in reference.items():
+        if name not in current:
+            out[name] = {"error": "missing in current window"}
+            continue
+        try:
+            psi = population_stability_index(ref_vals, current[name])
+            out[name] = {"psi": psi,
+                         "alert_level": ("stable" if psi < 0.10 else
+                                         "moderate" if psi < 0.25 else "major")}
+        except ValueError as e:
+            out[name] = {"error": str(e)}
+    return out

@@ -160,6 +160,76 @@ def fused_score(vec, groups, baseline: Baseline):
     loo_fused = [0.5 * a / med_cur + 0.5 * b / med_knn for a, b in zip(loo_cur, loo_knn)]
     return fused, per_group, cur, knn, loo_fused
 
+# Ratio thresholds measured on DCASE/MIMII (240 test clips, 4 machines):
+# old p95 rule flagged 8-13% normal / 11-39% anomaly (baseline 10/40, fused);
+# ratio>1.3 flags 16-32% normal / 36-63% anomaly — higher balanced accuracy
+# and fixes the live pump case (anomaly ratio 1.47 labelled "consistent"
+# because 10-clip p95 was 2.34). Trade-off: more false "deviating" on normal.
+RATIO_DEVIATING, RATIO_ANOMALOUS = 1.3, 1.75
+
+def status_from_ratio(ratio):
+    if ratio is None:
+        return "uncalibrated"
+    if ratio <= RATIO_DEVIATING:
+        return "consistent_with_baseline"
+    if ratio <= RATIO_ANOMALOUS:
+        return "deviating"
+    return "anomalous"
+
+def baseline_quality(baseline: Baseline, groups) -> dict:
+    """0-100 enrollment quality: clip count, LOO dispersion, outlier clips.
+    Guidance is actionable: add clips, re-record outliers, check placement."""
+    if baseline.n < 3:
+        return {"score": 0, "grade": "insufficient", "baseline_clips": baseline.n,
+                "guidance": ["Enroll at least 3 known-good clips; 10+ recommended, 40 best."]}
+    _, _, _, _, loo = fused_score(baseline.vectors[0], groups, baseline)
+    loo = np.array(loo, dtype=float)
+    med = float(np.median(loo)); p95 = float(np.percentile(loo, 95))
+    dispersion = p95 / med if med > 0 else float("inf")   # ~1.3 tight, >2.3 wide
+    outlier_frac = float(np.mean(loo / med > 2.0)) if med > 0 else 1.0
+    count_score = min(baseline.n, 40) / 40 * 40
+    dispersion_score = float(np.clip((2.5 - dispersion) / 1.2, 0, 1)) * 40
+    outlier_score = (1 - min(outlier_frac * 3, 1)) * 20
+    score = int(round(count_score + dispersion_score + outlier_score))
+    guidance = []
+    if baseline.n < 10:
+        guidance.append(f"Only {baseline.n} baseline clips; enroll 10+ (40 best) in known-good state.")
+    if dispersion > 2.0:
+        guidance.append("Baseline clips vary widely (p95/median %.2f); check mic placement, "
+                        "load state and background noise, then add consistent clips." % dispersion)
+    if outlier_frac > 0:
+        guidance.append(f"{int(outlier_frac*baseline.n)} baseline clip(s) look like outliers "
+                        "(LOO ratio >2); re-record or remove them — a sick baseline defends sickness as normal.")
+    if not guidance:
+        guidance.append("Baseline looks consistent. Re-enroll after maintenance or sensor moves.")
+    grade = "good" if score >= 70 else "fair" if score >= 45 else "poor"
+    return {"score": score, "grade": grade, "baseline_clips": baseline.n,
+            "loo_median": round(med, 3), "loo_p95": round(p95, 3),
+            "dispersion_p95_over_median": round(dispersion, 2),
+            "outlier_clip_fraction": round(outlier_frac, 3), "guidance": guidance}
+
+def wrong_machine_guard(embedding, baseline_embeddings) -> dict:
+    """Identity check via CLAP max-cosine vs baseline self-similarity.
+    Measured DCASE baseline-10: catches ~52% of wrong-machine normals,
+    flags ~10% of same-machine scans — a warning, never a hard reject.
+    Physics distance alone does NOT separate wrong machines (AUC 0.48-0.80)."""
+    if not embedding or not baseline_embeddings or len(baseline_embeddings) < 3:
+        return {"available": False, "possible_wrong_machine": None,
+                "note": "CLAP embedding/baseline unavailable; physics distance alone "
+                        "cannot verify machine identity — confirm asset manually."}
+    def _n(v):
+        v = np.asarray(v, dtype=float)
+        return v / (np.linalg.norm(v) + 1e-12)
+    B = np.array([_n(b) for b in baseline_embeddings])
+    self_max = [float(np.max(np.delete(B @ B[i], i))) for i in range(len(B))]
+    threshold = float(np.percentile(self_max, 10)) - 0.05
+    max_cos = float(np.max(B @ _n(embedding)))
+    return {"available": True, "max_cosine_to_baseline": round(max_cos, 3),
+            "identity_threshold": round(threshold, 3),
+            "possible_wrong_machine": bool(max_cos < threshold),
+            "note": "Warning only (~52% wrong-machine catch, ~10% same-machine flag "
+                    "on DCASE baseline-10); confirm asset before acting."}
+
 def score_against_baseline(vec, groups, baseline: Baseline) -> dict:
     dist, per_group, cur, knn, loo = fused_score(vec, groups, baseline)
     if loo:
@@ -168,14 +238,7 @@ def score_against_baseline(vec, groups, baseline: Baseline) -> dict:
         ratio = dist / med if med > 0 else float("inf")
     else:
         pct, med, p95, ratio = None, None, None, None
-    if pct is None:
-        status = "uncalibrated"
-    elif dist <= p95:
-        status = "consistent_with_baseline"
-    elif ratio is not None and ratio <= 2.0:
-        status = "deviating"
-    else:
-        status = "anomalous"
+    status = status_from_ratio(ratio)
     # which mel bands moved most (shape group, first 64 dims)
     z = baseline.z(vec)
     band_z = z[:64]
@@ -193,6 +256,8 @@ def score_against_baseline(vec, groups, baseline: Baseline) -> dict:
         "percentile_vs_baseline": round(pct,1) if pct is not None else None,
         "distance_ratio_vs_typical": round(ratio,2) if ratio is not None else None,
         "status": status,
+        "status_method": "ratio thresholds 1.3/1.75 (DCASE-measured); p95 reported for context",
+        "baseline_quality": baseline_quality(baseline, groups),
         "most_deviant_bands": [{"band": int(i), "centre_hz": mel_centres[int(i)],
                                 "z": round(float(band_z[i]),2)} for i in top_bands],
     }

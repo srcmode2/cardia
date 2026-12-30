@@ -53,6 +53,23 @@ def db():
     """)
     c.execute("PRAGMA journal_mode=WAL"); c.execute("PRAGMA busy_timeout=5000")
     c.execute("PRAGMA foreign_keys=ON")
+    # versioned migrations (task 14): additive columns, recorded once
+    c.execute("CREATE TABLE IF NOT EXISTS schema_migrations(version INT PRIMARY KEY, applied REAL)")
+    cols = {t: {r[1] for r in c.execute(f"PRAGMA table_info({t})")}
+            for t in ("patients", "recordings", "tasks")}
+    for table, col, typ in [("patients", "tenant_id", "TEXT DEFAULT 'default'"),
+                            ("patients", "consent_status", "TEXT DEFAULT 'unknown'"),
+                            ("patients", "consent_version", "TEXT"),
+                            ("patients", "known_afib", "INT"), ("patients", "pacemaker", "INT"),
+                            ("recordings", "tenant_id", "TEXT DEFAULT 'default'"),
+                            ("recordings", "symptoms", "TEXT"),
+                            ("recordings", "device", "TEXT"), ("recordings", "site", "TEXT"),
+                            ("recordings", "worker", "TEXT"),
+                            ("tasks", "tenant_id", "TEXT DEFAULT 'default'")]:
+        if col not in cols[table]:
+            c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+    c.execute("INSERT OR IGNORE INTO schema_migrations VALUES(2,?)", (time.time(),))
+    c.commit()
     return c
 
 def get_waveform(recording_id):
@@ -86,7 +103,7 @@ def add_patient(name, age=None, sex=None, phone=None, risk=None):
         if k not in RISK_KEYS or not isinstance(v, bool):
             raise InputError(f"risk.{k} must be a boolean among {RISK_KEYS}")
     c = db(); pid = uuid.uuid4().hex[:12]
-    c.execute("INSERT INTO patients VALUES(?,?,?,?,?,?,?)",
+    c.execute("INSERT INTO patients(id,name,age,sex,phone,risk,created) VALUES(?,?,?,?,?,?,?)",
               (pid, _enc(name), age, sex, _enc(phone), json.dumps(risk or {}), time.time()))
     audit(c, "agent", "patient_added", pid, "")  # no PHI in audit
     c.commit()
@@ -184,7 +201,7 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None):
              "borderline": "awaiting_clinician", "high": "awaiting_clinician"}[res["band"]]
     if safety and state == "closed_routine":
         state = "awaiting_clinician"
-    c.execute("INSERT INTO recordings VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (rid, patient_id, source, fs, len(samples), res["quality_score"],
                res.get("afib_score"), res["band"], res.get("heart_rate_bpm"),
                state, json.dumps(res), now, now))
@@ -223,7 +240,7 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None):
 
 def _task(c, rid, pid, kind, prio, due, detail):
     tid = uuid.uuid4().hex[:12]
-    c.execute("INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?,?)",
+    c.execute("INSERT INTO tasks(id,recording_id,patient_id,kind,priority,due,state,detail,created,done) VALUES(?,?,?,?,?,?,?,?,?,?)",
               (tid, rid, pid, kind, prio, due, "open", detail, time.time(), None))
     audit(c, "agent", "task_created", tid, kind)
     return tid

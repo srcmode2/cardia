@@ -1,0 +1,50 @@
+import os, tempfile
+os.environ.setdefault("CARDIA_DB", tempfile.mktemp(suffix=".db"))
+import pytest
+from scipy.io import loadmat
+from agent import core, clinical
+
+def load(n): return loadmat(f"data/training2017/{n}.mat")["val"][0].astype(float).tolist()
+
+@pytest.fixture(scope="module")
+def pid(): return core.add_patient("Safety Test", age=78, sex="F",
+                                  risk={"hypertension": True, "prior_stroke": True})
+
+def test_urgent_symptom_not_suppressed_by_low_score(pid):
+    r = clinical.ingest_with_safety(pid, load("A00001"), 300,
+                                    symptoms={"chest_pain": True})
+    assert r["band"] == "low" and r["urgent_escalation"] == ["chest_pain"]
+    kinds = [t["kind"] for t in core.queue(limit=50)]
+    assert "urgent_symptom_review" in kinds
+
+def test_cross_tenant_denied(pid):
+    with pytest.raises(core.InputError):
+        clinical.ingest_with_safety(pid, load("A00001"), 300, tenant_id="other-clinic")
+
+def test_consent_declined_blocks(pid):
+    p2 = core.add_patient("Declined", age=70)
+    clinical.set_consent(p2, "declined", "v1", "worker1")
+    with pytest.raises(core.InputError):
+        clinical.ingest_with_safety(p2, load("A00001"), 300)
+
+def test_eligibility_unknowns():
+    assert clinical.eligibility({"age": None})["eligible"] is None
+    assert clinical.eligibility({"age": 70, "known_afib": 1})["eligible"] is False
+    e = clinical.eligibility({"age": 70})
+    assert e["eligible"] and "known_afib" in e["unknowns"]
+
+def test_waveform_access_logged_and_tenant_checked(pid):
+    r = clinical.ingest_with_safety(pid, load("A00004"), 300)
+    w = clinical.waveform_access(r["recording_id"], "dr_amina", "confirmation")
+    assert len(w["samples"]) > 1000
+    with pytest.raises(core.InputError):
+        clinical.waveform_access(r["recording_id"], "dr_x", "x", tenant_id="other")
+
+def test_programme_report_and_audit_export(pid):
+    rep = clinical.programme_report()
+    assert "unreadable_by_site" in rep and rep["states"]
+    assert isinstance(clinical.audit_export(), list)
+
+def test_bleeding_checklist_unknowns():
+    out = clinical.bleeding_checklist({"prior_bleed": True})
+    assert "renal_impairment" in out["unknown"]

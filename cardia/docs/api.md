@@ -1,0 +1,31 @@
+# Cardia API (v2.2.0) — from actual routes in `agent/api.py`
+
+Base: `uvicorn agent.api:app --port 8790`. Screening only; clinician confirms.
+
+## Auth
+Header `X-API-Key`. Keys configured as `CARDIA_API_KEYS="key:role:actor,..."`;
+roles: `ingest`, `clinician`, `readonly`, `admin`. Legacy `CARDIA_API_KEY`
+maps to admin. Production (`CARDIA_ENV=production`) fails closed without keys.
+Rate limit 240 req/min/key (429), body cap 20 MB (413).
+Errors: 401 bad/missing key, 403 role, 404 unknown id, 422 invalid input.
+
+## Routes
+| Method | Path | Roles | Body / params | Returns |
+|---|---|---|---|---|
+| GET | `/health` | open | — | `{status, version, model_version, model_cv{quality_auc_cv, afib_auc_cv}}` |
+| POST | `/patients` | ingest, admin | `{name(1-200), age?, sex?, phone?, risk?{hypertension,diabetes,prior_stroke,heart_failure,vascular: bool}}` | 201 `{patient_id}`; 422 bad risk |
+| POST | `/recordings` | ingest, admin | `{patient_id, samples[float], fs=300, source="upload", idempotency_key?<=64}` | 201 ingest result: band (`low/borderline/high/unreadable`), afib_score (null if unreadable), quality_score, heart_rate_bpm, safety_flags, reasoning, state, recording_id; 422 invalid/unknown patient/key-reuse-with-different-payload |
+| GET | `/recordings/{rid}/waveform` | clinician, admin | — | `{recording_id, fs, sha256, samples[]}` for visual confirmation; 404 |
+| GET | `/queue?limit=100&offset=0` | clinician, readonly, admin | limit capped 500 | `{queue:[tasks danger-ordered]}` |
+| POST | `/recordings/{rid}/decision` | clinician, admin | `{label: afib_confirmed\|not_afib\|inconclusive, note?}` | decision + next_task; actor taken from API key; 422 bad label/state, 404 |
+| POST | `/tasks/{tid}/complete` | clinician, admin | — | `{task_id, state:done}` (idempotent replay flagged); 404 |
+| POST | `/sweep` | admin | — | `{escalated:[{task_id,kind,overdue_days,tier}]}` original due preserved |
+| GET | `/stats` | clinician, readonly, admin | — | recordings, by_band, by_state, outcomes_by_band with Wilson 95% CI, open_tasks, model_cv |
+
+## Notes
+- Idempotency scoped per patient + payload hash; same key + different payload = 422.
+- Low band never auto-closes when safety flags fire (HR outside 50–110,
+  wide QRS, fs outside validated 200–500 Hz) — clinician task created.
+- Waveform stored compressed + SHA-256; model ONNX hash-verified at startup,
+  `model_version` stamped per recording.
+- PHI name/phone Fernet-encrypted at rest when `CARDIA_PHI_KEY` set.

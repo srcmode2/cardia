@@ -1,0 +1,42 @@
+# Overnight engineering report — 2026-12-31
+Spec: CARDIA Master Product Specification (Glen, 2026-12-31 00:01 Dubai).
+Baseline: 22/22 tests before changes. Final: 48 tests pass
+(agent 22, clinical 7, interop 13, drift 6).
+
+## Task register summary
+30 PASS, 17 PARTIAL, 3 BLOCKED. Full register: overnight-task-register.json.
+Lane evidence: model-validation-lane.md, interop-lane.md, platform-resona-lane.md.
+
+## Key measured results
+- AFDB external patient/record-level: window AUC 0.979, unit AUC 1.000 (44 units, CI degenerate, flagged)
+- fs subgroup AUC 250Hz 0.985 / 300Hz 0.994 / 500Hz 0.987 (in-sample, labelled); quality gate fs-sensitive
+- Duration: 10s AUC 0.950, 30s 0.992, 60s 0.993
+- Noise: gate fails safe, unreadable 62-87% at 0dB, scored AUC >=0.97 (survivorship noted)
+- Decision curve: net benefit negative at 1% prevalence pt=0.15 — targeted screening load-bearing
+- Resona threshold fix: anomaly flagged 0.108->0.317 at baseline-10, balanced 0.513->0.592
+- Load test: 0 errors, ingest mean 621ms p95 996ms (shared CPU, directional)
+
+## Safety invariants proven by tests
+Urgent symptom + low score still escalates; cross-tenant denied; declined
+consent blocks; unreadable never scored; waveform access logged + tenant-checked.
+
+## BLOCKED (honest)
+32 Apple Watch, 33 KardiaMobile, 36 DICOM — no verified real export samples;
+parsers against guessed formats would be fabrication. Need one real sample each.
+
+## PARTIAL highlights
+Tenant isolation (app-level, no DB row-level security yet); Postgres path
+documented not migrated; async jobs design not durable queue; Docker/CI
+written not executed (no Docker binary / no GitHub push yet); notifications
+no provider; prospective pilot protocol needs clinical owner + approvals.
+
+## Regulatory
+No clinical deployment claim. PPB MDSW classification + DHA certification
+applicability + DPIA required before facility pilot. See docs/kenya-regulatory-readiness.md.
+
+## Next five priorities
+1. GitHub push (Glen approval code) -> CI runs, Pages public link
+2. Postgres + row-level tenant security
+3. Durable async ingest queue
+4. Real Apple/Kardia/DICOM samples -> parsers
+5. Clinical owner + prospective pilot protocol approval

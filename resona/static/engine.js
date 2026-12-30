@@ -133,8 +133,8 @@ function scoreBaseline(vec,base){
   if(f.loo.length){pct=f.loo.filter(d=>d<=f.dist).length/f.loo.length*100;
     med=median(f.loo);const s=[...f.loo].sort((a,b)=>a-b);
     p95=s[Math.min(s.length-1,Math.floor(0.95*s.length))];ratio=f.dist/med;}
-  const status=pct===null?"uncalibrated":f.dist<=p95?"consistent_with_baseline":
-    ratio<=2?"deviating":"anomalous";
+  const status=ratio===null?"uncalibrated":ratio<=1.3?"consistent_with_baseline":
+    ratio<=1.75?"deviating":"anomalous"; // DCASE-measured ratio thresholds, mirrors features.py
   const z=base.z(vec),bandZ=z.slice(0,64);
   const top=[...bandZ.keys()].sort((a,b)=>Math.abs(bandZ[b])-Math.abs(bandZ[a])).slice(0,5);
   const hz2mel=v=>2595*Math.log10(1+v/700),mel2hz=m=>700*(Math.pow(10,m/2595)-1);
@@ -145,6 +145,36 @@ function scoreBaseline(vec,base){
     baseline_loo_p95:r3(p95),percentile_vs_baseline:pct===null?null:Math.round(pct*10)/10,
     distance_ratio_vs_typical:ratio===null?null:Math.round(ratio*100)/100,status,
     most_deviant_bands:top.map(i=>({band:i,centre_hz:centres[i],z:Math.round(bandZ[i]*100)/100}))};}
+
+function baselineQuality(base){
+  if(base.n<3)return{score:0,grade:"insufficient",baseline_clips:base.n,
+    guidance:["Enroll at least 3 known-good clips; 10+ recommended, 40 best."]};
+  const loo=fusedScore(base.vectors[0],base).loo,med=median(loo);
+  const s=[...loo].sort((a,b)=>a-b),p95=s[Math.min(s.length-1,Math.floor(0.95*s.length))];
+  const dispersion=p95/med,outlierFrac=loo.filter(d=>d/med>2).length/loo.length;
+  const score=Math.round(Math.min(base.n,40)/40*40+
+    Math.max(0,Math.min(1,(2.5-dispersion)/1.2))*40+(1-Math.min(outlierFrac*3,1))*20);
+  const guidance=[];
+  if(base.n<10)guidance.push(`Only ${base.n} baseline clips; enroll 10+ (40 best) in known-good state.`);
+  if(dispersion>2)guidance.push(`Baseline clips vary widely (p95/median ${dispersion.toFixed(2)}); check mic placement, load state and background noise, then add consistent clips.`);
+  if(outlierFrac>0)guidance.push("Some baseline clips look like outliers (LOO ratio >2); re-record or remove them.");
+  if(!guidance.length)guidance.push("Baseline looks consistent. Re-enroll after maintenance or sensor moves.");
+  return{score,grade:score>=70?"good":score>=45?"fair":"poor",baseline_clips:base.n,
+    dispersion_p95_over_median:Math.round(dispersion*100)/100,
+    outlier_clip_fraction:Math.round(outlierFrac*1000)/1000,guidance};}
+function wrongMachineGuard(emb,baseEmbs){
+  if(!emb||!baseEmbs||baseEmbs.length<3)return{available:false,possible_wrong_machine:null,
+    note:"CLAP embedding/baseline unavailable; physics alone cannot verify machine identity."};
+  const norm=v=>{const n=Math.sqrt(v.reduce((a,b)=>a+b*b,0))||1;return v.map(x=>x/n);};
+  const B=baseEmbs.map(norm),e=norm(emb);
+  const selfMax=B.map((b,i)=>Math.max(...B.filter((_,j)=>j!==i)
+    .map(o=>b.reduce((a,v,k)=>a+v*o[k],0)))).sort((a,b)=>a-b);
+  const threshold=selfMax[Math.floor(0.1*selfMax.length)]-0.05;
+  const maxCos=Math.max(...B.map(b=>e.reduce((a,v,i)=>a+v*b[i],0)));
+  return{available:true,max_cosine_to_baseline:Math.round(maxCos*1000)/1000,
+    identity_threshold:Math.round(threshold*1000)/1000,
+    possible_wrong_machine:maxCos<threshold,
+    note:"Warning only (~52% wrong-machine catch, ~10% same-machine flag on DCASE baseline-10)."};}
 function embeddingDistance(emb,baseEmbs){
   if(!emb||!baseEmbs.length)return null;
   const norm=v=>{const n=Math.sqrt(v.reduce((a,b)=>a+b*b,0))||1;return v.map(x=>x/n);};
@@ -328,7 +358,7 @@ async function api(path,opts){
       if(!baseClips.length){result.status="no_baseline";
         result.message="No baseline enrolled for this asset, so abnormality cannot be judged. Enroll recordings of this machine in known-good state first.";}
       else{const base=new Baseline(baseClips.map(b=>b.vector));
-        Object.assign(result,scoreBaseline(vec,base));dist=result.distance;
+        Object.assign(result,scoreBaseline(vec,base));result.baseline_quality=baselineQuality(base);result.wrong_machine_guard=wrongMachineGuard(emb,baseEmbs);dist=result.distance;
         const embd=result.embedding||{};
         if(embd.knn3_distance!==undefined&&embd.baseline_loo_median){
           const physDist=result.distance;
@@ -340,8 +370,8 @@ async function api(path,opts){
           const med=result.baseline_loo_median||1;
           result.distance_ratio_vs_typical=Math.round(fused/Math.max(med,0.85)*100)/100;
           const p95=result.baseline_loo_p95||1.4;
-          result.status=fused<=p95?"consistent_with_baseline":
-            result.distance_ratio_vs_typical<=2?"deviating":"anomalous";
+          result.status=result.distance_ratio_vs_typical<=1.3?"consistent_with_baseline":
+            result.distance_ratio_vs_typical<=1.75?"deviating":"anomalous";
           result.verdict_method="fused physics + CLAP (50/50)";
           dist=result.distance;}
         else result.verdict_method="physics only (CLAP embedding unavailable or uncalibrated)";}

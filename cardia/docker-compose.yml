@@ -1,0 +1,20 @@
+# Usage: CARDIA_API_KEYS='key:role:actor' CARDIA_PHI_KEY='...' docker compose up --build
+# Secrets come from the shell / .env file (never commit .env).
+services:
+  api:
+    build: .
+    ports:
+      - "8790:8790"
+    environment:
+      CARDIA_ENV: production
+      CARDIA_DB: /data/cardia.db
+      CARDIA_API_KEYS: ${CARDIA_API_KEYS:?set CARDIA_API_KEYS}
+      CARDIA_PHI_KEY: ${CARDIA_PHI_KEY:-}
+    volumes:
+      - cardia-data:/data
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+volumes:
+  cardia-data:

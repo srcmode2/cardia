@@ -43,7 +43,7 @@ _hits = defaultdict(deque)
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
-    if request.url.path == "/health":
+    if request.url.path in ("/health", "/ready"):
         return await call_next(request)
     cl = request.headers.get("content-length")
     if cl and int(cl) > 20 * 1024 * 1024:
@@ -142,3 +142,18 @@ def stats():
 def health():
     return {"status": "ok", "version": "2.2.0", "model_version": core.MODEL_VERSION,
             "model_cv": {k: core.META[k] for k in ("quality_auc_cv", "afib_auc_cv")}}
+
+@app.get("/ready")
+def ready():
+    checks = {}
+    try:
+        c = core.db()
+        c.execute("SELECT 1 FROM recordings LIMIT 1")
+        c.execute("CREATE TEMP TABLE IF NOT EXISTS _ready(x)")
+        checks["db"] = "ok"
+    except Exception as e:
+        checks["db"] = f"error: {type(e).__name__}"
+    checks["model"] = core.MODEL_VERSION
+    ok = checks["db"] == "ok"
+    return JSONResponse(status_code=200 if ok else 503,
+                        content={"ready": ok, "checks": checks})

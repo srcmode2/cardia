@@ -1,0 +1,143 @@
+"""Clinical safety + programme layer (spec tasks 01-10, 16-20).
+Deterministic rules only. Symptoms escalate independently of model score.
+Missing = unknown, never normal. No autonomous diagnosis/treatment."""
+import hashlib, json, time
+from . import core
+
+URGENT_SYMPTOMS = ("chest_pain", "syncope", "severe_breathlessness")
+SYMPTOMS = URGENT_SYMPTOMS + ("breathlessness", "palpitations", "dizziness", "fatigue")
+
+def validate_symptoms(symptoms):
+    symptoms = symptoms or {}
+    for k, v in symptoms.items():
+        if k not in SYMPTOMS or v not in (True, False, None):
+            raise core.InputError(f"symptom {k} must be boolean/null among {SYMPTOMS}")
+    return symptoms
+
+def eligibility(patient):
+    """Task 05: unknown stays unknown; exclusions need facility approval."""
+    age, known, pace = patient.get("age"), patient.get("known_afib"), patient.get("pacemaker")
+    if known: return {"eligible": False, "reason": "known AFib: management pathway, not screening"}
+    if pace: return {"eligible": False, "reason": "pacemaker: clinician review route"}
+    if age is None: return {"eligible": None, "reason": "age unknown"}
+    if age < 18: return {"eligible": False, "reason": "under 18: outside validated population"}
+    return {"eligible": True, "reason": "adult, no known AFib/pacemaker recorded",
+            "unknowns": [k for k, v in (("known_afib", known), ("pacemaker", pace)) if v is None]}
+
+def ingest_with_safety(patient_id, samples, fs=300, source="upload",
+                       idempotency_key=None, symptoms=None, tenant_id="default",
+                       device=None, site=None, worker=None):
+    """Tasks 01/02/11: urgent symptoms and extreme HR create same-day tasks
+    regardless of AFib band. Tenant stamped on recording/tasks."""
+    symptoms = validate_symptoms(symptoms)
+    c = core.db()
+    patient = c.execute("SELECT * FROM patients WHERE id=?", (patient_id,)).fetchone()
+    if patient is None: raise core.InputError("unknown patient_id")
+    if (patient["tenant_id"] or "default") != tenant_id:
+        raise core.InputError("cross-tenant patient access denied")
+    if patient["consent_status"] == "declined":
+        raise core.InputError("consent declined: screening not authorised")
+    res = core.ingest(patient_id, samples, fs, source, idempotency_key)
+    rid, now = res["recording_id"], time.time()
+    c.execute("UPDATE recordings SET tenant_id=?, symptoms=?, device=?, site=?, worker=? WHERE id=?",
+              (tenant_id, json.dumps(symptoms), device, site, worker, rid))
+    c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=?", (tenant_id, rid))
+    urgent = [s for s in URGENT_SYMPTOMS if symptoms.get(s)]
+    hr = res.get("heart_rate_bpm") or 0
+    # Task 02: candidate thresholds, configurable, clinical approval required
+    if hr and (hr > 130 or hr < 40):
+        urgent.append(f"heart_rate_{hr:.0f}bpm_candidate_threshold")
+    if urgent:
+        core._task(c, rid, patient_id, "urgent_symptom_review", 10.0, now + 4*3600,
+                   "Same-day clinician review: " + ", ".join(urgent) +
+                   " (independent of screening score; facility escalation protocol applies)")
+        c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='urgent_symptom_review'",
+                  (tenant_id, rid))
+        res["urgent_escalation"] = urgent
+    # Task 03: reproducible 1-in-20 low-band audit sampling
+    if res["band"] == "low" and int(hashlib.sha256(rid.encode()).hexdigest(), 16) % 20 == 0:
+        core._task(c, rid, patient_id, "low_band_audit", 1.0, now + 14*86400,
+                   "Low-band audit sample (1-in-20): clinician review for false-negative measurement")
+        c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='low_band_audit'",
+                  (tenant_id, rid))
+        res["audit_sampled"] = True
+    # Task 04: high-risk low result repeat protocol
+    if res["band"] == "low" and core.risk_weight(patient) >= 2.0 and not urgent:
+        for d in (2, 4):
+            core._task(c, rid, patient_id, "repeat_recording", 2.0, now + d*86400,
+                       f"High stroke-risk, low result: repeat ECG day +{d}")
+        res["repeat_protocol"] = [2, 4]
+    c.commit()
+    return res
+
+def set_consent(patient_id, status, version, actor):
+    """Task 16."""
+    assert status in ("granted", "declined", "withdrawn", "unknown")
+    c = core.db()
+    c.execute("UPDATE patients SET consent_status=?, consent_version=? WHERE id=?",
+              (status, version, patient_id))
+    core.audit(c, actor, "consent_" + status, patient_id, version or "")
+    c.commit(); return {"patient_id": patient_id, "consent_status": status}
+
+def waveform_access(recording_id, actor, purpose, tenant_id="default"):
+    """Task 17: every waveform read logged; tenant checked."""
+    c = core.db()
+    rec = c.execute("SELECT tenant_id FROM recordings WHERE id=?", (recording_id,)).fetchone()
+    if not rec: raise ValueError("unknown recording")
+    if (rec["tenant_id"] or "default") != tenant_id:
+        core.audit(c, actor, "waveform_access_denied", recording_id, purpose)
+        c.commit(); raise core.InputError("cross-tenant waveform access denied")
+    core.audit(c, actor, "waveform_access", recording_id, purpose); c.commit()
+    return core.get_waveform(recording_id)
+
+def duplicate_candidates(tenant_id="default"):
+    """Task 19: candidates for human reconciliation, never auto-merge."""
+    c = core.db(); out = []
+    rows = [dict(r) for r in c.execute(
+        "SELECT id,name,age,sex,phone FROM patients WHERE tenant_id=?", (tenant_id,))]
+    for i, a in enumerate(rows):
+        for b in rows[i+1:]:
+            score = 0
+            if a["phone"] and a["phone"] == b["phone"]: score += 2
+            if a["name"] and core._dec(a["name"]) == core._dec(b["name"]): score += 2
+            if a["age"] and a["age"] == b["age"]: score += 1
+            if score >= 3: out.append({"a": a["id"], "b": b["id"], "match_score": score})
+    return out
+
+def audit_export(tenant_id="default", limit=1000):
+    """Task 20: tenant-scoped, export itself audited."""
+    c = core.db()
+    rows = [dict(r) for r in c.execute(
+        """SELECT a.* FROM audit a LEFT JOIN recordings r ON r.id=a.entity
+           LEFT JOIN patients p ON p.id=a.entity
+           WHERE COALESCE(r.tenant_id,p.tenant_id,'default')=?
+           ORDER BY a.id DESC LIMIT ?""", (tenant_id, limit))]
+    core.audit(c, "system", "audit_export", tenant_id, f"{len(rows)} rows"); c.commit()
+    return rows
+
+def programme_report(tenant_id="default"):
+    """Tasks 09/10: loss-to-follow-up + unreadable by site/worker/device."""
+    c = core.db()
+    def q(sql, *a): return [dict(r) for r in c.execute(sql, a)]
+    return {
+        "unreadable_by_site": q("""SELECT COALESCE(site,'unknown') site, COUNT(*) n,
+            SUM(band='unreadable') unreadable FROM recordings WHERE tenant_id=?
+            GROUP BY site""", tenant_id),
+        "unreadable_by_device": q("""SELECT COALESCE(device,'unknown') device, COUNT(*) n,
+            SUM(band='unreadable') unreadable FROM recordings WHERE tenant_id=?
+            GROUP BY device""", tenant_id),
+        "open_tasks_by_kind": q("""SELECT kind, COUNT(*) n, SUM(due<?) overdue FROM tasks
+            WHERE tenant_id=? AND state='open' GROUP BY kind""", time.time(), tenant_id),
+        "states": q("""SELECT state, COUNT(*) n FROM recordings WHERE tenant_id=?
+            GROUP BY state""", tenant_id),
+        "note": "denominators shown; unknown site/device not hidden",
+    }
+
+def bleeding_checklist(record):
+    """Task 06: collect only; unknown != absent; no score, no recommendation."""
+    fields = ("prior_bleed", "uncontrolled_hypertension", "renal_impairment",
+              "liver_impairment", "interacting_meds", "alcohol_excess", "fall_risk")
+    out = {f: record.get(f) for f in fields}
+    out["unknown"] = [f for f in fields if record.get(f) is None]
+    out["note"] = "clinician assessment required; no autonomous recommendation"
+    return out
