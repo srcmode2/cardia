@@ -73,6 +73,8 @@ def test_sweep_escalates_overdue(pid):
     assert isinstance(out["escalated"], list)
 
 def test_stats_shape(pid):
+    for name in ("A00001", "A00004", "A00008", "A00022"):
+        core.ingest(pid, load(name), 300, source=f"CinC2017/{name}")
     s = core.stats()
     assert s["recordings"] >= 4 and "by_band" in s and s["model_cv"]["afib_auc"] > 0.9
 
