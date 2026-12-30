@@ -712,3 +712,26 @@ never file copies or sidecar manipulation. No production backup
 schedule/offsite copy exists yet - drill only.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 3250 + offline content-dedupe/sync-state fail-safe; suite 216
+Fresh 3250: Normal 40 low/3 bord/1 high/6 unrd (n=50; other classes
+exhausted). Integrity 0, breaks 0.
+Adversarial probe offline sync found duplicate + mislabelled states,
+fixed: idempotency-key dedupe only caught same-key retries, so the
+same envelope body re-uploaded under a new local_id created a second
+job (duplicate recording/tasks downstream). Content identity
+(payload_hash, tenant-scoped, pending/running/done only so dead-letter
+re-upload still works) now suppresses it. accept_offline_tracked
+labelled every InputError rejected_checksum, including malformed body
+with a correct checksum; only actual checksum mismatch keeps that
+state, others are rejected_invalid. sync_status counted dead_letter
+as rejected_checksum; now its own state. Regression test added.
+Suite 216.
+Research check: offline-first sync practice distinguishes idempotency
+(was this attempt completed?) from deduplication (have I seen this
+content under a different attempt?); a content hash is the second key,
+without which re-imports/regenerated keys silently duplicate. Sync
+states must tell device/ops the true failure class or retry/discard
+logic acts on a fiction. No real device/offline client exists yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

@@ -148,3 +148,28 @@ def test_enqueue_and_envelope_bogus_lead_fail_fast():
                             lead_config="MLII")
     assert jobs.enqueue_ingest(pid, sig, 300, idempotency_key="aliaslead",
                                lead_config="mlii")["duplicate"]
+
+def test_offline_content_dedupe_and_sync_state_honesty():
+    # Regression: same envelope body under a new local_id created a
+    # duplicate job/recording; non-checksum rejections were labelled
+    # rejected_checksum; dead_letter counted as checksum failure.
+    import hashlib
+    pid = core.add_patient("Dedupe Test", age=68, consent_status="granted")
+    env = jobs.offline_envelope(pid, load("A00001"), 300, "device-d")
+    r1 = jobs.accept_offline_tracked(env)
+    env2 = dict(env); env2["local_id"] = "regenerated-key"
+    r2 = jobs.accept_offline_tracked(env2)
+    assert r2["sync_state"] == "duplicate_suppressed"
+    assert r2["job_id"] == r1["job_id"]
+    body = "{}"
+    malformed = {"body": body, "local_id": "m1",
+                 "checksum": hashlib.sha256(body.encode()).hexdigest()}
+    assert jobs.accept_offline_tracked(malformed)["sync_state"] == "rejected_invalid"
+    bad_sum = dict(env); bad_sum["checksum"] = "0" * 64
+    assert jobs.accept_offline_tracked(bad_sum)["sync_state"] == "rejected_checksum"
+    # dead-letter job reads as dead_letter, never rejected_checksum
+    jobs.enqueue_ingest("nonexistent-patient", load("A00004"), 300)
+    for _ in range(4):
+        jobs.run_worker_once()
+    s = jobs.sync_status()["sync_states"]
+    assert s["dead_letter"] == 1 and s["rejected_checksum"] == 0

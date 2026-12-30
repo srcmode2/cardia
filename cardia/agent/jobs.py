@@ -101,6 +101,19 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
                     "idempotency key reused with different payload")
             c.commit()
             return {"job_id": prev["id"], "state": prev["state"], "duplicate": True}
+        # Content identity is a second key: idempotency-key dedupe only
+        # catches same-key retries. Same body re-uploaded under a new
+        # local_id (re-import, regenerated key) is the same recording
+        # and must not create a duplicate recording/tasks. Dead-letter
+        # does not suppress: re-upload after fixing the cause must work.
+        dup = c.execute(
+            "SELECT id, state FROM jobs WHERE tenant_id=? AND payload_hash=? "
+            "AND state IN ('pending','running','done') ORDER BY created LIMIT 1",
+            (tenant_id,
+             _payload_hash(patient_id, samples, fs, symptoms, lead_config))).fetchone()
+        if dup:
+            c.commit()
+            return {"job_id": dup["id"], "state": dup["state"], "duplicate": True}
         c.execute("INSERT INTO jobs(id,kind,payload,state,attempts,max_attempts,last_error,result,created,updated,tenant_id,idempotency_key,payload_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (jid, "ingest", json.dumps(payload), "pending", 0, 3, None, None,
                    time.time(), time.time(), tenant_id, key,
@@ -191,7 +204,8 @@ def accept_offline(envelope, tenant_id="default"):
                           tenant_id=tenant_id, idempotency_key=envelope["local_id"])
 
 SYNC_STATES = ("local_only", "pending_upload", "uploaded_unconfirmed",
-               "confirmed", "rejected_checksum", "duplicate_suppressed")
+               "confirmed", "rejected_checksum", "rejected_invalid",
+               "dead_letter", "duplicate_suppressed")
 def sync_status(tenant_id="default"):
     """Offline sync visibility for ONE tenant: job states -> sync states."""
     tenant_id = core.validate_tenant_id(tenant_id or "default")
@@ -199,8 +213,11 @@ def sync_status(tenant_id="default"):
     rows = c.execute("SELECT state, COUNT(*) n FROM jobs "
                      "WHERE COALESCE(tenant_id,'default')=? GROUP BY state",
                      (tenant_id or "default",)).fetchall()
+    # dead_letter is not a checksum failure: it is terminal processing
+    # failure (unknown patient, consent, ...) and must read as such,
+    # or ops/device logic chases corruption that never happened.
     mapping = {"pending": "pending_upload", "running": "pending_upload",
-               "done": "confirmed", "dead_letter": "rejected_checksum"}
+               "done": "confirmed", "dead_letter": "dead_letter"}
     out = {s: 0 for s in SYNC_STATES}
     for r in rows: out[mapping.get(r["state"], "uploaded_unconfirmed")] += r["n"]
     return {"sync_states": out, "tenant": tenant_id or "default",
@@ -210,7 +227,11 @@ def accept_offline_tracked(envelope, tenant_id="default"):
     try:
         res = accept_offline(envelope, tenant_id)
     except core.InputError as e:
-        return {"sync_state": "rejected_checksum", "error": str(e)}
+        # Only an actual checksum mismatch is rejected_checksum;
+        # malformed/oversize/invalid payloads are rejected_invalid.
+        state = ("rejected_checksum" if "checksum mismatch" in str(e)
+                 else "rejected_invalid")
+        return {"sync_state": state, "error": str(e)}
     if res.get("duplicate"):
         return {"sync_state": "duplicate_suppressed", **res}
     return {"sync_state": "pending_upload", **res}
