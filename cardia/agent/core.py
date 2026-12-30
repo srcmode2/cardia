@@ -144,13 +144,20 @@ def get_waveform(recording_id):
     return {"recording_id": recording_id, "fs": row["fs"],
             "sha256": row["sha256"], "samples": samples.tolist()}
 
+def _audit_clean(v, cap):
+    # Audit is exported/logged: control chars are log injection.
+    return "".join(ch if 32 <= ord(ch) != 127 else " "
+                   for ch in str(v or ""))[:cap]
+
 def audit(c, actor, action, entity, detail="", tenant_id=None):
+    actor = _audit_clean(actor, 64); action = _audit_clean(action, 64)
+    entity = _audit_clean(entity, 128)
     if tenant_id is None:
         row = c.execute("SELECT tenant_id FROM recordings WHERE id=?", (entity,)).fetchone()
         if not row:
             row = c.execute("SELECT tenant_id FROM patients WHERE id=?", (entity,)).fetchone()
         tenant_id = (row["tenant_id"] if row and row["tenant_id"] else "default")
-    detail = str(detail or "")[:200]  # cap free-text PHI leakage into audit
+    detail = _audit_clean(detail, 200)  # cap PHI leakage + log injection
     ts = time.time()
     # Tamper-evident chain: each entry hashes the previous entry hash +
     # its own fields. Legacy rows (pre-chain) stay unchained and are
@@ -748,6 +755,7 @@ def reopen_decision(recording_id, reason, actor="clinician"):
 
 
 def complete_task(task_id, note="", actor="agent"):
+    clean_text(actor, "actor", 64); clean_text(note, "note", 2000)
     # BEGIN IMMEDIATE: concurrent completers must not both audit/flip
     c = db(); now = time.time()
     c.execute("BEGIN IMMEDIATE")

@@ -722,7 +722,7 @@ def test_sweep_tenant_scoped_and_consent_no_downgrade_and_task_actor():
     assert row[0] == "withdrawn"
     # task completion audit carries the clinician actor, not generic agent
     pid2 = _patient()
-    r = clinical.ingest_with_safety(pid2, NORM, 300)
+    r = clinical.ingest_with_safety(pid2, AFIB, 300)
     core.clinician_decision(r["recording_id"], "not_afib", actor="dr-x")
     t = c.execute("SELECT id FROM tasks WHERE patient_id=? AND state='open' LIMIT 1",
                   (pid2,)).fetchone()
@@ -731,3 +731,17 @@ def test_sweep_tenant_scoped_and_consent_no_downgrade_and_task_actor():
         actors = [r0[0] for r0 in c.execute(
             "SELECT actor FROM audit WHERE action='task_completed' AND entity=?", (t["id"],))]
         assert actors == ["dr-x"]
+
+def test_audit_log_injection_neutralised():
+    pid = core.add_patient("Audit Inj", 70, consent_status="granted")
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    q = core.queue()
+    tid = [t for t in q if t["kind"] == "clinician_confirm"][0]["id"]
+    with pytest.raises(core.InputError):
+        core.complete_task(tid, note="done\nFAKE audit line", actor="dr\x1b[31m")
+    # choke point: direct audit callers cannot inject either
+    c = core.db()
+    core.audit(c, "a\nb", "x\ry", r["recording_id"], "d\x00e"); c.commit()
+    row = c.execute("SELECT actor,action,detail FROM audit ORDER BY id DESC LIMIT 1").fetchone()
+    assert all(ord(ch) >= 32 and ord(ch) != 127
+               for f in row for ch in (f or ""))

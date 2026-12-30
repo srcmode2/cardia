@@ -229,3 +229,15 @@ Locked thresholds untouched, clinician-supervised only.
   Other 36 low/4 borderline/4 high/6 unreadable. Integrity 0.
 - Timeline now labels research-environment events distinctly.
 - Full suite 166 passed solo. Locked thresholds untouched.
+
+## Test isolation + adversarial corners (2026-12-31)
+- conftest: per-test DB + snapshot/restore CARDIA_* env, api KEYS/_hits,
+  notify providers, core DB/PHI key; session DB unique per process
+  (was shared .pytest-session.db parallel lanes could race).
+- Removed import-time CARDIA_DB assignments from pytest modules.
+- Leak-pair isolation tests (pollute -> restored). Reversed-order
+  full suite: 167 passed.
+- Adversarial fixes: tenant_id validated (control/huge/int rejected);
+  API samples bool/string no longer coerced by pydantic; audit choke
+  point strips control chars (log injection), complete_task actor/note
+  validated. Locked thresholds untouched, real data only.
