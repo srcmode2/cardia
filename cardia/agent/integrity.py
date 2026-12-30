@@ -21,7 +21,9 @@ def verify(tenant_id="default"):
         issues.append({"check": "provenance_missing", "count": len(missing_prov),
                        "note": "pre-registry recordings; not reconstructed"})
     bad_hash = []
-    for r in c.execute("SELECT recording_id,sha256,compressed FROM waveforms"):
+    for r in c.execute("""SELECT w.recording_id,w.sha256,w.compressed
+        FROM waveforms w JOIN recordings r ON r.id=w.recording_id
+        WHERE r.tenant_id=?""", (tenant_id,)):
         try:
             raw = zlib.decompress(r["compressed"])
             if hashlib.sha256(raw).hexdigest() != r["sha256"]:
@@ -49,7 +51,9 @@ def verify(tenant_id="default"):
                        "severity": "critical: governance hold bypass"})
     undecided_high = c.execute("""SELECT COUNT(*) n FROM recordings r
         LEFT JOIN outcomes o ON o.recording_id=r.id WHERE r.tenant_id=?
-        AND r.band='high' AND o.recording_id IS NULL""", (tenant_id,)).fetchone()["n"]
+        AND r.band='high' AND o.recording_id IS NULL
+        AND COALESCE(r.environment,'clinical')='clinical'""",
+        (tenant_id,)).fetchone()["n"]
     unstamped = c.execute("""SELECT COUNT(*) n FROM recordings WHERE tenant_id=?
         AND (model_version IS NULL OR protocol_version IS NULL
              OR environment IS NULL)""", (tenant_id,)).fetchone()["n"]
@@ -70,11 +74,15 @@ def verify(tenant_id="default"):
                           ("outcome_history", "recording_id", "recordings"),
                           ("waveforms", "recording_id", "recordings"),
                           ("inference_provenance", "recording_id", "recordings")):
+        scope = " AND x.tenant_id=?" if tbl in ("recordings", "tasks") else ""
+        args = (tenant_id,) if scope else ()
         n = c.execute(f"""SELECT COUNT(*) n FROM {tbl} x LEFT JOIN {ref} y
-            ON y.id=x.{col} WHERE x.{col} IS NOT NULL AND y.id IS NULL""").fetchone()["n"]
+            ON y.id=x.{col} WHERE x.{col} IS NOT NULL AND y.id IS NULL{scope}""",
+            args).fetchone()["n"]
         if n:
             issues.append({"check": f"orphan_{tbl}_{col}", "count": n,
-                           "severity": "referential integrity breach (pre-trigger rows)"})
+                           "severity": "referential integrity breach (pre-trigger rows)",
+                           "scope": "tenant" if scope else "global"})
     tables = {r[0] for r in c.execute(
         "SELECT name FROM sqlite_master WHERE type='table'")}
     for tbl, col, ref in (("referrals", "recording_id", "recordings"),
@@ -82,10 +90,12 @@ def verify(tenant_id="default"):
                           ("notifications", "patient_id", "patients")):
         if tbl not in tables: continue
         n = c.execute(f"""SELECT COUNT(*) n FROM {tbl} x LEFT JOIN {ref} y
-            ON y.id=x.{col} WHERE x.{col} IS NOT NULL AND y.id IS NULL""").fetchone()["n"]
+            ON y.id=x.{col} WHERE x.{col} IS NOT NULL AND y.id IS NULL
+            AND x.tenant_id=?""", (tenant_id,)).fetchone()["n"]
         if n:
             issues.append({"check": f"orphan_{tbl}_{col}", "count": n,
-                           "severity": "referential integrity breach"})
+                           "severity": "referential integrity breach",
+                           "scope": "tenant"})
     # audit hash chain: verify linkage + recompute hashes
     chained = c.execute("SELECT * FROM audit WHERE entry_hash IS NOT NULL ORDER BY id").fetchall()
     unchained = c.execute("SELECT COUNT(*) n FROM audit WHERE entry_hash IS NULL").fetchone()["n"]
@@ -105,6 +115,7 @@ def verify(tenant_id="default"):
                        "severity": "critical: audit tampering or lost rows"})
     return {"tenant": tenant_id, "recordings": len(recs),
             "audit_chained": len(chained), "audit_chain_breaks": chain_breaks,
+            "audit_scope": "global chain (all tenants); counts are chain-wide",
             "provenance_coverage": (round(1-len(missing_prov)/len(recs), 3)
                                     if recs else None),
             "undecided_high_band": undecided_high,

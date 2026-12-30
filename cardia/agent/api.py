@@ -390,7 +390,9 @@ def acknowledge(tid: str, request: Request):
     c = core.db()
     t = c.execute("SELECT t.*, p.tenant_id AS pt FROM tasks t "
                   "LEFT JOIN patients p ON p.id=t.patient_id WHERE t.id=?", (tid,)).fetchone()
-    if not t or (t["pt"] or "default") != tenant:
+    # Task tenant is authoritative (same as complete); patient tenant
+    # only as legacy fallback when the task row is unstamped.
+    if not t or (t["tenant_id"] or t["pt"] or "default") != tenant:
         raise HTTPException(404, "unknown task")
     try:
         return clinical.acknowledge_task(tid, getattr(request.state, "actor", "clinician"))

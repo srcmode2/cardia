@@ -4,7 +4,8 @@ import hashlib, os, sqlite3
 from . import core
 
 def backup(dest):
-    if os.path.abspath(dest) == os.path.abspath(core.DB):
+    # realpath: a symlink to the live DB must not bypass the guard
+    if os.path.realpath(dest) == os.path.realpath(core.DB):
         raise core.InputError("backup destination must not be the live database")
     src = core.db()
     dst = sqlite3.connect(dest)
@@ -16,9 +17,17 @@ def backup(dest):
 
 def verify_restore(path):
     from urllib.parse import quote
+    if not os.path.exists(path):
+        raise core.InputError(f"backup not found: {path}")
     c = sqlite3.connect(f"file:{quote(os.path.abspath(path))}?mode=ro", uri=True)
-    ok = c.execute("PRAGMA integrity_check").fetchone()[0]
-    counts = {t: c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
-              for t in ("patients", "recordings", "tasks", "audit")}
-    c.close()
-    return {"integrity_check": ok, "counts": counts, "restorable": ok == "ok"}
+    try:
+        ok = c.execute("PRAGMA integrity_check").fetchone()[0]
+        tables = {r[0] for r in c.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'")}
+        counts = {t: (c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+                      if t in tables else None)
+                  for t in ("patients", "recordings", "tasks", "audit")}
+    finally:
+        c.close()
+    restorable = ok == "ok" and all(v is not None for v in counts.values())
+    return {"integrity_check": ok, "counts": counts, "restorable": restorable}

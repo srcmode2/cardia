@@ -310,3 +310,17 @@ bool/NaN fs. Locked thresholds untouched, real data only.
   Consistent with intended-use doc (targeted >=65, >=30s preferred,
   physician reference). Sources: PMC12258508, PMC13721880.
 Suite 182 passed solo at batch end. Register 30/17/3 honest.
+- Fresh offset 800 (n=100): Normal 39 low/2 borderline/1 high/8 unreadable;
+  Other 31 low/3 borderline/7 high/9 unreadable. Integrity 0, breaks 0.
+- Ack endpoint tenant check now uses task tenant (authoritative, same as
+  complete) with patient tenant only as legacy fallback.
+
+## Batch 2026-12-31 integrity tenant scoping + backup symlink guard
+Integrity verifier waveform-hash and orphan checks were chain/DB-wide:
+one tenant's tampered waveform appeared in another tenant's report.
+Waveform check now tenant-joined, orphan checks tenant-scoped where the
+child carries tenant_id and labelled global otherwise, audit counts
+labelled global-chain, undecided-high counts clinical environment only.
+Backup destination guard uses realpath (symlink to live DB refused);
+verify_restore reports missing file/tables honestly instead of crashing.
+Locked thresholds untouched, real data only.

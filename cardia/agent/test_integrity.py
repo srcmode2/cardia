@@ -317,3 +317,29 @@ def test_audit_export_limit_clamped_and_duplicates_grouped():
     # LIMIT -1 must not mean unlimited in core
     assert len(clinical.audit_export("clinicA", -1)) == 1
     assert len(clinical.audit_export("clinicA", 10**9)) <= 5000
+
+def test_integrity_waveform_check_tenant_scoped():
+    import numpy as np
+    from . import integrity
+    afib = list(np.loadtxt("data/ecg_afib_real.csv", delimiter=",", skiprows=1))
+    pid = core.add_patient("Tenant B", 70, tenant_id="clinicB",
+                           consent_status="granted")
+    r = clinical.ingest_with_safety(pid, afib, 300, tenant_id="clinicB")
+    c = core.db()
+    c.execute("UPDATE waveforms SET sha256='tampered' WHERE recording_id=?",
+              (r["recording_id"],))
+    c.commit()
+    a_checks = {i["check"] for i in integrity.verify("clinicA")["issues"]}
+    b_checks = {i["check"] for i in integrity.verify("clinicB")["issues"]}
+    assert "waveform_hash_mismatch" not in a_checks
+    assert "waveform_hash_mismatch" in b_checks
+
+def test_backup_symlink_to_live_db_refused(tmp_path):
+    import os as _os
+    from agent import backup
+    link = str(tmp_path / "link.db")
+    _os.symlink(_os.path.abspath(core.DB), link)
+    with pytest.raises(core.InputError):
+        backup.backup(link)
+    with pytest.raises(core.InputError):
+        backup.verify_restore(str(tmp_path / "missing.db"))
