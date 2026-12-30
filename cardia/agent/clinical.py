@@ -278,3 +278,41 @@ def provenance(recording_id, tenant_id="default"):
         d["afib_model_sha256"] == core.MODELS["afib"].digest)
     d["thresholds_locked"] = {"quality": 0.05, "borderline": 0.05, "high": 0.15}
     return d
+
+def unresolved_findings(tenant_id="default", now=None):
+    """Findings not yet clinically closed: high/borderline/unreadable
+    without clinician decision, plus open referral/treatment tasks.
+    Age in days so nothing silently ages out."""
+    now = now or time.time(); c = core.db()
+    rows = c.execute("""SELECT r.id recording_id, r.patient_id, r.band,
+        r.afib_score, r.state, r.created, r.site,
+        (SELECT COUNT(*) FROM tasks t WHERE t.recording_id=r.id AND t.state='open') open_tasks,
+        (SELECT MIN(t.due) FROM tasks t WHERE t.recording_id=r.id AND t.state='open') earliest_due
+        FROM recordings r LEFT JOIN outcomes o ON o.recording_id=r.id
+        WHERE r.tenant_id=? AND r.state NOT IN ('closed_routine','closed_not_afib','in_care')
+        ORDER BY r.created""", (tenant_id,)).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r); d["age_days"] = round((now - d["created"]) / 86400, 2)
+        d["overdue"] = bool(d["earliest_due"] and d["earliest_due"] < now)
+        out.append(d)
+    return {"tenant": tenant_id, "unresolved": out, "count": len(out),
+            "overdue_count": sum(d["overdue"] for d in out)}
+
+def disagreement_report(tenant_id="default"):
+    """Clinician vs AI band: disagreement is signal, never hidden.
+    high+not_afib and low+afib_confirmed counted with denominators."""
+    c = core.db()
+    rows = c.execute("""SELECT r.band, o.clinician_label, COUNT(*) n
+        FROM recordings r JOIN outcomes o ON o.recording_id=r.id
+        WHERE r.tenant_id=? GROUP BY r.band, o.clinician_label""", (tenant_id,)).fetchall()
+    matrix = {}
+    for r in rows: matrix.setdefault(r["band"], {})[r["clinician_label"]] = r["n"]
+    def rate(band, label):
+        sel = matrix.get(band, {}); n = sum(sel.values())
+        return {"n_decided": n, label: sel.get(label, 0),
+                "rate": round(sel.get(label, 0)/n, 3) if n else None}
+    return {"matrix": matrix,
+            "high_band_rejected_by_clinician": rate("high", "not_afib"),
+            "low_band_confirmed_afib": rate("low", "afib_confirmed"),
+            "note": "decided cases only; verification bias possible; AI band never overwrites clinician label"}

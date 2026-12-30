@@ -58,3 +58,12 @@ def test_provenance_registry(pid):
     assert len(p["input_sha256"]) == 64 and p["band"] == "high"
     with pytest.raises(core.InputError):
         clinical.provenance(r["recording_id"], tenant_id="other")
+
+def test_unresolved_and_disagreement(pid):
+    r = clinical.ingest_with_safety(pid, load("A00004"), 300)
+    u = clinical.unresolved_findings()
+    assert any(x["recording_id"] == r["recording_id"] for x in u["unresolved"])
+    core.clinician_decision(r["recording_id"], "not_afib", actor="dr_test")
+    d = clinical.disagreement_report()
+    assert d["high_band_rejected_by_clinician"]["not_afib"] >= 1
+    assert d["matrix"]["high"]["not_afib"] >= 1
