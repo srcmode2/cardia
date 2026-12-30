@@ -1,7 +1,7 @@
 """Adversarial regressions 2026-12-31, real PhysioNet traces only."""
 import os, numpy as np, pytest
 import tempfile
-os.environ["CARDIA_DB"] = tempfile.mktemp(suffix=".db")
+# DB isolation owned by conftest.py (per-test temp DB)
 from . import core, clinical
 
 AFIB = list(np.loadtxt("data/ecg_afib_real.csv", delimiter=",", skiprows=1))

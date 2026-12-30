@@ -1,5 +1,5 @@
 import os, tempfile, time
-os.environ.setdefault("CARDIA_DB", tempfile.mktemp(suffix=".db"))
+# DB isolation owned by conftest.py (per-test temp DB)
 import pytest
 from scipy.io import loadmat
 from agent import core, clinical

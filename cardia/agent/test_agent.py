@@ -1,7 +1,7 @@
 """Production test suite. Real CinC2017 records + adversarial inputs.
 Run: .venv/bin/python -m pytest agent/test_agent.py -q"""
 import os, sys, tempfile
-os.environ["CARDIA_DB"] = tempfile.mktemp(suffix=".db")
+# DB isolation owned by conftest.py (per-test temp DB)
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import numpy as np
 import pytest

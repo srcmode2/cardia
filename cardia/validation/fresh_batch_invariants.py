@@ -1,9 +1,10 @@
 """Fresh real-data batch invariants: records offset beyond earlier batches,
 through full clinical pipeline. Locked thresholds. No simulation."""
 import csv, json, os, sys
-os.environ["CARDIA_DB"] = "/tmp/cardia_fresh_batch.db"
-if os.path.exists(os.environ["CARDIA_DB"]):
-    os.remove(os.environ["CARDIA_DB"])
+os.environ["CARDIA_DB"] = f"/tmp/cardia_fresh_{os.environ.get('FRESH_OFFSET','300')}_{os.getpid()}.db"
+for _sfx in ("", "-wal", "-shm"):
+    if os.path.exists(os.environ["CARDIA_DB"] + _sfx):
+        os.remove(os.environ["CARDIA_DB"] + _sfx)
 sys.path.insert(0, ".")
 import scipy.io
 from agent import core, clinical, integrity

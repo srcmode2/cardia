@@ -35,6 +35,18 @@ def db():
     # CARDIA_DB read dynamically so tests can isolate per-test temp DBs
     c = sqlite3.connect(os.environ.get("CARDIA_DB", DB), timeout=30); c.row_factory = sqlite3.Row
     c.execute("PRAGMA busy_timeout=30000")
+    # Fast path: schema already initialised -> no DDL write lock per call.
+    # Concurrent decisions previously all failed "database is locked"
+    # because every db() ran full DDL (2026-12-31 concurrency probe).
+    try:
+        cols = {r[1] for r in c.execute("PRAGMA table_info(recordings)")}
+        acols = {r[1] for r in c.execute("PRAGMA table_info(audit)")}
+        if {"environment", "model_version", "lead_config"} <= cols and "entry_hash" in acols:
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute("PRAGMA foreign_keys=ON")
+            return c
+    except Exception:
+        pass
     c.executescript("""
     CREATE TABLE IF NOT EXISTS patients(id TEXT PRIMARY KEY, name TEXT, age INT,
       sex TEXT, phone TEXT, risk TEXT, created REAL);
@@ -61,7 +73,7 @@ def db():
       input_sha256 TEXT, fs INT, n_samples INT, band TEXT,
       quality_score REAL, afib_score REAL, created REAL);
     """)
-    c.execute("PRAGMA journal_mode=WAL"); c.execute("PRAGMA busy_timeout=5000")
+    c.execute("PRAGMA journal_mode=WAL")  # busy_timeout stays 30000
     c.execute("PRAGMA foreign_keys=ON")
     # versioned migrations (task 14): additive columns, recorded once
     c.execute("CREATE TABLE IF NOT EXISTS schema_migrations(version INT PRIMARY KEY, applied REAL)")

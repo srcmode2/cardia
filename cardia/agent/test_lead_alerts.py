@@ -2,7 +2,7 @@
 Lead recorded+validated, per-patient alert aggregation, ectopy in queue.
 Locked thresholds untouched."""
 import os, sys, tempfile
-os.environ["CARDIA_DB"] = tempfile.mktemp(suffix=".db")
+# DB isolation owned by conftest.py (per-test temp DB)
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import pytest
 from scipy.io import loadmat
