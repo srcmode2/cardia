@@ -102,3 +102,11 @@ def test_acquisition_taxonomy():
     assert clinical.classify_acquisition([0.0]*9000, 300)["class"] == "unreadable"
     assert clinical.classify_acquisition(load("A00001"), 300, "borderline")["class"] == "ambiguous"
     assert clinical.classify_acquisition(load("A00001"), 300, "low")["score_allowed"] is True
+
+def test_integrity_verifier(pid):
+    from agent import integrity
+    clinical.ingest_with_safety(pid, load("A00001"), 300)
+    v = integrity.verify()
+    assert v["recordings"] >= 1 and v["provenance_coverage"] is not None
+    assert not any(i["check"] == "unreadable_scored" for i in v["issues"])
+    assert not any(i["check"] == "waveform_hash_mismatch" for i in v["issues"])
