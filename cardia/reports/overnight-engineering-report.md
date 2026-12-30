@@ -343,3 +343,12 @@ PASS. Rhythm flags tolerate None/NaN features. Locked thresholds untouched.
 clinicA) with 3 concurrent sweeps: 5.4s, 15 high/19 low/6 unreadable,
 0 errors, integrity issues 0, audit chain breaks 0, queue 60 tasks.
 Regression test added at 12-trace scale. Locked thresholds untouched.
+
+## Batch 2026-12-31 fresh offsets 950/1000 + consent provenance validation
+Fresh offsets 950 and 1000 (N/O only; AFib 738 and Noisy 284 exhausted):
+950 Normal 47 low/3 unreadable/0 high, Other 33 low/9 borderline/4 high/
+4 unreadable; 1000 Normal 40 low/1 borderline/1 high/8 unreadable, Other
+32 low/9 borderline/2 high/7 unreadable. Integrity issues 0, audit chain
+breaks 0 both. Adversarial probe found consent version accepted newline/
+5000-char and empty actor; now clean_text version (64) + named actor
+required. Locked thresholds untouched, real data only.

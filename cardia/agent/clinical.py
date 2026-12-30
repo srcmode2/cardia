@@ -104,6 +104,11 @@ def set_consent(patient_id, status, version, actor):
         raise core.InputError("consent status must be granted/declined/withdrawn/unknown")
     if status == "granted" and not (version and str(version).strip()):
         raise core.InputError("consent granted requires consent form version (traceability)")
+    if version is not None:
+        core.clean_text(version, "consent version", 64)
+    if not (actor and str(actor).strip()):
+        raise core.InputError("consent actor required (accountability)")
+    core.clean_text(actor, "actor", 64)
     c = core.db()
     # Serialise consent transitions: concurrent grant/withdraw must
     # not interleave outreach cancellation with a stale status read.

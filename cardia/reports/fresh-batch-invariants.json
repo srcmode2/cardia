@@ -1,16 +1,17 @@
 {
- "offset": 900,
+ "offset": 1000,
  "by_label": {
   "N": {
-   "unreadable": 6,
-   "low": 42,
-   "borderline": 2
+   "low": 40,
+   "unreadable": 8,
+   "borderline": 1,
+   "high": 1
   },
   "O": {
-   "high": 5,
-   "low": 36,
-   "unreadable": 5,
-   "borderline": 4
+   "low": 32,
+   "borderline": 9,
+   "unreadable": 7,
+   "high": 2
   }
  }
 }

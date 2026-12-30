@@ -966,3 +966,12 @@ def test_concurrent_distinct_ingest_and_sweep_integrity():
     v = integrity.verify("clinicA")
     assert v["recordings"] == 12 and v["audit_chain_breaks"] == 0
     assert v["issues"] == []
+
+def test_consent_version_and_actor_validated():
+    pid = core.add_patient("Consent Probe", 70, consent_status="granted")
+    for version, actor in [("v1\nforged", "dr"), ("x" * 5000, "dr"),
+                           ("v2", ""), ("v2", "dr\nforged"), (123, "dr")]:
+        with pytest.raises(core.InputError):
+            clinical.set_consent(pid, "granted", version, actor)
+    out = clinical.set_consent(pid, "granted", "v2", "dr")
+    assert out["consent_status"] == "granted"
