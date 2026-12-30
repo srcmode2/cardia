@@ -103,6 +103,8 @@ class Patient(BaseModel):
     risk: Optional[dict] = None
     consent_status: str = Field(default="unknown", max_length=20)
     consent_version: Optional[str] = Field(default=None, max_length=64)
+    known_afib: Optional[bool] = None
+    pacemaker: Optional[bool] = None
 
 class Recording(BaseModel):
     model_config = {"extra": "forbid"}
@@ -126,7 +128,7 @@ class Decision(BaseModel):
 @app.post("/patients", status_code=201)
 def create_patient(p: Patient, request: Request):
     try:
-        return {"patient_id": core.add_patient(p.name, p.age, p.sex, p.phone, p.risk, tenant_id=getattr(request.state, "tenant", "default"), consent_status=p.consent_status, consent_version=p.consent_version)}
+        return {"patient_id": core.add_patient(p.name, p.age, p.sex, p.phone, p.risk, tenant_id=getattr(request.state, "tenant", "default"), consent_status=p.consent_status, consent_version=p.consent_version, known_afib=p.known_afib, pacemaker=p.pacemaker)}
     except core.InputError as e:
         raise HTTPException(422, str(e))
 

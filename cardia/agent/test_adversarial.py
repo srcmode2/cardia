@@ -340,3 +340,20 @@ def test_concurrent_audit_chain_no_fork():
     from . import integrity
     v = integrity.verify()
     assert v["audit_chain_breaks"] == 0, v
+
+
+def test_known_afib_pacemaker_eligibility_reachable():
+    """Eligibility gate must be reachable end-to-end: fields settable on
+    patient creation (core + API schema) and block clinical screening;
+    explicit false screens normally."""
+    from agent.api import Patient
+    assert "known_afib" in Patient.model_fields and "pacemaker" in Patient.model_fields
+    for field in ("known_afib", "pacemaker"):
+        pid = core.add_patient("Elig", 70, consent_status="granted", **{field: True})
+        with pytest.raises(core.InputError):
+            clinical.ingest_with_safety(pid, NORMAL, 300)
+    pid = core.add_patient("Elig", 70, consent_status="granted",
+                           known_afib=False, pacemaker=False)
+    assert clinical.ingest_with_safety(pid, NORMAL, 300)["band"] in ("low", "borderline", "high", "unreadable")
+    with pytest.raises(core.InputError):
+        core.add_patient("Elig", 70, consent_status="granted", known_afib="yes")

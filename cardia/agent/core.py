@@ -183,7 +183,7 @@ def phone_hash(phone):
     return "sha256:" + hashlib.sha256(norm.encode()).hexdigest()
 
 RISK_KEYS = ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular")
-def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='default', consent_status='unknown', consent_version=None):
+def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='default', consent_status='unknown', consent_version=None, known_afib=None, pacemaker=None):
     if not isinstance(name, str) or not name.strip() or len(name) > 200:
         raise InputError("name must be a non-empty string up to 200 chars")
     if age is not None and (isinstance(age, bool) or not isinstance(age, int)
@@ -199,10 +199,15 @@ def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='defa
             raise InputError(f"risk.{k} must be a boolean among {RISK_KEYS}")
     if consent_status not in ("granted", "declined", "withdrawn", "unknown"):
         raise InputError("consent_status must be granted/declined/withdrawn/unknown")
+    for _k, _v in (("known_afib", known_afib), ("pacemaker", pacemaker)):
+        if _v is not None and not isinstance(_v, bool):
+            raise InputError(f"{_k} must be true/false or unknown (None)")
     c = db(); pid = uuid.uuid4().hex[:12]
-    c.execute("INSERT INTO patients(id,name,age,sex,phone,risk,created,phone_hash,tenant_id,consent_status,consent_version) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    c.execute("INSERT INTO patients(id,name,age,sex,phone,risk,created,phone_hash,tenant_id,consent_status,consent_version,known_afib,pacemaker) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (pid, _enc(name), age, sex, _enc(phone), json.dumps(risk or {}), time.time(),
-               phone_hash(phone), tenant_id, consent_status, consent_version))
+               phone_hash(phone), tenant_id, consent_status, consent_version,
+               None if known_afib is None else int(known_afib),
+               None if pacemaker is None else int(pacemaker)))
     audit(c, "agent", "patient_added", pid, "")  # no PHI in audit
     c.commit()
     return pid
