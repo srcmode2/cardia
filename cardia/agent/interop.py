@@ -84,7 +84,8 @@ def _finite(v):
 # ---------------------------------------------------------------- 34: HL7
 def _hl7_escape(s):
     return (str(s).replace("\\", "\\E\\").replace("|", "\\F\\")
-            .replace("^", "\\S\\").replace("~", "\\R\\").replace("&", "\\T\\"))
+            .replace("^", "\\S\\").replace("~", "\\R\\").replace("&", "\\T\\")
+            .replace("\r", "\\.br\\").replace("\n", "\\.br\\"))
 
 def hl7_oru(screening, patient_ref, control_id=None, now=None):
     """HL7 v2 ORU^R01 screening-result message. PROFILE-UNVERIFIED:
@@ -101,7 +102,7 @@ def hl7_oru(screening, patient_ref, control_id=None, now=None):
     flag = {"high": "POS", "borderline": "IND", "low": "NEG",
             "unreadable": "UNR"}[screening["band"]]
     segs = [
-        f"MSH|^~\\&|CARDIA|SCREENING|EHR|CLINIC|{ts}||ORU^R01|{cid}|P|2.5.1",
+        f"MSH|^~\\&|CARDIA|SCREENING|EHR|CLINIC|{ts}||ORU^R01|{_hl7_escape(cid)}|P|2.5.1",
         f"PID|1||{_hl7_escape(patient_ref)}^^^CARDIA^MR",
         f"OBR|1|{_hl7_escape(screening['recording_id'])}||CARDIA-AFIB-SCREEN^"
         "AFib screening (not diagnosis)^L",
@@ -114,8 +115,8 @@ def hl7_oru(screening, patient_ref, control_id=None, now=None):
             ("QUALITY", "Signal quality score", "quality_score", "")):
         if screening.get(key) is not None:
             v = screening[key]
-            if isinstance(v, bool) or not isinstance(v, (int, float)):
-                raise InteropError(f"{key} must be numeric")
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not _finite(v):
+                raise InteropError(f"{key} must be finite numeric")
             segs.append(f"OBX|{n}|NM|{code}^{label}^L||{v:.6g}|{unit}|||||F")
             n += 1
     segs.append("NTE|1||Screening result only - not a diagnosis. Clinician "

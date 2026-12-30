@@ -485,3 +485,30 @@ def test_acknowledge_only_open_tasks_with_actor():
                      (r["recording_id"],)).fetchone()
     with pytest.raises(core.InputError):
         clinical.acknowledge_task(done["id"], "dr")
+
+def test_concurrent_referral_transition_single_winner():
+    from concurrent.futures import ThreadPoolExecutor
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr")
+    ref = clinical.create_referral(r["recording_id"], "Cardiology")
+    def tr(nxt):
+        try:
+            return clinical.referral_transition(ref["referral_id"], nxt, "dr")
+        except Exception as e:
+            return {"error": str(e)}
+    # duplicate pending -> sent race: exactly one wins, rest illegal
+    # (sent -> cancelled would be a legal sequential chain, not a race)
+    with ThreadPoolExecutor(6) as ex:
+        res = list(ex.map(tr, ["sent"] * 6))
+    assert sum(1 for x in res if "state" in x) == 1, res
+
+def test_hl7_segment_injection_and_nonfinite():
+    from . import interop
+    base = {"band": "high", "afib_score": 0.9, "recording_id": "r1"}
+    msg = interop.hl7_oru({**base, "recording_id": "r\rMSH|EVIL"},
+                          "P1\rMSH|EVIL", control_id="c\rMSH|EVIL")
+    assert "\rMSH|EVIL" not in msg
+    assert msg.count("\r") == 6  # 6 segments, no injected segment
+    with pytest.raises(interop.InteropError):
+        interop.hl7_oru({**base, "heart_rate_bpm": float("inf")}, "P1")

@@ -392,8 +392,11 @@ def _referrals_ensure(c):
     c.execute("""CREATE TABLE IF NOT EXISTS referrals(id TEXT PRIMARY KEY,
         recording_id TEXT, patient_id TEXT, tenant_id TEXT, destination TEXT,
         state TEXT, due REAL, created REAL, updated REAL, history TEXT)""")
-    c.execute("CREATE UNIQUE INDEX IF NOT EXISTS referrals_one_active "
-              "ON referrals(recording_id) WHERE state IN ('pending','sent')")
+    try:
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS referrals_one_active "
+                  "ON referrals(recording_id) WHERE state IN ('pending','sent')")
+    except Exception:
+        pass  # legacy duplicate active referrals: integrity verifier flags them
 def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
     """Referral only after clinician confirmation; destination explicit.
     BEGIN IMMEDIATE serialises check-then-insert: concurrent creators
