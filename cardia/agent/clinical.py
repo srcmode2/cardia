@@ -35,9 +35,11 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
     if patient is None: raise core.InputError("unknown patient_id")
     if (patient["tenant_id"] or "default") != tenant_id:
         raise core.InputError("cross-tenant patient access denied")
-    if patient["consent_status"] == "declined":
+    if patient["consent_status"] in ("declined", "withdrawn"):
         raise core.InputError("consent declined: screening not authorised")
     res = core.ingest(patient_id, samples, fs, source, idempotency_key)
+    if res.get("idempotent_replay"):
+        return res  # never duplicate urgent/audit/repeat tasks on replay
     rid, now = res["recording_id"], time.time()
     c.execute("UPDATE recordings SET tenant_id=?, symptoms=?, device=?, site=?, worker=? WHERE id=?",
               (tenant_id, json.dumps(symptoms), device, site, worker, rid))
@@ -53,6 +55,8 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
                    " (independent of screening score; facility escalation protocol applies)")
         c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='urgent_symptom_review'",
                   (tenant_id, rid))
+        c.execute("UPDATE recordings SET state='awaiting_clinician' WHERE id=?", (rid,))
+        res["state"] = "awaiting_clinician"
         res["urgent_escalation"] = urgent
     # Task 03: reproducible 1-in-20 low-band audit sampling
     if res["band"] == "low" and int(hashlib.sha256(rid.encode()).hexdigest(), 16) % 20 == 0:

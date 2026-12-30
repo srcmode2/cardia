@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from typing import Optional
-from . import core
+from . import core, clinical
 
 app = FastAPI(title="Cardia autonomous screening agent", version="2.2.0")
 
@@ -18,11 +18,11 @@ def _keys():
     out = {}
     for part in os.environ.get("CARDIA_API_KEYS", "").split(","):
         bits = part.strip().split(":")
-        if len(bits) == 3 and bits[0]:
-            out[bits[0]] = (bits[1], bits[2])
+        if len(bits) in (3, 4) and bits[0]:
+            out[bits[0]] = (bits[1], bits[2], bits[3] if len(bits) == 4 else "default")
     legacy = os.environ.get("CARDIA_API_KEY")
     if legacy:
-        out[legacy] = ("admin", "admin")
+        out[legacy] = ("admin", "admin", "default")
     return out
 
 KEYS = _keys()
@@ -52,8 +52,8 @@ async def guard(request: Request, call_next):
         key = request.headers.get("x-api-key", "")
         if key not in KEYS:
             return JSONResponse(status_code=401, content={"detail": "missing or invalid X-API-Key"})
-        role, actor = KEYS[key]
-        request.state.role, request.state.actor = role, actor
+        role, actor, tenant = KEYS[key]
+        request.state.role, request.state.actor, request.state.tenant = role, actor, tenant
         now = time.time(); dq = _hits[key]
         while dq and dq[0] < now - 60:
             dq.popleft()
@@ -61,7 +61,9 @@ async def guard(request: Request, call_next):
             return JSONResponse(status_code=429, content={"detail": "rate limit 240/min"})
         dq.append(now)
         for method, prefix, roles in ROUTE_ROLES:
-            if request.method == method and prefix in request.url.path:
+            match = (request.url.path.endswith("/decision") if prefix == "/decision"
+                     else prefix in request.url.path and not request.url.path.endswith("/decision"))
+            if request.method == method and match:
                 if role not in roles:
                     return JSONResponse(status_code=403,
                         content={"detail": f"role {role} cannot {method} {request.url.path}"})
@@ -76,11 +78,16 @@ class Patient(BaseModel):
     risk: Optional[dict] = None
 
 class Recording(BaseModel):
+    model_config = {"extra": "forbid"}
     patient_id: str
     samples: list[float]
     fs: int = 300
     source: str = "upload"
     idempotency_key: Optional[str] = Field(default=None, max_length=64)
+    symptoms: Optional[dict] = None
+    device: Optional[str] = None
+    site: Optional[str] = None
+    worker: Optional[str] = None
 
 class Decision(BaseModel):
     label: str
@@ -94,22 +101,28 @@ def create_patient(p: Patient):
         raise HTTPException(422, str(e))
 
 @app.post("/recordings", status_code=201)
-def ingest(r: Recording):
+def ingest(r: Recording, request: Request):
     try:
-        return core.ingest(r.patient_id, r.samples, r.fs, r.source, r.idempotency_key)
+        return clinical.ingest_with_safety(
+            r.patient_id, r.samples, r.fs, r.source, r.idempotency_key,
+            symptoms=r.symptoms, tenant_id=getattr(request.state, "tenant", "default"),
+            device=r.device, site=r.site, worker=r.worker)
     except core.InputError as e:
         raise HTTPException(422, str(e))
 
 @app.get("/recordings/{rid}/waveform")
-def waveform(rid: str):
+def waveform(rid: str, request: Request):
     try:
-        return core.get_waveform(rid)
+        return clinical.waveform_access(
+            rid, getattr(request.state, "actor", "clinician"), "api_review",
+            tenant_id=getattr(request.state, "tenant", "default"))
     except ValueError as e:
         raise HTTPException(404, str(e))
 
 @app.get("/queue")
-def get_queue(limit: int = 100, offset: int = 0):
-    return {"queue": core.queue(limit=min(limit, 500), offset=offset)}
+def get_queue(request: Request, limit: int = 100, offset: int = 0):
+    tenant = getattr(request.state, "tenant", "default")
+    return {"queue": [t for t in core.queue(limit=min(max(limit,1), 500), offset=max(offset,0)) if (t.get("tenant_id") or "default") == tenant]}
 
 @app.post("/recordings/{rid}/decision")
 def decide(rid: str, d: Decision, request: Request):

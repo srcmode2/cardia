@@ -286,6 +286,10 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
         nxt = _task(c, recording_id, rec["patient_id"], "rerecord", 2.0, now + 3*86400, "Repeat recording (inconclusive)")
     else:
         c.execute("UPDATE recordings SET state='closed_not_afib', updated=? WHERE id=?", (now, recording_id))
+        # decision flip: cancel downstream referral/treatment tasks, no orphans
+        c.execute("""UPDATE tasks SET state='cancelled', done=? WHERE recording_id=?
+                     AND state='open' AND kind IN ('referral_12lead_echo_labs','treatment_check')""",
+                  (now, recording_id))
     c.commit()
     return {"recording_id": recording_id, "label": label, "next_task": nxt}
 
