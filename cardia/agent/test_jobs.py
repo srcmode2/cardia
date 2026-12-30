@@ -85,3 +85,24 @@ def test_dead_letter_clears_waveform_payload_and_envelope_validated():
     with pytest.raises(core.InputError):
         jobs.enqueue_ingest("p", load("A00004"), 300,
                             tenant_id="bad\ntenant", idempotency_key="t-k")
+
+def test_enqueue_validates_payload_bounds():
+    pid = core.add_patient("Bounds", 70, consent_status="granted")
+    sig = load("A00004")
+    for bad in (lambda: jobs.enqueue_ingest(pid, [0.1] * 300001, 300),
+                lambda: jobs.enqueue_ingest(pid, sig, True),
+                lambda: jobs.enqueue_ingest(pid, sig, "300"),
+                lambda: jobs.enqueue_ingest(123, sig, 300),
+                lambda: jobs.enqueue_ingest(pid, ["x"] * 9000, 300),
+                lambda: jobs.offline_envelope(pid, sig, 300, "dev\nFORGED")):
+        with pytest.raises(core.InputError):
+            bad()
+    # valid real trace still enqueues
+    assert jobs.enqueue_ingest(pid, sig, 300)["state"] == "pending"
+
+def test_notification_template_vars_no_control_chars():
+    from agent import clinical
+    pid = core.add_patient("Notify", 70, consent_status="granted")
+    with pytest.raises(core.InputError):
+        clinical.queue_notification(pid, "appointment_reminder",
+                                    clinic="X\nDiagnosis: AFib", when="tomorrow")

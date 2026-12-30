@@ -590,6 +590,8 @@ def queue_notification(patient_id, template, channel="sms", tenant_id="default",
                               f"consent_status={p['consent_status'] or 'unknown'}")
     if (p["tenant_id"] or "default") != tenant_id:
         raise core.InputError("cross-tenant notification denied")
+    for _k, _v in vars.items():
+        core.clean_text(_v, f"template var {_k}", 200)
     msg = render_message(template, channel=channel, **vars)
     nid = _uuid.uuid4().hex[:12]; now = time.time()
     c.execute("INSERT INTO notifications(id,patient_id,tenant_id,channel,template,body,state,created,updated) VALUES(?,?,?,?,?,?,?,?,?)",

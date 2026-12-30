@@ -352,3 +352,14 @@ Fresh offsets 950 and 1000 (N/O only; AFib 738 and Noisy 284 exhausted):
 breaks 0 both. Adversarial probe found consent version accepted newline/
 5000-char and empty actor; now clean_text version (64) + named actor
 required. Locked thresholds untouched, real data only.
+
+## Batch 2026-12-31 fresh offsets 1050/1100 + job payload bounds
+Fresh offsets 1050/1100 (N/O only): 1050 Normal 41 low/2 borderline/
+1 high/6 unreadable, Other 25 low/13 borderline/2 high/10 unreadable;
+1100 Normal 36 low/1 borderline/1 high/12 unreadable, Other 35 low/
+5 borderline/1 high/9 unreadable. Integrity 0, chain breaks 0.
+Adversarial probe: jobs.enqueue_ingest accepted 2M samples, bool/str
+fs, int patient_id, string samples (unbounded storage, worker crash
+later); offline device_id and notification template vars accepted
+newlines (forged message lines). All now validated at enqueue/render
+with same caps as API ingest. Locked thresholds untouched.

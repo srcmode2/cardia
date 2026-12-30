@@ -42,8 +42,16 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
                    idempotency_key=None):
     tenant_id = core.validate_tenant_id(tenant_id or "default")
     core.clean_text(idempotency_key, "idempotency_key", 64)
+    if not isinstance(patient_id, str) or not patient_id or len(patient_id) > 64:
+        raise core.InputError("patient_id must be a string up to 64 chars")
     if not isinstance(samples, (list, tuple)) or not samples:
         raise core.InputError("samples must be a non-empty list")
+    if len(samples) > 300000:  # same 10 min @ 500 Hz cap as API ingest
+        raise core.InputError("samples over 300000 cap")
+    if any(isinstance(x, (bool, str)) or not isinstance(x, (int, float))
+           for x in samples):
+        raise core.InputError("samples must be numbers")
+    core.validate_recording(list(samples), fs)
     c = core.db(); _ensure(c); c.commit()
     jid = uuid.uuid4().hex[:12]
     key = idempotency_key or jid
@@ -130,6 +138,7 @@ def run_worker_once():
         c.commit(); return {"ran": True, "job_id": job["id"], "state": state, "error": str(e)}
 
 def offline_envelope(patient_id, samples, fs, device_id):
+    core.clean_text(device_id, "device_id", 128)
     body = json.dumps({"patient_id": patient_id, "samples": samples, "fs": fs},
                       sort_keys=True)
     return {"local_id": uuid.uuid4().hex, "device_id": device_id,
