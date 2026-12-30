@@ -155,9 +155,21 @@ def audit(c, actor, action, entity, detail="", tenant_id=None):
     actor = _audit_clean(actor, 64); action = _audit_clean(action, 64)
     entity = _audit_clean(entity, 128)
     if tenant_id is None:
-        row = c.execute("SELECT tenant_id FROM recordings WHERE id=?", (entity,)).fetchone()
-        if not row:
-            row = c.execute("SELECT tenant_id FROM patients WHERE id=?", (entity,)).fetchone()
+        # Entity may be a recording, patient, task, referral or
+        # notification; resolving only the first two stamped task/
+        # referral/notification audit rows 'default', leaking them
+        # into the default tenant's export and out of the owner's.
+        row = None
+        for table in ("recordings", "patients", "tasks", "referrals",
+                      "notifications"):
+            try:
+                row = c.execute(
+                    f"SELECT tenant_id FROM {table} WHERE id=?",
+                    (entity,)).fetchone()
+            except Exception:
+                row = None  # table not created yet on this DB
+            if row:
+                break
         tenant_id = (row["tenant_id"] if row and row["tenant_id"] else "default")
     detail = _audit_clean(detail, 200)  # cap PHI leakage + log injection
     ts = time.time()

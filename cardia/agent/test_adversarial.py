@@ -772,3 +772,55 @@ def test_notification_requires_granted_consent():
     clinical.set_consent(pid, "withdrawn", "v1", "nurse")
     with pytest.raises(core.InputError):
         clinical.queue_notification(pid, "appointment_reminder", when="friday", clinic="Clinic")
+
+def test_consent_and_ack_api_errors_not_500(monkeypatch):
+    # Regression: consent/acknowledge endpoints left InputError
+    # uncaught -> 500 on ordinary invalid clinical actions.
+    monkeypatch.setenv("CARDIA_API_KEYS",
+                       "ik:ingest:ing:default,ck:clinician:dr:default")
+    from . import api
+    api.KEYS.clear(); api.KEYS.update(api._keys())
+    from fastapi.testclient import TestClient
+    c = TestClient(api.app, raise_server_exceptions=False)
+    H, C = {"X-API-Key": "ik"}, {"X-API-Key": "ck"}
+    pid = c.post("/patients", json={"name": "P", "age": 70,
+                 "consent_status": "granted", "consent_version": "v1"},
+                 headers=H).json()["patient_id"]
+    assert c.post(f"/patients/{pid}/consent",
+                  json={"status": "granted"}, headers=C).status_code == 422
+    assert c.post(f"/patients/{pid}/consent",
+                  json={"status": "unknown"}, headers=C).status_code == 422
+    rid = c.post("/recordings", json={"patient_id": pid, "samples": AFIB,
+                 "fs": 300}, headers=H).json()["recording_id"]
+    tid = c.get("/queue", headers=C).json()["queue"][0]["id"]
+    assert c.post(f"/recordings/{rid}/decision",
+                  json={"label": "not_afib"}, headers=C).status_code == 200
+    assert c.post(f"/tasks/{tid}/complete", headers=C).status_code == 200
+    assert c.post(f"/tasks/{tid}/acknowledge", headers=C).status_code == 422
+
+def test_audit_tenant_stamped_for_task_referral_notification():
+    # Regression: audit() resolved tenant only via recordings/patients,
+    # so task/referral/notification rows stamped 'default' and leaked
+    # into the default tenant export, missing from the owner's.
+    pid = _patient("clinicA")
+    r = clinical.ingest_with_safety(pid, AFIB, 300, tenant_id="clinicA")
+    tid = core.queue(tenant_id="clinicA")[0]["id"]
+    clinical.acknowledge_task(tid, "dr-a")
+    core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr-a")
+    ref = clinical.create_referral(r["recording_id"], "Hospital",
+                                   tenant_id="clinicA")
+    clinical.referral_transition(ref["referral_id"], "sent", "dr-a",
+                                 tenant_id="clinicA")
+    n = clinical.queue_notification(pid, "appointment_reminder",
+                                    when="tomorrow", clinic="Clinic")
+    c = core.db()
+    for entity in (tid, ref["referral_id"], n["notification_id"]):
+        tenants = {row[0] for row in c.execute(
+            "SELECT tenant_id FROM audit WHERE entity=?", (entity,))}
+        assert tenants == {"clinicA"}, (entity, tenants)
+    export_a = {row["entity"] for row in clinical.audit_export("clinicA")}
+    export_d = {row["entity"] for row in clinical.audit_export("default")}
+    assert tid in export_a and tid not in export_d
+    # export itself is audited under the exporting tenant, not default
+    rows = c.execute("SELECT tenant_id FROM audit WHERE action='audit_export'").fetchall()
+    assert {row[0] for row in rows} == {"clinicA", "default"}

@@ -105,13 +105,17 @@ def set_consent(patient_id, status, version, actor):
     if status == "granted" and not (version and str(version).strip()):
         raise core.InputError("consent granted requires consent form version (traceability)")
     c = core.db()
+    # Serialise consent transitions: concurrent grant/withdraw must
+    # not interleave outreach cancellation with a stale status read.
+    c.execute("BEGIN IMMEDIATE")
     row = c.execute("SELECT consent_status, consent_version FROM patients WHERE id=?",
                     (patient_id,)).fetchone()
     if not row:
-        raise ValueError("unknown patient")
+        c.rollback(); raise ValueError("unknown patient")
     if row["consent_status"] == "granted" and status == "unknown":
         # Downgrading granted->unknown erases the consent record and
         # bypasses outreach cancellation; withdrawal must be explicit.
+        c.rollback()
         raise core.InputError("granted consent cannot revert to unknown; "
                               "record withdrawn or declined explicitly")
     if version is None:
@@ -174,7 +178,8 @@ def audit_export(tenant_id="default", limit=1000):
            LEFT JOIN patients p ON p.id=a.entity
            WHERE COALESCE(a.tenant_id, r.tenant_id, p.tenant_id)=?
            ORDER BY a.id DESC LIMIT ?""", (tenant_id, limit))]
-    core.audit(c, "system", "audit_export", tenant_id, f"{len(rows)} rows"); c.commit()
+    core.audit(c, "system", "audit_export", tenant_id, f"{len(rows)} rows",
+               tenant_id=tenant_id); c.commit()
     return rows
 
 def programme_report(tenant_id="default"):
@@ -272,18 +277,26 @@ def acknowledge_task(task_id, actor):
     c = core.db()
     if not actor or not str(actor).strip():
         raise core.InputError("acknowledging actor required")
+    # Atomic claim: concurrent acknowledgers must not both win/audit.
+    c.execute("BEGIN IMMEDIATE")
     t = c.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
-    if not t: raise ValueError("unknown task")
+    if not t:
+        c.rollback(); raise ValueError("unknown task")
     if t["state"] != "open":
+        c.rollback()
         raise core.InputError(f"task is {t['state']}; only open tasks can be acknowledged")
     if t["acknowledged_by"]:
         # first acknowledgement stands; repeats are replay, not new audit spam
+        c.rollback()
         return {"task_id": task_id, "acknowledged_by": t["acknowledged_by"],
                 "acknowledged_at": t["acknowledged_at"], "kind": t["kind"],
                 "idempotent_replay": True}
     now = time.time()
-    c.execute("UPDATE tasks SET acknowledged_by=?, acknowledged_at=? WHERE id=? AND acknowledged_by IS NULL",
+    cur = c.execute("UPDATE tasks SET acknowledged_by=?, acknowledged_at=? WHERE id=? AND acknowledged_by IS NULL",
               (actor, now, task_id))
+    if cur.rowcount != 1:
+        c.rollback()
+        raise core.InputError("task acknowledgement raced; retry")
     core.audit(c, actor, "task_acknowledged", task_id, t["kind"]); c.commit()
     return {"task_id": task_id, "acknowledged_by": actor,
             "acknowledged_at": now, "kind": t["kind"]}

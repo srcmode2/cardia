@@ -371,8 +371,13 @@ def set_consent(pid: str, cbody: Consent, request: Request):
         raise HTTPException(404, "unknown patient")
     if cbody.status not in ("granted", "declined", "withdrawn", "unknown"):
         raise HTTPException(422, "status must be granted/declined/withdrawn/unknown")
-    return clinical.set_consent(pid, cbody.status, cbody.version,
-                                getattr(request.state, "actor", "clinician"))
+    try:
+        return clinical.set_consent(pid, cbody.status, cbody.version,
+                                    getattr(request.state, "actor", "clinician"))
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
 
 @app.get("/programme/integrity")
 def programme_integrity(request: Request):
@@ -387,7 +392,12 @@ def acknowledge(tid: str, request: Request):
                   "LEFT JOIN patients p ON p.id=t.patient_id WHERE t.id=?", (tid,)).fetchone()
     if not t or (t["pt"] or "default") != tenant:
         raise HTTPException(404, "unknown task")
-    return clinical.acknowledge_task(tid, getattr(request.state, "actor", "clinician"))
+    try:
+        return clinical.acknowledge_task(tid, getattr(request.state, "actor", "clinician"))
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
 
 class ReferralTransition(BaseModel):
     model_config = {"extra": "forbid"}
