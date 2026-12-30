@@ -195,6 +195,8 @@ def duplicate_candidates(tenant_id="default", limit=1000):
         "WHERE tenant_id=? AND COALESCE(name,'') != '[deleted]'", (tenant_id,))]
     for r in rows:
         r["_name"] = core._dec(r["name"]) if r["name"] else None
+        if r["_name"] == core.UNDECRYPTABLE:
+            r["_name"] = None  # placeholder is not a shared identity
         r["_hash"] = r.get("phone_hash") or core.phone_hash(core._dec(r["phone"]))
     from collections import defaultdict
     groups = defaultdict(list)

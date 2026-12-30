@@ -203,14 +203,31 @@ def audit(c, actor, action, entity, detail="", tenant_id=None):
 
 # PHI field encryption at rest when CARDIA_PHI_KEY (Fernet) is set.
 _PHI_KEY = os.environ.get("CARDIA_PHI_KEY")
+UNDECRYPTABLE = "[undecryptable]"
+def _fernet():
+    from cryptography.fernet import Fernet
+    try:
+        return Fernet(_PHI_KEY.encode())
+    except Exception:
+        # Never echo key material; a bad key must fail before PHI is
+        # stored, not crash raw (or worse, fall back to plaintext).
+        raise InputError("CARDIA_PHI_KEY is not a valid Fernet key")
 def _enc(v):
     if not _PHI_KEY or v is None: return v
-    from cryptography.fernet import Fernet
-    return "enc:" + Fernet(_PHI_KEY.encode()).encrypt(str(v).encode()).decode()
+    return "enc:" + _fernet().encrypt(str(v).encode()).decode()
 def _dec(v):
     if not _PHI_KEY or not isinstance(v, str) or not v.startswith("enc:"): return v
-    from cryptography.fernet import Fernet
-    return Fernet(_PHI_KEY.encode()).decrypt(v[4:].encode()).decode()
+    # Corrupt ciphertext, a rotated/wrong key, or legacy plaintext that
+    # merely starts "enc:" (stored before a key was enabled) must not
+    # crash the clinician queue/duplicates/dispatch with InvalidToken:
+    # one bad row previously took down the whole danger queue. Show a
+    # visible placeholder instead; callers must not treat it as data
+    # (notify refuses it as a destination, duplicates ignore it).
+    from cryptography.fernet import InvalidToken
+    try:
+        return _fernet().decrypt(v[4:].encode()).decode()
+    except (InvalidToken, InputError, UnicodeDecodeError, ValueError):
+        return UNDECRYPTABLE
 
 def phone_hash(phone):
     """Keyed hash for duplicate detection without plaintext comparison.

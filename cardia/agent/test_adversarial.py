@@ -1554,3 +1554,35 @@ def test_startup_env_config_fail_closed(monkeypatch):
             api._check_startup_config(keys=keys)
     monkeypatch.setenv("CARDIA_PHI_KEY", Fernet.generate_key().decode())
     assert api._check_startup_config(keys=keys) == "production"
+
+def test_phi_decrypt_fail_safe_queue_survives(monkeypatch):
+    """Corrupt ciphertext / wrong key / legacy plaintext starting
+    'enc:' raised InvalidToken and took down the whole clinician
+    queue; invalid PHI key crashed raw on encrypt."""
+    from cryptography.fernet import Fernet
+    # legacy plaintext name stored before any key was enabled
+    monkeypatch.setattr(core, "_PHI_KEY", None)
+    pid = core.add_patient("enc:notreallycipher", 70,
+                           consent_status="granted")
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    assert r["band"] == "high"
+    # key enabled later: queue must survive with visible placeholder
+    monkeypatch.setattr(core, "_PHI_KEY", Fernet.generate_key().decode())
+    q = core.queue(limit=10)
+    assert q and q[0]["patient_name"] == core.UNDECRYPTABLE
+    assert clinical.duplicate_candidates() == [] or all(
+        c.get("name") != core.UNDECRYPTABLE
+        for c in clinical.duplicate_candidates())
+    for bad in ("enc:garbage", "enc:", "enc:AAAA"):
+        assert core._dec(bad) == core.UNDECRYPTABLE
+    # round-trip still works under the right key
+    assert core._dec(core._enc("Jane")) == "Jane"
+    # invalid key: clean InputError on encrypt, placeholder on decrypt,
+    # and no patient row stored
+    monkeypatch.setattr(core, "_PHI_KEY", "not-a-fernet-key")
+    with pytest.raises(core.InputError):
+        core.add_patient("Jane", 70, consent_status="granted")
+    assert core._dec("enc:AAAA") == core.UNDECRYPTABLE
+    c = core.db()
+    assert c.execute("SELECT COUNT(*) FROM patients WHERE age=70"
+                     ).fetchone()[0] == 1

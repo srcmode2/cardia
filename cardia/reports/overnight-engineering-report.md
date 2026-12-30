@@ -943,3 +943,29 @@ limit: unset CARDIA_ENV still means local development (Dockerfile
 pins production); no deployment config scanning in CI yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 3950/4000 + PHI decrypt fail-safe; suite 226
+Fresh 3950: Normal 47 low/1 bord/0 high/2 unrd; fresh 4000: Normal
+44 low/1 bord/0 high/5 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe PHI encryption found queue-killing leak, fixed:
+_dec raised InvalidToken on corrupt ciphertext, wrong/rotated key,
+or legacy plaintext merely starting "enc:" (stored before a key was
+enabled) - one such patient took down the whole clinician danger
+queue, duplicate scan and notification dispatch (verified: real
+AFib trace, queue raised InvalidToken). Invalid PHI key also
+crashed raw ValueError on encrypt. Now _dec returns a visible
+"[undecryptable]" placeholder (notify refuses it as a destination,
+duplicate scan ignores it as identity), _enc raises clean
+InputError before any PHI row is stored, right-key round-trip
+verified. Regression test added. Suite 226.
+Research check: Fernet is authenticated encryption - InvalidToken
+on tamper/wrong key is correct behaviour, the application must
+handle it as a security event, never return garbage or crash the
+clinical queue (cryptography.io Fernet docs). Honest limit: single
+key only, no MultiFernet rotation/re-encryption path yet - rotating
+CARDIA_PHI_KEY without the old key orphans existing ciphertext
+(now visible as undecryptable, not recoverable); key backup/
+rotation procedure remains a pilot gate.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

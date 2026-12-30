@@ -102,8 +102,11 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
                             "reason": "consent_not_granted_at_dispatch"})
             continue
         dest = core._dec(n["phone"])
-        if not dest:
-            failed.append(notification_failed(n["id"], "no destination on record", actor))
+        if not dest or dest == core.UNDECRYPTABLE:
+            # Never send to the undecryptable placeholder: corrupt/
+            # wrong-key phone is a visible failure, not a destination.
+            failed.append(notification_failed(
+                n["id"], "destination undecryptable (PHI key) or missing", actor))
             continue
         try:
             mid = provider.send(n["channel"], dest, n["body"])
