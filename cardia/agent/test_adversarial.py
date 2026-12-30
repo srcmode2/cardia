@@ -214,7 +214,7 @@ def test_unreadable_definitive_decision_needs_visual_note():
 def test_consent_withdrawal_stops_outreach_keeps_clinician_duty():
     pid = _patient()
     r = clinical.ingest_with_safety(pid, AFIB, 300)
-    clinical.queue_notification(pid, "appointment_reminder", clinic="Clinic", when="tomorrow")
+    clinical.queue_notification(pid, "appointment_reminder", clinic="Clinic", when="tomorrow", ref="R1")
     out = clinical.set_consent(pid, "withdrawn", "v2", "worker1")
     assert out["outreach_cancelled"]["notifications"] == 1
     c = core.db()

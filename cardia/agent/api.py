@@ -115,6 +115,7 @@ class Recording(BaseModel):
     site: Optional[str] = Field(default=None, max_length=128)
     worker: Optional[str] = Field(default=None, max_length=128)
     environment: str = Field(default="clinical", max_length=32)
+    lead_config: Optional[str] = Field(default=None, max_length=32)
 
 class Decision(BaseModel):
     model_config = {"extra": "forbid"}
@@ -134,7 +135,8 @@ def ingest(r: Recording, request: Request):
         return clinical.ingest_with_safety(
             r.patient_id, r.samples, r.fs, r.source, r.idempotency_key,
             symptoms=r.symptoms, tenant_id=getattr(request.state, "tenant", "default"),
-            device=r.device, site=r.site, worker=r.worker, environment=r.environment)
+            device=r.device, site=r.site, worker=r.worker, environment=r.environment,
+            lead_config=r.lead_config)
     except core.InputError as e:
         raise HTTPException(422, str(e))
 
@@ -246,6 +248,19 @@ def unresolved(request: Request):
 @app.get("/programme/disagreement")
 def disagreement(request: Request):
     return clinical.disagreement_report(getattr(request.state, "tenant", "default"))
+
+@app.get("/patients/{pid}/alert-summary")
+def alert_summary(pid: str, request: Request):
+    tenant = getattr(request.state, "tenant", "default")
+    c = core.db()
+    p = c.execute("SELECT tenant_id FROM patients WHERE id=?", (pid,)).fetchone()
+    if not p or (p["tenant_id"] or "default") != tenant:
+        raise HTTPException(404, "unknown patient")
+    return core.patient_alert_summary(pid, tenant_id=tenant)
+
+@app.get("/programme/alert-aggregation")
+def alert_aggregation(request: Request):
+    return core.alert_aggregation(getattr(request.state, "tenant", "default"))
 
 @app.get("/programme/facility")
 def facility(request: Request):

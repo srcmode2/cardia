@@ -28,7 +28,7 @@ async function loadQueue(){
     const div=document.createElement('div'); div.className='task';
     div.innerHTML=`<div class="meta"><span class="band-${t.band||''}">${t.band||''}</span>
       ${t.kind} · priority ${Number(t.priority).toFixed(1)} · due ${new Date(t.due*1000).toLocaleString()}
-      <br>${t.patient_name||''} · score ${t.afib_score??'—'}<br><small>${t.model_version||'model unknown (pre-registry)'} · protocol ${t.protocol_version||'unknown'} · ${t.environment||'clinical'}</small><br>${t.detail||''}</div>
+      <br>${t.patient_name||''} · score ${t.afib_score??'—'}<br><small>${t.model_version||'model unknown (pre-registry)'} · protocol ${t.protocol_version||'unknown'} · ${t.environment||'clinical'} · lead ${t.lead_config||'unknown'}</small>${t.ectopy_pattern_observed?'<br><strong>Ectopy pattern observed</strong> — descriptive flag, frequent ectopy mimics AFib; clinician interpretation required':''}<br>${t.detail||''}</div>
       <canvas id="cv-${t.recording_id}"></canvas><div class="meta" id="wm-${t.recording_id}"></div>
       <button onclick="trace('${t.recording_id}')">View waveform</button>
       <button onclick="decide('${t.recording_id}','afib_confirmed')">Confirm AFib</button>
