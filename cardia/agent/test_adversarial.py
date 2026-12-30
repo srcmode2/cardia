@@ -1207,3 +1207,20 @@ def test_referral_v2_bleeding_episode_retention_types():
     assert out["action"].startswith("none taken")
     with pytest.raises(core.InputError):
         clinical.retention_sweep(0, (), now=float("nan"))
+
+def test_reasoning_unknown_band_never_regular():
+    from agent.reasoning import reason, differential
+    from agent.protocol import rhythm_flags
+    for bad in ("xyz", "HIGH", "", None, 123):
+        with pytest.raises(ValueError):
+            reason(None, {"band": bad}, None)
+    held = reason(None, {"band": "held"}, None)
+    assert "no inference" in held["assessment"]
+    # corrupt risk JSON: incomplete CHA, never crash, never zero
+    out = reason({"age": 70, "risk": "not json"}, {"band": "low"}, None)
+    assert out["stroke_risk"]["status"] == "incomplete"
+    assert out["stroke_risk"]["score"] is None
+    # non-finite features must not manufacture AFib evidence/flags
+    d = differential({"rr_cv": float("inf"), "heart_rate_bpm": float("inf")}, "high")
+    assert all("inf" not in e for c in d for e in c["evidence"])
+    assert rhythm_flags({"rr_cv": float("inf"), "rr_autocorr1": 0}, "high") == []

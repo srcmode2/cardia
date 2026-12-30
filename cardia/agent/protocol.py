@@ -2,7 +2,7 @@
 Protocol rules are versioned config approved by a named clinician;
 the agent applies them, never invents them. Rhythm flags are
 descriptive observations, not diagnoses."""
-import json, time
+import json, math, time
 
 PROTOCOL_VERSION = "0.1-draft"
 PREPROCESSING_VERSION = "engine2-sqi-rhythm-v2"
@@ -86,7 +86,7 @@ def rhythm_flags(rhy, band):
     if not isinstance(rhy, dict) or not rhy: return []
     def _f(k):
         v = rhy.get(k, 0)
-        return float(v) if type(v) in (int, float) and v == v else 0.0
+        return float(v) if type(v) in (int, float) and math.isfinite(v) else 0.0
     sl, ac1 = _f("short_long_frac"), _f("rr_autocorr1")
     hr, qrs, cv = _f("heart_rate_bpm"), _f("qrs_width_s"), _f("rr_cv")
     flags = []

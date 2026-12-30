@@ -625,3 +625,25 @@ Cardia silent-mode design must pre-specify human-factors and safety
 reporting before any live pilot; no live evaluation exists yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh 2900/2950 + reasoning fail-safe; suite 212
+Fresh 2900: Normal 40 low/3 bord/0 high/7 unrd. 2950: Normal
+46/1/0/3. Integrity 0, breaks 0.
+Adversarial probe reasoning/protocol found safety leak, fixed:
+reason() unknown/garbage/held band fell through to low-band
+"regular rhythm, no AFib signal" text - held/unscored trace could
+read as reassuring. Unknown band now ValueError, held gets explicit
+no-inference governance text. Corrupt risk JSON crashed reason();
+now all-unknown incomplete CHA, score None. Non-finite (inf)
+rhythm features manufactured AFib evidence and irregularly-irregular
+flag; differential/rhythm_flags now finite-guarded. Regression
+test added. Suite 212.
+Research check: TRIPOD+AI (Collins et al, BMJ 2024;385:e078378)
+27 items/52 subitems for prediction-model reporting: intended use,
+data representativeness, outcome/predictor definitions, sample
+size, class imbalance, fairness, threshold rationale, ethics, open
+science. Cardia locks thresholds and reports calibration/coverage/
+external sets; demographic fairness, prospective sample-size and
+registration remain gaps - not clinical validation.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

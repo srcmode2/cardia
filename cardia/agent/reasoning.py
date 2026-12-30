@@ -2,7 +2,7 @@
 Deterministic evidence engine: every statement traces to a measured feature.
 Differential diagnosis, evidence for/against, uncertainty, next best action,
 guideline pathway. No generative text, no invented findings."""
-import json
+import json, math
 from .protocol import DEFAULT_PROTOCOL, rhythm_flags
 
 def cha2ds2_va(age, sex, risk):
@@ -45,7 +45,7 @@ def differential(rhy, band):
         rhy = {}
     def _f(k):
         v = rhy.get(k, 0)
-        return float(v) if type(v) in (int, float) and v == v else 0.0
+        return float(v) if type(v) in (int, float) and math.isfinite(v) else 0.0
     cv, sl = _f("rr_cv"), _f("short_long_frac")
     ac1, ent, hr = _f("rr_autocorr1"), _f("rr_entropy"), _f("heart_rate_bpm")
     cands = []
@@ -87,6 +87,9 @@ def reason(patient, analysis, rhy):
     if not isinstance(analysis, dict) or "band" not in analysis:
         raise ValueError("analysis must be an object with a band")
     band = analysis["band"]
+    if band not in ("low", "borderline", "high", "unreadable", "held"):
+        # unknown band must never fall through to the low/regular text
+        raise ValueError(f"unknown band {band!r}")
     risk = {}
     age = sex = None
     if patient:
@@ -95,7 +98,11 @@ def reason(patient, analysis, rhy):
             r = patient.get("risk")
         except AttributeError:
             age = sex = r = None
-        risk = json.loads(r) if isinstance(r, str) else (r or {})
+        if isinstance(r, str):
+            try: risk = json.loads(r)
+            except ValueError: risk = {}  # corrupt risk = all unknown, incomplete
+        else:
+            risk = r or {}
     out = {"band": band, "differential": differential(rhy, band) if rhy else [],
            "rhythm_flags": rhythm_flags(rhy, band) if rhy else [],
            "differential_note": ("unvalidated heuristic ranking from measured pattern; "
@@ -103,7 +110,11 @@ def reason(patient, analysis, rhy):
                "tachycardia, SVT with aberrancy, ventricular/paced rhythms, AV block, "
                "artifact; conditions can coexist"),
            "stroke_risk": cha2ds2_va(age, sex, risk)}
-    if band == "unreadable":
+    if band == "held":
+        out["assessment"] = "Governance hold: no inference was run on this trace."
+        out["uncertainty"] = "total — consent/eligibility gate not yet satisfied"
+        out["next_action"] = "Resolve governance hold, then clinician release re-scores stored waveform"
+    elif band == "unreadable":
         out["assessment"] = "No assessment possible: signal quality gate rejected this trace."
         out["uncertainty"] = "total — noise mimics AFib in RR features, so no score was issued"
         out["next_action"] = "Re-record: dry skin, firm electrode contact, sit still, away from mains chargers"
@@ -121,7 +132,7 @@ def reason(patient, analysis, rhy):
         _d = DEFAULT_PROTOCOL["repeat_days_borderline"]
         out["next_action"] = (f"Clinician review plus repeat recordings day +{_d[0]} and "
                               f"day +{_d[1]} (paroxysmal AFib hides)")
-    else:
+    elif band == "low":
         out["assessment"] = "Regular rhythm pattern; no AFib signal in this trace."
         out["uncertainty"] = "a single short trace cannot exclude paroxysmal AFib"
         out["next_action"] = "Routine re-screen per program schedule; sooner if palpitations/syncope/stroke symptoms"
