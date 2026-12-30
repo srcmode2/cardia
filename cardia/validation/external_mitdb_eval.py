@@ -6,6 +6,8 @@ Window rhythm label from .atr aux_note rhythm segments (>=80% coverage = pure).
 Beat-symbol composition recorded for ectopy analysis. No simulation."""
 import collections, json, math, os, warnings
 warnings.filterwarnings("ignore")
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import numpy as np, wfdb
 from agent.core import analyze, MODEL_VERSION, META
 

@@ -48,11 +48,25 @@ _hits = defaultdict(deque)
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
+    response = await _guard(request, call_next)
+    # PHI-bearing API: no caching, no sniffing, no framing.
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+async def _guard(request: Request, call_next):
     if request.url.path in ("/health", "/ready"):
         return await call_next(request)
     cl = request.headers.get("content-length")
-    if cl and int(cl) > 20 * 1024 * 1024:
-        return JSONResponse(status_code=413, content={"detail": "body over 20MB cap"})
+    if cl:
+        try:
+            cl_int = int(cl)
+        except ValueError:
+            return JSONResponse(status_code=400, content={"detail": "invalid content-length"})
+        if cl_int < 0 or cl_int > 20 * 1024 * 1024:
+            return JSONResponse(status_code=413, content={"detail": "body over 20MB cap"})
     if KEYS:
         key = request.headers.get("x-api-key", "")
         if key not in KEYS:

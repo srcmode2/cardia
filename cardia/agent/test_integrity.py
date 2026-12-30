@@ -264,3 +264,15 @@ def test_patient_and_recording_input_validation():
         with pytest.raises(core.InputError):
             bad()
     assert core.add_patient("Valid Unknowns", age=None, sex=None, risk={})
+
+def test_api_security_headers_and_bad_content_length():
+    from fastapi.testclient import TestClient
+    from agent.api import app
+    c = TestClient(app, raise_server_exceptions=False)
+    r = c.get("/health")
+    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    r2 = c.post("/patients", content=b"{}", headers={
+        "content-type": "application/json", "content-length": "not-a-number"})
+    assert r2.status_code in (400, 422)  # never 500

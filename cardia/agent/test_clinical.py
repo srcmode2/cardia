@@ -41,6 +41,7 @@ def test_waveform_access_logged_and_tenant_checked(pid):
         clinical.waveform_access(r["recording_id"], "dr_x", "x", tenant_id="other")
 
 def test_programme_report_and_audit_export(pid):
+    clinical.ingest_with_safety(pid, load("A00004"), 300, site="Clinic A")
     rep = clinical.programme_report()
     assert "unreadable_by_site" in rep and rep["states"]
     assert isinstance(clinical.audit_export(), list)
@@ -81,6 +82,7 @@ def test_referral_lifecycle(pid):
     assert out["state"] == "completed" and len(out["history"]) == 6
 
 def test_facility_metrics(pid):
+    clinical.ingest_with_safety(pid, load("A00004"), 300, site="Clinic A")
     m = clinical.facility_metrics()
     assert m["by_site"] and all("coverage" in s for s in m["by_site"])
     assert "unresolved" in m
