@@ -461,3 +461,11 @@ Probe leaks fixed: differential/reason/risk_weight non-dict crashes
 queue limit float/offset str, sweep now str (silently no-op before),
 alert per_patient_limit str. Regression test added. Suite 201.
 Locked thresholds untouched, real data only.
+
+## Batch fresh 1900/1950 + interop probe; suite 202
+Fresh 1900: Normal 43 low/2 bord/1 high/4 unrd, Other 28/6/8 high/8.
+1950: Normal 41/0/2/7, Other 28/6/8 high/8. Integrity 0, breaks 0.
+Interop probe held (WFDB/HL7 ACK/BP/IVR/template clean InteropError);
+FHIR patient_ref int was coerced via str() - now must be string.
+Suite 202. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

@@ -145,7 +145,7 @@ def parse_hl7_ack(text):
 
 # ---------------------------------------------------------------- 35: FHIR
 def _check_ref(ref):
-    if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", str(ref)):
+    if not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", ref):
         raise InteropError("patient_ref must be a simple identifier")
     return ref
 

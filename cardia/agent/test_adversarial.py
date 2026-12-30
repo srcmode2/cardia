@@ -1049,3 +1049,9 @@ def test_core_reasoning_type_leaks():
                lambda: core.alert_aggregation(per_patient_limit="x")):
         with _pt.raises(core.InputError):
             fn()
+
+def test_fhir_ref_must_be_string():
+    from agent import interop
+    import pytest as _pt
+    with _pt.raises(interop.InteropError):
+        interop.fhir_bundle({"band": "low"}, 123)
