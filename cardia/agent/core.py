@@ -133,6 +133,7 @@ def audit(c, actor, action, entity, detail="", tenant_id=None):
         if not row:
             row = c.execute("SELECT tenant_id FROM patients WHERE id=?", (entity,)).fetchone()
         tenant_id = (row["tenant_id"] if row and row["tenant_id"] else "default")
+    detail = str(detail or "")[:200]  # cap free-text PHI leakage into audit
     ts = time.time()
     # Tamper-evident chain: each entry hashes the previous entry hash +
     # its own fields. Legacy rows (pre-chain) stay unchained and are

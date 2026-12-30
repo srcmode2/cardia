@@ -234,3 +234,9 @@ def test_held_visible_unresolved_timeline_not_screening():
     tl = clinical.patient_timeline(pid)["events"]
     assert tl and tl[0]["type"] == "governance_hold" and tl[0]["score"] is None
     assert core.stats()["by_band"].get("held") == 1
+
+def test_audit_detail_capped():
+    pid = _patient(); c = core.db()
+    core.audit(c, "dr", "note", pid, "x" * 5000); c.commit()
+    d = c.execute("SELECT detail FROM audit WHERE entity=? ORDER BY id DESC", (pid,)).fetchone()[0]
+    assert len(d) == 200
