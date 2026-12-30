@@ -419,3 +419,6 @@ Fresh offset 1500: Normal 42 low/1 bord/1 high/6 unrd, Other 32/8/
 hash excluded lead_config, so same idempotency key with a different
 lead was silently suppressed as duplicate (lead context lost). Hash
 now includes lead_config; regression test added. Suite 198.
+Fresh offset 1550: Normal 39 low/2 bord/2 high/7 unrd, Other 36/0/
+9 high/5. Integrity 0, audit breaks 0. Core ingest idempotency hash
+verified to include fs+environment+lead.
