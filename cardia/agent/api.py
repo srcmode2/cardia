@@ -63,7 +63,8 @@ async def guard(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     rid = request.headers.get("x-request-id", "")[:64]
-    response.headers["X-Request-ID"] = rid if rid.isalnum() or "-" in rid else uuid.uuid4().hex[:16]
+    import re as _re
+    response.headers["X-Request-ID"] = rid if _re.fullmatch(r"[A-Za-z0-9-]{1,64}", rid) else uuid.uuid4().hex[:16]
     return response
 
 async def _guard(request: Request, call_next):
@@ -76,6 +77,11 @@ async def _guard(request: Request, call_next):
         except ValueError:
             return JSONResponse(status_code=400, content={"detail": "invalid content-length"})
         if cl_int < 0 or cl_int > 20 * 1024 * 1024:
+            return JSONResponse(status_code=413, content={"detail": "body over 20MB cap"})
+    elif request.method in ("POST", "PUT", "PATCH"):
+        # chunked / no content-length: cap actual bytes, never parse unbounded
+        body = await request.body()
+        if len(body) > 20 * 1024 * 1024:
             return JSONResponse(status_code=413, content={"detail": "body over 20MB cap"})
     if KEYS:
         key = request.headers.get("x-api-key", "")
@@ -160,7 +166,11 @@ def waveform(rid: str, request: Request):
 @app.get("/queue")
 def get_queue(request: Request, limit: int = 100, offset: int = 0):
     tenant = getattr(request.state, "tenant", "default")
-    return {"queue": core.queue(limit=min(max(limit,1), 500), offset=max(offset,0), tenant_id=tenant)}
+    rows = core.queue(limit=min(max(limit,1), 500), offset=max(offset,0), tenant_id=tenant)
+    if getattr(request.state, "role", None) == "readonly":
+        for r in rows:  # minimum necessary: no direct identifiers
+            r.pop("patient_name", None)
+    return {"queue": rows}
 
 @app.post("/recordings/{rid}/decision")
 def decide(rid: str, d: Decision, request: Request):

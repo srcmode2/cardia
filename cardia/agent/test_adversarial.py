@@ -415,3 +415,43 @@ def test_concurrent_referral_single_active():
     c = core.db()
     assert c.execute("SELECT COUNT(*) FROM tasks WHERE recording_id=? AND kind LIKE '%referral%' AND state='open'",
                      (r["recording_id"],)).fetchone()[0] == 1
+
+def test_readonly_queue_has_no_patient_name():
+    import subprocess, sys, textwrap
+    code = textwrap.dedent("""
+        import os, tempfile
+        os.environ["CARDIA_DB"] = tempfile.mktemp(suffix=".db")
+        os.environ["CARDIA_API_KEYS"] = "ik:ingest:i:default,ck:clinician:d:default,rk:readonly:r:default"
+        import numpy as np
+        from fastapi.testclient import TestClient
+        from agent.api import app
+        c = TestClient(app, raise_server_exceptions=False)
+        pid = c.post("/patients", headers={"X-API-Key": "ik"},
+                     json={"name": "Secret Name", "age": 70,
+                           "consent_status": "granted",
+                           "consent_version": "v1"}).json()["patient_id"]
+        sig = list(np.loadtxt("data/ecg_afib_real.csv", delimiter=",", skiprows=1))
+        c.post("/recordings", headers={"X-API-Key": "ik"},
+               json={"patient_id": pid, "samples": sig, "fs": 300})
+        ro = c.get("/queue", headers={"X-API-Key": "rk"}).json()["queue"]
+        assert ro and all("patient_name" not in t for t in ro), ro
+        assert "Secret Name" not in str(ro)
+        cl = c.get("/queue", headers={"X-API-Key": "ck"}).json()["queue"]
+        assert any(t.get("patient_name") == "Secret Name" for t in cl)
+        print("ok")
+    """)
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0 and "ok" in r.stdout, r.stderr[-500:]
+
+def test_chunked_body_cap_and_request_id_sanitized():
+    from fastapi.testclient import TestClient
+    from agent.api import app
+    c = TestClient(app, raise_server_exceptions=False)
+    def gen():
+        yield b'{"name":"' + b'x' * (21 * 1024 * 1024) + b'"}'
+    r = c.post("/patients", content=gen(),
+               headers={"Content-Type": "application/json"})
+    assert r.status_code == 413, r.status_code
+    r = c.get("/queue", headers={"X-Request-ID": "a-b\r\nInjected: yes"})
+    assert "\r" not in r.headers["x-request-id"]
+    assert "Injected" not in r.headers["x-request-id"]
