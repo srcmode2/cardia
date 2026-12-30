@@ -1545,7 +1545,7 @@ def test_startup_env_config_fail_closed(monkeypatch):
     assert api._check_startup_config(keys={}) == "development"
     # production with keys still fails without a valid PHI key
     monkeypatch.setenv("CARDIA_ENV", "Production")
-    keys = {"k": ("admin", "admin", "default")}
+    keys = {"k" * 32: ("admin", "admin", "default")}
     with pytest.raises(RuntimeError):
         api._check_startup_config(keys=keys)
     for bad_phi in ("not-a-fernet-key", " " + Fernet.generate_key().decode()):
@@ -1586,3 +1586,45 @@ def test_phi_decrypt_fail_safe_queue_survives(monkeypatch):
     c = core.db()
     assert c.execute("SELECT COUNT(*) FROM patients WHERE age=70"
                      ).fetchone()[0] == 1
+
+def test_failed_auth_throttle_and_production_key_strength(monkeypatch):
+    """Per-key rate limit only counted VALID keys: 300 wrong keys got
+    300 401s with no slowdown (CWE-307). Failed attempts are now
+    throttled per source, valid key included past the limit (or
+    guessing continues past the 429s), and production refuses
+    short human-chosen keys at startup."""
+    from agent import api
+    from fastapi.testclient import TestClient
+    from cryptography.fernet import Fernet
+    real = "r" * 40
+    monkeypatch.setattr(api, "KEYS", {real: ("clinician", "dr", "default")})
+    api._auth_failures.clear(); api._hits.clear()
+    c = TestClient(api.app, raise_server_exceptions=False)
+    # a few mistakes still 401, valid key still works below the limit
+    for i in range(3):
+        assert c.get("/queue", headers={"X-API-Key": f"guess{i}"}
+                     ).status_code == 401
+    assert c.get("/queue", headers={"X-API-Key": real}).status_code == 200
+    codes = [c.get("/queue", headers={"X-API-Key": f"guess{i}"}).status_code
+             for i in range(api.AUTH_FAIL_LIMIT + 5)]
+    assert codes.count(401) == api.AUTH_FAIL_LIMIT - 3
+    assert codes[-1] == 429
+    # past the limit even the valid key is refused from this source:
+    # otherwise an attacker ignores 429-vs-401 and keeps guessing
+    r = c.get("/queue", headers={"X-API-Key": real})
+    assert r.status_code == 429 and r.headers.get("retry-after")
+    # window slides: aged failures no longer throttle
+    import time as _t
+    for dq in api._auth_failures.values():
+        for i in range(len(dq)):
+            dq[i] = _t.time() - api.AUTH_FAIL_WINDOW - 1
+    assert c.get("/queue", headers={"X-API-Key": real}).status_code == 200
+    # production key-strength floor (length only, stated honestly)
+    monkeypatch.setenv("CARDIA_ENV", "production")
+    monkeypatch.setenv("CARDIA_PHI_KEY", Fernet.generate_key().decode())
+    for weak in ("k", "clinic-key-2026", "x" * 31):
+        with pytest.raises(RuntimeError):
+            api._check_startup_config(
+                keys={weak: ("admin", "admin", "default")})
+    assert api._check_startup_config(
+        keys={real: ("admin", "admin", "default")}) == "production"

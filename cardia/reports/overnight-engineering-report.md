@@ -969,3 +969,30 @@ CARDIA_PHI_KEY without the old key orphans existing ciphertext
 rotation procedure remains a pilot gate.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 4050/4100 + failed-auth throttle; suite 227
+Fresh 4050: Normal 45 low/2 bord/0 high/3 unrd; fresh 4100: Normal
+35 low/1 bord/2 high/12 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe authentication found unlimited key guessing,
+fixed: the 240/min rate limit only ever counted VALID keys, so 300
+wrong keys received 300 401s with no slowdown (verified live).
+Now failed attempts are throttled per source address (30/min,
+429 + Retry-After), valid key included past the limit - otherwise
+an attacker ignores the 429-vs-401 distinction and keeps guessing
+until a 200. Bucket dict is size-capped with an overflow bucket so
+rotating source addresses cannot grow it without bound; key lookup
+is constant-time compare. Production startup additionally refuses
+API keys under 32 characters: a short human-chosen key is
+guessable however the throttle is tuned (length is a floor, not
+proof of entropy). Regression test added. Suite 227.
+Research check: OWASP API2:2023 Broken Authentication / CWE-307 -
+anti-brute-force controls must be stricter than ordinary rate
+limiting and cover every credential path. Honest limits: throttle
+is in-process per source address, so behind a shared proxy/NAT the
+source is the proxy and one attacker could throttle a clinic for
+the window - deployment needs edge/trusted-forwarded per-client
+keying; distributed guessing across many addresses is slowed, not
+stopped, which is why the production key-length floor matters.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

@@ -5,8 +5,12 @@ Base: `uvicorn agent.api:app --port 8790`. Screening only; clinician confirms.
 ## Auth
 Header `X-API-Key`. Keys configured as `CARDIA_API_KEYS="key:role:actor,..."`;
 roles: `ingest`, `clinician`, `readonly`, `admin`. Legacy `CARDIA_API_KEY`
-maps to admin. Production (`CARDIA_ENV=production`) fails closed without keys.
-Rate limit 240 req/min/key (429), body cap 20 MB (413).
+maps to admin. Production (`CARDIA_ENV=production`) fails closed without keys,
+and each production key must be at least 32 characters (long random secret).
+Rate limit 240 req/min/key (429); failed-auth throttle 30/min/source address
+(429 + `Retry-After`, valid key included past the limit until the window
+slides — behind a shared proxy/NAT, key this per client at the edge);
+body cap 20 MB (413).
 Errors: 401 bad/missing key, 403 role, 404 unknown id, 422 invalid input.
 
 ## Routes

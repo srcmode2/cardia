@@ -41,6 +41,7 @@ def _isolated_state(tmp_path, monkeypatch):
         api = _api
         saved["api_KEYS"] = dict(api.KEYS)
         api._hits.clear()
+        api._auth_failures.clear()
     except Exception:
         api = None
     yield db_path
@@ -57,3 +58,4 @@ def _isolated_state(tmp_path, monkeypatch):
         api.KEYS.clear()
         api.KEYS.update(saved["api_KEYS"])
         api._hits.clear()
+        api._auth_failures.clear()

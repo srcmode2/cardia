@@ -2,9 +2,10 @@
 Auth: CARDIA_API_KEYS="key:role:actor,key2:role:actor" roles:
   ingest (patients+recordings), clinician (queue, waveform, decision, tasks),
   readonly (queue, stats), admin (all + sweep). Legacy CARDIA_API_KEY = admin.
-Production fails closed without keys. Rate limit 240 req/min/key, body cap 20MB.
+Production fails closed without keys (each >=32 chars). Rate limit
+240 req/min/key, failed-auth throttle 30/min/source, body cap 20MB.
 Errors: 401 auth, 403 role, 404 unknown, 413 too large, 422 invalid, 429 rate."""
-import os, time, uuid
+import hmac, os, time, uuid
 from collections import defaultdict, deque
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, FileResponse
@@ -73,8 +74,16 @@ def _check_startup_config(keys=None):
         raise RuntimeError(
             f"unknown CARDIA_ENV {env!r}; refusing to guess "
             "(use production or development)")
-    if not (KEYS if keys is None else keys):
+    effective = KEYS if keys is None else keys
+    if not effective:
         raise RuntimeError("API keys required in production (fail closed)")
+    if any(len(k) < 32 for k in effective):
+        # A short human-chosen key is guessable no matter how the
+        # throttle is tuned; production keys must be long random
+        # secrets (length is a floor, not proof of entropy).
+        raise RuntimeError(
+            "production API keys must be at least 32 characters "
+            "(use long random secrets, not human-chosen words)")
     phi = os.environ.get("CARDIA_PHI_KEY") or ""
     if not phi or phi != phi.strip():
         raise RuntimeError(
@@ -115,6 +124,41 @@ ROUTE_ROLES = [  # specific suffixes first: generic prefixes must not shadow the
     ("POST", "/referrals", {"clinician", "admin"}),
 ]
 _hits = defaultdict(deque)
+# Failed-auth throttle: the per-key rate limit only ever counted
+# VALID keys, so key guessing was unlimited (300 wrong keys -> 300
+# 401s, no slowdown; CWE-307 / OWASP API2). Count failures per
+# source address; past the limit every attempt from that source -
+# valid key included, or guessing simply continues past the 429s -
+# is refused until the window slides. Tradeoff stated honestly:
+# behind a shared proxy/NAT the source is the proxy, so deployment
+# needs the edge/trusted-forwarded handling to key this per client.
+_auth_failures = defaultdict(deque)
+AUTH_FAIL_LIMIT = 30
+AUTH_FAIL_WINDOW = 60
+
+def _failure_bucket(source, now):
+    if source not in _auth_failures and len(_auth_failures) >= 10000:
+        # Rotating source addresses must not grow this dict without
+        # bound (memory DoS via the anti-brute-force control itself).
+        for src in [s for s, dq in _auth_failures.items()
+                    if not dq or dq[-1] < now - AUTH_FAIL_WINDOW]:
+            del _auth_failures[src]
+        if len(_auth_failures) >= 10000:
+            source = "overflow"
+    dq = _auth_failures[source]
+    while dq and dq[0] < now - AUTH_FAIL_WINDOW:
+        dq.popleft()
+    return dq
+
+def _lookup_key(presented):
+    # Constant-time compare against each configured key; dict
+    # membership timing is not the main risk, but this is free.
+    found = None
+    for key, binding in KEYS.items():
+        if hmac.compare_digest(presented.encode("utf-8", "surrogatepass"),
+                               key.encode("utf-8", "surrogatepass")):
+            found = binding
+    return found
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
@@ -142,9 +186,18 @@ async def _guard(request: Request, call_next):
             return JSONResponse(status_code=413, content={"detail": "body over 20MB cap"})
     if KEYS:
         key = request.headers.get("x-api-key", "")
-        if key not in KEYS:
+        source = request.client.host if request.client else "unknown"
+        failures = _failure_bucket(source, time.time())
+        if len(failures) >= AUTH_FAIL_LIMIT:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "too many failed authentication attempts"},
+                headers={"Retry-After": str(AUTH_FAIL_WINDOW)})
+        binding = _lookup_key(key)
+        if binding is None:
+            failures.append(time.time())
             return JSONResponse(status_code=401, content={"detail": "missing or invalid X-API-Key"})
-        role, actor, tenant = KEYS[key]
+        role, actor, tenant = binding
         request.state.role, request.state.actor, request.state.tenant = role, actor, tenant
         now = time.time(); dq = _hits[key]
         while dq and dq[0] < now - 60:
