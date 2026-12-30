@@ -7,6 +7,18 @@ returns to pending. On completion the waveform payload is cleared from
 the job row (data minimisation; the recording store keeps the trace)."""
 import hashlib, json, time, uuid
 from . import core, clinical
+from .protocol import normalize_lead_config
+
+def _validate_lead(lead_config):
+    # Fail fast at enqueue/envelope, not dead-letter in worker:
+    # bogus/non-string lead is caller error, canonical form stored
+    # so alias spellings (MLII vs mlii) are same payload identity.
+    if lead_config is None:
+        return None
+    try:
+        return normalize_lead_config(lead_config)[0]
+    except ValueError as e:
+        raise core.InputError(str(e))
 
 STALE_CLAIM_S = 900
 
@@ -56,6 +68,7 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
         raise core.InputError("samples must be numbers")
     core.validate_recording(list(samples), fs)
     clinical.validate_symptoms(symptoms)  # fail fast, not dead-letter
+    lead_config = _validate_lead(lead_config)
     c = core.db(); _ensure(c); c.commit()
     jid = uuid.uuid4().hex[:12]
     key = idempotency_key or jid
@@ -144,6 +157,8 @@ def run_worker_once():
 
 def offline_envelope(patient_id, samples, fs, device_id, symptoms=None,
                      lead_config=None):
+    lead_config = _validate_lead(lead_config)
+    clinical.validate_symptoms(symptoms)
     core.clean_text(device_id, "device_id", 128)
     if not isinstance(device_id, str) or not device_id:
         raise core.InputError("device_id must be a non-empty string")

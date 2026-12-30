@@ -518,3 +518,20 @@ Integrity 0, audit breaks 0. Adversarial: bleeding checklist non-bool
 values, referral_v2 non-dict/non-text, anticoagulation note type,
 retention inf — all now InputError; unknown bleeding stays unknown.
 Locked thresholds untouched.
+
+## Batch fresh 2400/2450 + jobs lead fail-fast; suite 207
+Fresh 2400: Normal 42 low/1 bord/0 high/7 unrd, Other 31/7/5 high/7.
+2450: Normal 41/2/0/7, Other 4 low/2 high (Other class exhausted
+2456; Normal continues). Integrity 0, breaks 0.
+Adversarial probe jobs/backup/kill-criteria/notify mostly held
+(kill invalid metrics FAIL never PASS by design). Leak fixed:
+enqueue_ingest/offline_envelope accepted non-string/bogus lead_config
+(dead-letter later); now fail-fast InputError, canonical lead stored
+so MLII/mlii alias same payload identity. Symptoms validated in
+envelope too. Regression test added. Suite 207.
+Research check: Kenya DHA certification mandatory before facility
+use (HIM Reg 37), official portal 251 applications/57 certified,
+ODPC+DPIA+encryption at rest/in transit gate submission, readiness
+35/30/20/15 functionality/security/reporting/interop. Certification-
+before-pilot unchanged. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

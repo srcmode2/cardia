@@ -131,3 +131,20 @@ def test_enqueue_same_key_different_lead_not_duplicate():
     with pytest.raises(core.InputError):
         jobs.enqueue_ingest("p1", sig, 300, idempotency_key="leadk",
                             lead_config="v5")
+
+def test_enqueue_and_envelope_bogus_lead_fail_fast():
+    import numpy as np, pytest
+    from agent import core, jobs
+    pid = core.add_patient("Lead Jobs", 70, consent_status="granted")
+    sig = list(np.loadtxt("data/ecg_normal_real.csv", delimiter=",",
+                          skiprows=1)[:9000])
+    for bad in (123, True, "bogus_lead", "x" * 40):
+        with pytest.raises(core.InputError):
+            jobs.enqueue_ingest(pid, sig, 300, lead_config=bad)
+        with pytest.raises(core.InputError):
+            jobs.offline_envelope(pid, sig, 300, "dev1", lead_config=bad)
+    # alias canonicalises: MLII then mlii same key = duplicate, not conflict
+    a = jobs.enqueue_ingest(pid, sig, 300, idempotency_key="aliaslead",
+                            lead_config="MLII")
+    assert jobs.enqueue_ingest(pid, sig, 300, idempotency_key="aliaslead",
+                               lead_config="mlii")["duplicate"]
