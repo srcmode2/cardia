@@ -1261,3 +1261,34 @@ def test_backup_refuses_sidecars_and_hardlink_alias(tmp_path):
         backup.backup(str(alias))
     ok = backup.backup(str(tmp_path / "real-backup.db"))
     assert ok["bytes"] > 0 and backup.verify_restore(ok["path"])["restorable"]
+
+def test_csv_bom_quoted_empty_field_and_row_cap():
+    """BOM/quoted first sample must not be dropped as a header; an empty
+    field must not shift columns; rows capped like every ingest path."""
+    from agent.pipeline import parse_csv
+    body = "\n".join(["0.1", "0.2"] * 100)
+    assert len(parse_csv("\ufeff0.3\n" + body)) == 201
+    assert parse_csv('"0.3"\n' + body)[0] == 0.3
+    assert len(parse_csv("\ufeffecg\n" + body)) == 200  # real header still ok
+    for bad in ("\n".join(["0.1,,0.2"] * 200),
+                "\n".join([",0.1"] * 200),
+                "\n".join(["0.1"] * 300001)):
+        with pytest.raises(core.InputError):
+            parse_csv(bad)
+    assert len(parse_csv("\n".join(["0.1,"] * 200))) == 200  # trailing delim
+
+def test_core_sample_types_strict_like_api():
+    """Core must not coerce bool/string/bytes waveforms that API/jobs
+    reject; numpy scalar fs from internal callers is legitimate."""
+    import numpy as np
+    for bad in (np.array([True, False] * 1000),
+                ["0.1", "0.2"] * 1000,
+                [b"0.1", b"0.2"] * 1000,
+                np.array(["0.1", "0.2"] * 1000),
+                "0.1,0.2", {0.1, 0.2}):
+        with pytest.raises(core.InputError):
+            core.validate_recording(bad, 300)
+    x = core.validate_recording(NORM, np.int64(300))
+    assert len(x) == len(NORM)
+    r = clinical.ingest_with_safety(_patient(), NORM, 300)
+    assert r["band"] == "low"

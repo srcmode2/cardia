@@ -314,15 +314,29 @@ def clean_text(value, field, max_len):
     return value
 
 def validate_recording(samples, fs):
-    if isinstance(fs, bool) or not isinstance(fs, (int, float)) \
+    if isinstance(fs, (bool, np.bool_)) \
+            or not isinstance(fs, (int, float, np.integer, np.floating)) \
             or fs != fs or fs in (float("inf"), float("-inf")) \
             or not (100 <= fs <= 2000):
         raise InputError(f"sample rate {fs} outside supported 100-2000 Hz")
-    if isinstance(samples, (list, tuple)) and any(isinstance(v, bool) for v in samples):
-        raise InputError("samples must be numeric, not boolean")
+    # Strict sample types at the core choke point, matching API/jobs:
+    # numpy silently coerced bool arrays to 1.0/0.0 and string/bytes
+    # samples to floats, so a boolean or text "waveform" could be scored.
+    from decimal import Decimal
+    if isinstance(samples, np.ndarray):
+        if samples.dtype.kind not in "fiu":
+            raise InputError("samples must be numeric (single-lead ECG values)")
+    elif isinstance(samples, (list, tuple)):
+        if any(isinstance(v, (bool, np.bool_))
+               or not isinstance(v, (int, float, Decimal,
+                                     np.integer, np.floating))
+               for v in samples):
+            raise InputError("samples must be numeric, not boolean/text")
+    else:
+        raise InputError("samples must be a list or array of numeric values")
     try:
         x = np.asarray(samples, dtype=float)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise InputError("samples must be numeric (single-lead ECG values)")
     if x.ndim != 1:
         raise InputError("samples must be a 1-D array (single lead)")

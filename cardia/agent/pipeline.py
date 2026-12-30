@@ -13,18 +13,35 @@ def parse_csv(text):
             raise InputError(f"CSV is not valid UTF-8: {e}")
     if not isinstance(text, str):
         raise InputError("CSV input must be text or UTF-8 bytes")
+    # Excel/device exports often carry a UTF-8 BOM; without stripping it
+    # the first sample was silently dropped as a "header" line.
+    text = text.lstrip("\ufeff")
+    if len(text) > 20_000_000:  # same 20MB body cap as the API
+        raise InputError("CSV over 20MB cap")
     rows = []
     for idx, line in enumerate(text.strip().splitlines()):
         if not line.strip():
             continue
-        parts = [p for p in re.split(r"[,;\t ]+", line.strip()) if p != ""]
+        if len(line) > 4096:
+            raise InputError(f"CSV line {idx+1} is implausibly long")
+        stripped = line.strip()
+        # An empty field (,, / leading delimiter) is a missing value:
+        # filtering it out would silently shift columns. A single
+        # trailing delimiter is a common export artefact and is allowed.
+        if re.search(r"[,;\t]\s*[,;\t]", stripped) or stripped[0] in ",;\t":
+            raise InputError(f"CSV line {idx+1} has an empty field")
+        parts = [p for p in re.split(r"[,;\t ]+", stripped) if p != ""]
         nums = []
         for p in parts:
+            if len(p) >= 2 and p[0] == '"' and p[-1] == '"':
+                p = p[1:-1]  # quoted numeric field, not a header
             if "_" in p: nums = None; break
             try: nums.append(float(p))
             except ValueError: nums = None; break
         if nums:
             rows.append(nums)
+            if len(rows) > 300000:  # same 10 min @ 500 Hz cap as ingest
+                raise InputError("CSV over 300000-row cap")
         elif rows or idx > 0:
             # only a single leading header line may be non-numeric;
             # silently skipping rows would corrupt the trace timeline

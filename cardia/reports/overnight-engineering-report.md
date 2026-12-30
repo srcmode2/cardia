@@ -735,3 +735,27 @@ states must tell device/ops the true failure class or retry/discard
 logic acts on a fiction. No real device/offline client exists yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 3300 + CSV/core sample-type fail-safe; suite 218
+Fresh 3300: Normal 47 low/0 bord/0 high/3 unrd (n=50; other classes
+exhausted). Integrity 0, breaks 0.
+Adversarial probe CSV/core found coercion + silent-drop leaks, fixed:
+parse_csv treated a BOM-prefixed or quoted first sample as a header and
+silently dropped it (Excel/device exports), filtered empty fields so
+"0.1,,0.2" shifted columns, and had no row/size cap (400k rows
+accepted vs 300k cap on every other ingest path). BOM stripped, quoted
+numerics parsed, empty/leading fields rejected (trailing delimiter
+still allowed), 300k-row + 20MB + line-length caps added.
+core.validate_recording coerced bool numpy arrays to 1.0/0.0 and
+string/bytes samples to floats - a boolean/text "waveform" could be
+scored at core while API/jobs reject it. Sample types now strict at
+the core choke point (numeric list/tuple or f/i/u-dtype array only);
+numpy scalar fs from internal callers accepted. Regression tests
+added. Suite 218.
+Research check: CWE-20 improper input validation - validate size,
+type, well-formedness and equivalence at entry; equivalent inputs
+must be treated the same, which is exactly the API/jobs/core
+consistency fixed here. No real device CSV export sample exists yet;
+Apple/Kardia/DICOM remain BLOCKED on verified samples.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
