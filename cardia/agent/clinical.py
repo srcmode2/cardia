@@ -152,24 +152,48 @@ def waveform_access(recording_id, actor, purpose, tenant_id="default"):
     core.audit(c, actor, "waveform_access", recording_id, purpose); c.commit()
     return core.get_waveform(recording_id)
 
-def duplicate_candidates(tenant_id="default"):
-    """Task 19: candidates for human reconciliation, never auto-merge."""
-    c = core.db(); out = []
+def duplicate_candidates(tenant_id="default", limit=1000):
+    """Task 19: candidates for human reconciliation, never auto-merge.
+    Grouped lookup (phone hash / name+age) instead of O(n^2) pairwise:
+    score>=3 requires phone+name, phone+age or name+age, so only
+    pairs sharing a group can qualify. Deleted patients excluded.
+    Output capped; highest scores first."""
+    limit = max(1, min(int(limit), 5000))
+    c = core.db()
     rows = [dict(r) for r in c.execute(
-        "SELECT id,name,age,sex,phone,phone_hash FROM patients WHERE tenant_id=?", (tenant_id,))]
-    for i, a in enumerate(rows):
-        for b in rows[i+1:]:
-            score = 0
-            ha = a.get("phone_hash") or core.phone_hash(core._dec(a["phone"]))
-            hb = b.get("phone_hash") or core.phone_hash(core._dec(b["phone"]))
-            if ha and ha == hb: score += 2
-            if a["name"] and core._dec(a["name"]) == core._dec(b["name"]): score += 2
-            if a["age"] and a["age"] == b["age"]: score += 1
-            if score >= 3: out.append({"a": a["id"], "b": b["id"], "match_score": score})
-    return out
+        "SELECT id,name,age,sex,phone,phone_hash FROM patients "
+        "WHERE tenant_id=? AND COALESCE(name,'') != '[deleted]'", (tenant_id,))]
+    for r in rows:
+        r["_name"] = core._dec(r["name"]) if r["name"] else None
+        r["_hash"] = r.get("phone_hash") or core.phone_hash(core._dec(r["phone"]))
+    from collections import defaultdict
+    groups = defaultdict(list)
+    for i, r in enumerate(rows):
+        if r["_hash"]:
+            groups[("phone", r["_hash"])].append(i)
+        if r["_name"] and r["age"]:
+            groups[("name_age", r["_name"], r["age"])].append(i)
+    pairs = set()
+    for idxs in groups.values():
+        for x in range(len(idxs)):
+            for y in range(x + 1, len(idxs)):
+                pairs.add((idxs[x], idxs[y]))
+    out = []
+    for i, j in pairs:
+        a, b = rows[i], rows[j]
+        score = 0
+        if a["_hash"] and a["_hash"] == b["_hash"]: score += 2
+        if a["_name"] and a["_name"] == b["_name"]: score += 2
+        if a["age"] and a["age"] == b["age"]: score += 1
+        if score >= 3:
+            out.append({"a": a["id"], "b": b["id"], "match_score": score})
+    out.sort(key=lambda d: (-d["match_score"], d["a"], d["b"]))
+    return out[:limit]
 
 def audit_export(tenant_id="default", limit=1000):
     """Task 20: tenant-scoped, export itself audited."""
+    # Clamp in core too: LIMIT -1 is SQLite-unlimited, not "none".
+    limit = max(1, min(int(limit), 5000))
     c = core.db()
     # tenant stamped at write time; legacy unstamped rows fall back to
     # entity lookup, never to 'default' for unknown entities of others

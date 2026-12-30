@@ -23,8 +23,12 @@ def ingest_wfdb(path, channel=0, sampfrom=0, max_seconds=600):
         raise InteropError(f"WFDB header not found: {base}.hea")
     if not os.path.exists(base + ".dat"):
         raise InteropError(f"WFDB signal file not found: {base}.dat")
-    if not isinstance(channel, int) or channel < 0:
+    if type(channel) is not int or channel < 0:
         raise InteropError("channel must be a non-negative integer")
+    if type(sampfrom) is not int or sampfrom < 0:
+        raise InteropError("sampfrom must be a non-negative integer")
+    if type(max_seconds) not in (int, float) or not (0 < max_seconds <= 600):
+        raise InteropError("max_seconds must be within (0, 600]")
     try:
         import wfdb
     except ImportError as e:  # pragma: no cover
@@ -40,8 +44,6 @@ def ingest_wfdb(path, channel=0, sampfrom=0, max_seconds=600):
     if unit not in ("mV", "uV", "µV"):
         raise InteropError(f"unsupported signal unit {unit!r}: expected mV or uV")
     fs = int(header.fs)
-    if sampfrom < 0:
-        raise InteropError("sampfrom must be >= 0")
     sampto = sampfrom + int(max_seconds * fs)
     if header.sig_len:
         sampto = min(sampto, int(header.sig_len))

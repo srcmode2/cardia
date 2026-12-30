@@ -126,3 +126,12 @@ def test_ivr_script_identity_first_no_disclosure():
         interop.ivr_script("result_ready", locale="sw")
     with pytest.raises(interop.InteropError):
         interop.ivr_script("diagnosis_flow")
+
+def test_wfdb_bounds_validated():
+    import pytest as _pytest
+    from . import interop as _io
+    for kw in ({"channel": True}, {"sampfrom": True}, {"sampfrom": 1.5},
+               {"max_seconds": -5}, {"max_seconds": 10**9},
+               {"max_seconds": float("nan")}):
+        with _pytest.raises(_io.InteropError):
+            _io.ingest_wfdb("data/afdb/04015", **kw)

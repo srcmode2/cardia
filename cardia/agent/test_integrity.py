@@ -303,3 +303,17 @@ def test_risk_weight_float_boundary_unknown_factors():
     kinds = [t["kind"] for t in core.queue(limit=500)
              if t["recording_id"] == r["recording_id"]]
     assert kinds.count("repeat_recording") == 2, kinds
+
+def test_audit_export_limit_clamped_and_duplicates_grouped():
+    pid = core.add_patient("Dup A", 70, phone="+254700000001",
+                           tenant_id="clinicA", consent_status="granted")
+    core.add_patient("Dup A", 70, phone="+254700000001",
+                     tenant_id="clinicA", consent_status="granted")
+    core.add_patient("Other", 40, phone="+254700000002",
+                     tenant_id="clinicA", consent_status="granted")
+    pairs = clinical.duplicate_candidates("clinicA")
+    assert len(pairs) == 1 and pairs[0]["match_score"] == 5
+    assert len(clinical.duplicate_candidates("clinicA", limit=1)) == 1
+    # LIMIT -1 must not mean unlimited in core
+    assert len(clinical.audit_export("clinicA", -1)) == 1
+    assert len(clinical.audit_export("clinicA", 10**9)) <= 5000
