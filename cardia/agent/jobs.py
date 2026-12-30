@@ -21,6 +21,23 @@ def _validate_lead(lead_config):
         raise core.InputError(str(e))
 
 STALE_CLAIM_S = 900
+# Same 20MB ceiling as the API body cap: an offline envelope body is
+# hashed and JSON-parsed on accept, so it must be bounded BEFORE
+# either, or a padded/corrupt upload forces unbounded memory/CPU
+# work at sync time (CWE-400/770).
+MAX_ENVELOPE_BODY_BYTES = 20 * 1024 * 1024
+
+def _validate_payload(patient_id, samples, fs):
+    if not isinstance(patient_id, str) or not patient_id or len(patient_id) > 64:
+        raise core.InputError("patient_id must be a string up to 64 chars")
+    if not isinstance(samples, (list, tuple)) or not samples:
+        raise core.InputError("samples must be a non-empty list")
+    if len(samples) > 300000:  # same 10 min @ 500 Hz cap as API ingest
+        raise core.InputError("samples over 300000 cap")
+    if any(isinstance(x, (bool, str)) or not isinstance(x, (int, float))
+           for x in samples):
+        raise core.InputError("samples must be numbers")
+    core.validate_recording(list(samples), fs)
 
 def _ensure(c):
     c.execute("""CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, kind TEXT,
@@ -57,16 +74,7 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
                    idempotency_key=None, lead_config=None):
     tenant_id = core.validate_tenant_id(tenant_id or "default")
     core.clean_text(idempotency_key, "idempotency_key", 64)
-    if not isinstance(patient_id, str) or not patient_id or len(patient_id) > 64:
-        raise core.InputError("patient_id must be a string up to 64 chars")
-    if not isinstance(samples, (list, tuple)) or not samples:
-        raise core.InputError("samples must be a non-empty list")
-    if len(samples) > 300000:  # same 10 min @ 500 Hz cap as API ingest
-        raise core.InputError("samples over 300000 cap")
-    if any(isinstance(x, (bool, str)) or not isinstance(x, (int, float))
-           for x in samples):
-        raise core.InputError("samples must be numbers")
-    core.validate_recording(list(samples), fs)
+    _validate_payload(patient_id, samples, fs)
     clinical.validate_symptoms(symptoms)  # fail fast, not dead-letter
     lead_config = _validate_lead(lead_config)
     c = core.db(); _ensure(c); c.commit()
@@ -172,6 +180,11 @@ def offline_envelope(patient_id, samples, fs, device_id, symptoms=None,
                      lead_config=None):
     lead_config = _validate_lead(lead_config)
     clinical.validate_symptoms(symptoms)
+    # Fail fast on device, not at sync: an envelope built around a
+    # garbage patient/samples/fs can never be accepted, so creating
+    # it only defers a certain rejection until upload (same rule as
+    # symptoms/lead above).
+    _validate_payload(patient_id, samples, fs)
     core.clean_text(device_id, "device_id", 128)
     if not isinstance(device_id, str) or not device_id:
         raise core.InputError("device_id must be a non-empty string")
@@ -191,6 +204,9 @@ def accept_offline(envelope, tenant_id="default"):
         raise core.InputError(
             "offline envelope requires body/checksum/local_id strings")
     body = envelope["body"]
+    if len(body) > MAX_ENVELOPE_BODY_BYTES or \
+            len(body.encode()) > MAX_ENVELOPE_BODY_BYTES:
+        raise core.InputError("offline envelope body over 20MB cap: rejected")
     if hashlib.sha256(body.encode()).hexdigest() != envelope["checksum"]:
         raise core.InputError("offline envelope checksum mismatch: rejected")
     try:

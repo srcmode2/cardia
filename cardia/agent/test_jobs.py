@@ -173,3 +173,28 @@ def test_offline_content_dedupe_and_sync_state_honesty():
         jobs.run_worker_once()
     s = jobs.sync_status()["sync_states"]
     assert s["dead_letter"] == 1 and s["rejected_checksum"] == 0
+
+def test_offline_envelope_body_cap_and_fail_fast_creation():
+    # Regression: accept_offline hashed/JSON-parsed an unbounded body
+    # (padded upload = unbounded sync-time work), and offline_envelope
+    # happily wrapped garbage patient/samples/fs into an envelope
+    # that could never sync. Body now capped at the API's 20MB
+    # before checksum/parse; creation validates like enqueue.
+    import hashlib
+    pid = core.add_patient("Envelope Cap", age=67, consent_status="granted")
+    big = " " * (jobs.MAX_ENVELOPE_BODY_BYTES + 1)
+    env = {"body": big, "local_id": "big1",
+           "checksum": hashlib.sha256(big.encode()).hexdigest()}
+    assert jobs.accept_offline_tracked(env)["sync_state"] == "rejected_invalid"
+    with pytest.raises(core.InputError):
+        jobs.accept_offline(env)
+    sig = load("A00001")
+    for bad_pid, bad_sig, bad_fs in ((123, sig, 300), (pid, "notsamples", 300),
+                                     (pid, sig, "300"), (pid, [True] * 3000, 300),
+                                     (pid, sig * 100, 300)):
+        with pytest.raises(core.InputError):
+            jobs.offline_envelope(bad_pid, bad_sig, bad_fs, "dev1")
+    # clean real trace still envelopes, accepts and runs
+    env = jobs.offline_envelope(pid, sig, 300, "dev1")
+    assert jobs.accept_offline_tracked(env)["sync_state"] == "pending_upload"
+    assert jobs.run_worker_once()["state"] == "done"

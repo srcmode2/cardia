@@ -1047,3 +1047,25 @@ wrong-but-plausible host clock still shifts due/escalation times;
 no trusted-time source or clock-drift monitor exists yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 4350/4400 + offline envelope body cap; suite 230
+Fresh 4350: Normal 43 low/1 bord/1 high/5 unrd; fresh 4400: Normal
+43 low/3 bord/0 high/4 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe offline sync found unbounded envelope body, fixed:
+accept_offline hashed and JSON-parsed a body of any size, so a
+padded/corrupt upload forced unbounded memory/CPU work at sync time
+even though the API caps bodies at 20MB. Envelope body now capped at
+the same 20MB BEFORE checksum/parse, rejected_invalid (never
+rejected_checksum). Creation side also fail-fast now: offline_envelope
+wrapped garbage patient_id/samples/fs into an envelope that could
+never sync; it validates payload exactly like enqueue_ingest (shared
+_validate_payload), same rule as symptoms/lead. Regression test
+added. Suite 230.
+Research check: OWASP API4:2023 Unrestricted Resource Consumption
+(CWE-400/770) - enforce body-size limit before parsing; a parser
+that has already allocated has already lost. Honest limit: 20MB is
+still a large single-envelope allowance by design for waveform JSON;
+no per-device sync quota or decompression path exists yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
