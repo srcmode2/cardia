@@ -759,3 +759,24 @@ consistency fixed here. No real device CSV export sample exists yet;
 Apple/Kardia/DICOM remain BLOCKED on verified samples.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 3350 + eligibility implausible-age fail-safe; suite 219
+Fresh 3350: Normal 42 low/2 bord/1 high/5 unrd (n=50; other classes
+exhausted). Integrity 0, breaks 0.
+Adversarial probe eligibility/governance found corrupt-value leaks,
+fixed: eligibility() read NaN/inf/200 age as eligible adult (NaN
+comparisons are false, so every guard fell through) and known_afib=
+"no" as known AFib (truthy string). governance_hold_reasons had the
+same NaN-age fall-through, so a corrupt age could bypass the
+validated-population hold. Implausible age (non-finite, outside
+0-130, non-number) is now unknown -> eligible None / governance
+hold; non-boolean known_afib/pacemaker is unknown, never silently
+excluded or cleared. DB int 0/1 still honoured. Regression test
+added. Suite 219.
+Research check: IMDRF SaMD clinical evaluation - output must achieve
+its intended purpose in the target population; use outside the
+intended population is an evidence gap, so unknown/implausible age
+must hold for clinician review, never default to adult. Prospective
+validation in the intended population still does not exist.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

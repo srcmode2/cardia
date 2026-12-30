@@ -1292,3 +1292,18 @@ def test_core_sample_types_strict_like_api():
     assert len(x) == len(NORM)
     r = clinical.ingest_with_safety(_patient(), NORM, 300)
     assert r["band"] == "low"
+
+def test_eligibility_implausible_age_and_nonbool_exclusions_unknown():
+    """NaN/inf/200 age read as eligible adult; 'no' known_afib read as
+    known AFib. Corrupt values are unknown, never eligible/excluded."""
+    for age in (float("nan"), float("inf"), float("-inf"), 200, -1, "70", True):
+        assert clinical.eligibility({"age": age})["eligible"] is None
+    assert clinical.eligibility({"age": 70, "known_afib": "no"})["eligible"] is None
+    assert clinical.eligibility({"age": 70, "pacemaker": "no"})["eligible"] is None
+    assert clinical.eligibility({"age": 70, "known_afib": 1})["eligible"] is False
+    assert clinical.eligibility({"age": 70, "known_afib": 0, "pacemaker": False})["eligible"] is True
+    base = {"consent_status": "granted", "known_afib": None, "pacemaker": None}
+    for age in (float("nan"), float("inf"), 200, "70"):
+        assert core.governance_hold_reasons({**base, "age": age}, "clinical")
+    assert core.governance_hold_reasons({**base, "age": 70, "known_afib": "no"}, "clinical")
+    assert core.governance_hold_reasons({**base, "age": 70}, "clinical") == []

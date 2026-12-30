@@ -385,15 +385,21 @@ def governance_hold_reasons(patient, environment):
     reasons = []
     if (patient["consent_status"] or "unknown") != "granted":
         reasons.append(f"consent_status={patient['consent_status'] or 'unknown'} (granted required)")
-    if patient["age"] is None:
-        reasons.append("age unknown (validated population is adults; age required)")
-    elif patient["age"] < DEFAULT_PROTOCOL["eligibility"]["min_age"]:
-        reasons.append(f"age {patient['age']} under {DEFAULT_PROTOCOL['eligibility']['min_age']}: outside validated population")
+    _age = patient["age"]
+    if _age is None or isinstance(_age, bool) or not isinstance(_age, (int, float)) \
+            or _age != _age or _age in (float("inf"), float("-inf")) or not (0 <= _age <= 130):
+        reasons.append("age unknown/implausible (validated population is adults; age required)")
+    elif _age < DEFAULT_PROTOCOL["eligibility"]["min_age"]:
+        reasons.append(f"age {_age} under {DEFAULT_PROTOCOL['eligibility']['min_age']}: outside validated population")
     keys = patient.keys() if hasattr(patient, "keys") else []
-    if "known_afib" in keys and patient["known_afib"]:
-        reasons.append("known AFib: management pathway, not screening")
-    if "pacemaker" in keys and patient["pacemaker"]:
-        reasons.append("pacemaker: clinician review route, not screening")
+    for _k, _msg in (("known_afib", "known AFib: management pathway, not screening"),
+                     ("pacemaker", "pacemaker: clinician review route, not screening")):
+        if _k in keys:
+            _v = patient[_k]
+            if _v is True or _v == 1 and not isinstance(_v, str):
+                reasons.append(_msg)
+            elif _v is not None and not (isinstance(_v, bool) or _v in (0, 1)):
+                reasons.append(f"{_k} not boolean: unknown, clinician review required")
     return reasons
 
 def _ectopy_note(res):

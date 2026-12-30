@@ -27,8 +27,13 @@ def eligibility(patient):
     if not isinstance(patient, dict):
         raise core.InputError("patient must be an object")
     age, known, pace = patient.get("age"), patient.get("known_afib"), patient.get("pacemaker")
-    if age is not None and (isinstance(age, bool) or not isinstance(age, (int, float))):
-        return {"eligible": None, "reason": "age not a number: unknown"}
+    if age is not None and (isinstance(age, bool) or not isinstance(age, (int, float))
+                            or age != age or age in (float("inf"), float("-inf"))
+                            or not (0 <= age <= 130)):
+        return {"eligible": None, "reason": "age not a plausible number: unknown"}
+    for _k, _v in (("known_afib", known), ("pacemaker", pace)):
+        if _v is not None and not (isinstance(_v, bool) or _v in (0, 1)):
+            return {"eligible": None, "reason": f"{_k} not boolean: unknown"}
     if known: return {"eligible": False, "reason": "known AFib: management pathway, not screening"}
     if pace: return {"eligible": False, "reason": "pacemaker: clinician review route"}
     if age is None: return {"eligible": None, "reason": "age unknown"}
