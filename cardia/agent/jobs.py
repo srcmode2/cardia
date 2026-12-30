@@ -15,7 +15,7 @@ def _ensure(c):
         payload TEXT, state TEXT, attempts INT, max_attempts INT,
         last_error TEXT, result TEXT, created REAL, updated REAL)""")
     cols = {r[1] for r in c.execute("PRAGMA table_info(jobs)")}
-    for col in ("tenant_id", "idempotency_key"):
+    for col in ("tenant_id", "idempotency_key", "payload_hash"):
         if col not in cols:
             try:
                 c.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT")
@@ -33,9 +33,17 @@ def _ensure(c):
               "ON jobs(tenant_id, idempotency_key)")
     c.execute("CREATE INDEX IF NOT EXISTS idx_jobs_state ON jobs(state, created)")
 
+def _payload_hash(patient_id, samples, fs, symptoms):
+    return hashlib.sha256(json.dumps(
+        {"patient_id": patient_id, "samples": samples, "fs": fs,
+         "symptoms": symptoms}, sort_keys=True, default=str).encode()).hexdigest()
+
 def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="default",
                    idempotency_key=None):
-    tenant_id = tenant_id or "default"
+    tenant_id = core.validate_tenant_id(tenant_id or "default")
+    core.clean_text(idempotency_key, "idempotency_key", 64)
+    if not isinstance(samples, (list, tuple)) or not samples:
+        raise core.InputError("samples must be a non-empty list")
     c = core.db(); _ensure(c); c.commit()
     jid = uuid.uuid4().hex[:12]
     key = idempotency_key or jid
@@ -48,15 +56,29 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
     # different job, never a cross-tenant replay.
     c.execute("BEGIN IMMEDIATE")
     try:
-        prev = c.execute("SELECT id, state FROM jobs WHERE tenant_id=? "
-                         "AND idempotency_key=? ORDER BY created LIMIT 1",
+        prev = c.execute("SELECT id, state, payload_hash, payload FROM jobs "
+                         "WHERE tenant_id=? AND idempotency_key=? "
+                         "ORDER BY created LIMIT 1",
                          (tenant_id, key)).fetchone()
         if prev:
+            # Same key + different payload is NOT a duplicate: silently
+            # returning the first job would drop another patient's
+            # recording while reporting success.
+            prev_hash = prev["payload_hash"]
+            if not prev_hash and prev["payload"] not in (None, "{}"):
+                pp = json.loads(prev["payload"])
+                prev_hash = _payload_hash(pp.get("patient_id"), pp.get("samples"),
+                                          pp.get("fs"), pp.get("symptoms"))
+            if prev_hash and prev_hash != _payload_hash(patient_id, samples, fs, symptoms):
+                c.rollback()
+                raise core.InputError(
+                    "idempotency key reused with different payload")
             c.commit()
             return {"job_id": prev["id"], "state": prev["state"], "duplicate": True}
-        c.execute("INSERT INTO jobs(id,kind,payload,state,attempts,max_attempts,last_error,result,created,updated,tenant_id,idempotency_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT INTO jobs(id,kind,payload,state,attempts,max_attempts,last_error,result,created,updated,tenant_id,idempotency_key,payload_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (jid, "ingest", json.dumps(payload), "pending", 0, 3, None, None,
-                   time.time(), time.time(), tenant_id, key))
+                   time.time(), time.time(), tenant_id, key,
+                   _payload_hash(patient_id, samples, fs, symptoms)))
         c.commit()
     except Exception:
         c.rollback(); raise
@@ -97,8 +119,14 @@ def run_worker_once():
     except Exception as e:
         attempts = job["attempts"] + 1
         state = "dead_letter" if attempts >= job["max_attempts"] else "pending"
-        c.execute("UPDATE jobs SET state=?, attempts=?, last_error=?, updated=? WHERE id=?",
-                  (state, attempts, str(e)[:200], time.time(), job["id"]))
+        if state == "dead_letter":
+            # Data minimisation: waveform payload cleared on terminal
+            # failure too, not retained indefinitely in the job row.
+            c.execute("UPDATE jobs SET state=?, attempts=?, last_error=?, payload='{}', updated=? WHERE id=?",
+                      (state, attempts, str(e)[:200], time.time(), job["id"]))
+        else:
+            c.execute("UPDATE jobs SET state=?, attempts=?, last_error=?, updated=? WHERE id=?",
+                      (state, attempts, str(e)[:200], time.time(), job["id"]))
         c.commit(); return {"ran": True, "job_id": job["id"], "state": state, "error": str(e)}
 
 def offline_envelope(patient_id, samples, fs, device_id):
@@ -109,11 +137,20 @@ def offline_envelope(patient_id, samples, fs, device_id):
             "body": body}
 
 def accept_offline(envelope, tenant_id="default"):
+    if not isinstance(envelope, dict) or not all(
+            isinstance(envelope.get(k), str)
+            for k in ("body", "checksum", "local_id")):
+        raise core.InputError(
+            "offline envelope requires body/checksum/local_id strings")
     body = envelope["body"]
     if hashlib.sha256(body.encode()).hexdigest() != envelope["checksum"]:
         raise core.InputError("offline envelope checksum mismatch: rejected")
-    p = json.loads(body)
-    return enqueue_ingest(p["patient_id"], p["samples"], p["fs"],
+    try:
+        p = json.loads(body)
+        patient_id, samples, fs = p["patient_id"], p["samples"], p["fs"]
+    except Exception:
+        raise core.InputError("offline envelope body malformed")
+    return enqueue_ingest(patient_id, samples, fs,
                           tenant_id=tenant_id, idempotency_key=envelope["local_id"])
 
 SYNC_STATES = ("local_only", "pending_upload", "uploaded_unconfirmed",

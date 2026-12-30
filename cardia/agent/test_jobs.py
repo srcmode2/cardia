@@ -55,3 +55,33 @@ def test_stale_claim_recovered():
     c.commit()
     out = jobs.run_worker_once()
     assert out["job_id"] == j["job_id"] and out["state"] == "done"
+
+def test_job_key_reuse_different_payload_rejected():
+    # Regression: same (tenant,key) with another patient's trace was
+    # silently reported duplicate and the recording dropped.
+    p1 = core.add_patient("Job One", age=70, consent_status="granted")
+    p2 = core.add_patient("Job Two", age=70, consent_status="granted")
+    j = jobs.enqueue_ingest(p1, load("A00004"), 300, idempotency_key="dup-k")
+    again = jobs.enqueue_ingest(p1, load("A00004"), 300, idempotency_key="dup-k")
+    assert again["duplicate"] is True and again["job_id"] == j["job_id"]
+    with pytest.raises(core.InputError):
+        jobs.enqueue_ingest(p2, load("A00001"), 300, idempotency_key="dup-k")
+    # mismatch still rejected after completion (payload cleared, hash kept)
+    assert jobs.run_worker_once()["state"] == "done"
+    with pytest.raises(core.InputError):
+        jobs.enqueue_ingest(p2, load("A00001"), 300, idempotency_key="dup-k")
+
+def test_dead_letter_clears_waveform_payload_and_envelope_validated():
+    jobs.enqueue_ingest("no-such-patient", load("A00004"), 300,
+                        idempotency_key="dead-k")
+    for _ in range(3):
+        out = jobs.run_worker_once()
+    assert out["state"] == "dead_letter"
+    row = core.db().execute(
+        "SELECT payload FROM jobs WHERE idempotency_key='dead-k'").fetchone()
+    assert row["payload"] == "{}"
+    with pytest.raises(core.InputError):
+        jobs.accept_offline({"body": "{}"})
+    with pytest.raises(core.InputError):
+        jobs.enqueue_ingest("p", load("A00004"), 300,
+                            tenant_id="bad\ntenant", idempotency_key="t-k")

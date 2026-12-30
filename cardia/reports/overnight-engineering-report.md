@@ -252,3 +252,21 @@ granted, dispatch rechecks consent and cancels. Regression test added.
 ## Fresh offset 550 + deletion aftermath
 Fresh CinC offset 550/class n=150 (noisy exhausted): Normal 45 low/5 unreadable/0 high; AFib 44 high/1 borderline/5 unreadable/0 missed low; Other 32 low/4 borderline/5 high/9 unreadable. Integrity 0, audit breaks 0.
 Adversarial: ack roles held (ingest/readonly 403, clinician 200, unknown 404); deletion aftermath clean except double-delete re-ran + audit spam — fixed, already-deleted raises. Suite 174 (parallel lanes included).
+
+## Batch 2026-12-31 audit-tenant + jobs idempotency + fresh 600
+Fresh CinC offset 600/class n=150 (noisy exhausted): Normal 37 low/2 borderline/
+1 high/10 unreadable; AFib 41 high/1 borderline/0 low/8 unreadable; Other
+32 low/5 borderline/5 high/8 unreadable. Integrity 0, audit breaks 0.
+Bugs fixed: (1) consent/acknowledge API endpoints returned 500 on ordinary
+invalid actions (InputError uncaught) — now 422; ack claim atomic
+(20 concurrent acknowledgers: 1 winner, 19 replays, 1 audit row);
+consent transitions serialised. (2) Audit tenant stamping resolved only
+recordings/patients and recording tenant was patched after ingest, so
+task/referral/notification + recording_ingested/task_created audit rows
+stamped 'default' and leaked into the default tenant export — tenant now
+stamped at recording insert and resolved via all entity tables.
+(3) Jobs: same (tenant,idempotency key) with a different patient's trace
+silently reported duplicate and dropped the recording — payload hash now
+stored and mismatch rejected, including after completion; dead-letter
+jobs clear waveform payload; offline envelope structure validated;
+enqueue tenant/key validated. Locked thresholds untouched, real data only.

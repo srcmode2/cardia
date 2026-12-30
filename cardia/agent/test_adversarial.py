@@ -845,3 +845,35 @@ def test_deletion_aftermath_no_resurrection():
         clinical.acknowledge_task(tid, "dr-a")
     with pytest.raises(core.InputError):
         clinical.delete_patient_data(pid, "admin")
+
+def test_boundaries_double_release_reopen_delete_aftermath():
+    for fs, band in ((199, "unreadable"), (200, "high"), (500, "high"), (501, "unreadable")):
+        r = clinical.ingest_with_safety(_patient(), AFIB, fs)
+        assert r["band"] == band
+    with pytest.raises(core.InputError):
+        clinical.ingest_with_safety(_patient_age(17), AFIB, 300)
+    assert clinical.ingest_with_safety(_patient_age(18), AFIB, 300)["band"] == "high"
+    pid = core.add_patient("Hold", 70)
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    assert r["band"] == "held"
+    clinical.set_consent(pid, "granted", "v1", "nurse")
+    assert core.release_governance_hold(r["recording_id"])["band"] == "high"
+    with pytest.raises(core.InputError):
+        core.release_governance_hold(r["recording_id"])
+    pid = _patient(); r = clinical.ingest_with_safety(pid, AFIB, 300)
+    core.clinician_decision(r["recording_id"], "not_afib")
+    core.reopen_decision(r["recording_id"], "reason here", "dr")
+    with pytest.raises(core.InputError):
+        core.reopen_decision(r["recording_id"], "reason here", "dr")
+    pid = _patient(); r = clinical.ingest_with_safety(pid, AFIB, 300)
+    core.clinician_decision(r["recording_id"], "afib_confirmed")
+    ref = clinical.create_referral(r["recording_id"], "Hosp")
+    clinical.delete_patient_data(pid, "admin")
+    with pytest.raises(ValueError):
+        clinical.referral_transition(ref["referral_id"], "sent", "dr")
+    with pytest.raises(ValueError):
+        core.get_waveform(r["recording_id"])
+    assert clinical.patient_timeline(pid)["events"] == []
+
+def _patient_age(age):
+    return core.add_patient("Adv", age, consent_status="granted")
