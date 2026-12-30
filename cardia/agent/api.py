@@ -43,6 +43,7 @@ ROUTE_ROLES = [  # specific suffixes first: generic prefixes must not shadow the
     ("POST", "/sweep", {"admin"}),
     ("GET", "/stats", {"clinician", "readonly", "admin"}),
     ("GET", "/patients/", {"clinician", "admin"}),
+    ("GET", "/audit-export", {"admin"}),
     ("GET", "/programme/", {"clinician", "readonly", "admin"}),
     ("POST", "/referrals", {"clinician", "admin"}),
 ]
@@ -338,3 +339,34 @@ def set_consent(pid: str, cbody: Consent, request: Request):
 @app.get("/programme/integrity")
 def programme_integrity(request: Request):
     return integrity.verify(getattr(request.state, "tenant", "default"))
+
+
+@app.post("/tasks/{tid}/acknowledge")
+def acknowledge(tid: str, request: Request):
+    tenant = getattr(request.state, "tenant", "default")
+    c = core.db()
+    t = c.execute("SELECT t.*, p.tenant_id AS pt FROM tasks t "
+                  "LEFT JOIN patients p ON p.id=t.patient_id WHERE t.id=?", (tid,)).fetchone()
+    if not t or (t["pt"] or "default") != tenant:
+        raise HTTPException(404, "unknown task")
+    return clinical.acknowledge_task(tid, getattr(request.state, "actor", "clinician"))
+
+class ReferralTransition(BaseModel):
+    model_config = {"extra": "forbid"}
+    state: str = Field(max_length=32)
+
+@app.post("/referrals/{ref_id}/transition")
+def referral_transition(ref_id: str, body: ReferralTransition, request: Request):
+    try:
+        return clinical.referral_transition(
+            ref_id, body.state, getattr(request.state, "actor", "clinician"),
+            getattr(request.state, "tenant", "default"))
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+@app.get("/programme/audit-export")
+def audit_export(request: Request, limit: int = 1000):
+    limit = max(1, min(limit, 5000))
+    return {"rows": clinical.audit_export(getattr(request.state, "tenant", "default"), limit)}

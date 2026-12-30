@@ -51,8 +51,10 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
                 core._task(c, rid, patient_id, "urgent_symptom_review", 10.0, time.time() + 4*3600,
                            "Same-day clinician review: " + ", ".join(urgent) + " (reported on replay)")
                 c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='urgent_symptom_review'", (tenant_id, rid))
-                c.execute("UPDATE recordings SET state='awaiting_clinician' WHERE id=?", (rid,))
-                c.commit(); res["urgent_escalation"] = urgent; res["state"] = "awaiting_clinician"
+                if res.get("band") != "held":  # hold state is never overwritten
+                    c.execute("UPDATE recordings SET state='awaiting_clinician' WHERE id=?", (rid,))
+                    res["state"] = "awaiting_clinician"
+                c.commit(); res["urgent_escalation"] = urgent
         return res
     rid, now = res["recording_id"], time.time()
     c.execute("UPDATE recordings SET tenant_id=?, symptoms=?, device=?, site=?, worker=? WHERE id=?",
@@ -91,7 +93,8 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
 
 def set_consent(patient_id, status, version, actor):
     """Task 16."""
-    assert status in ("granted", "declined", "withdrawn", "unknown")
+    if status not in ("granted", "declined", "withdrawn", "unknown"):
+        raise core.InputError("consent status must be granted/declined/withdrawn/unknown")
     c = core.db()
     if not c.execute("SELECT 1 FROM patients WHERE id=?", (patient_id,)).fetchone():
         raise ValueError("unknown patient")

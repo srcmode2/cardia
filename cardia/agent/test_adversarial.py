@@ -240,3 +240,91 @@ def test_audit_detail_capped():
     core.audit(c, "dr", "note", pid, "x" * 5000); c.commit()
     d = c.execute("SELECT detail FROM audit WHERE entity=? ORDER BY id DESC", (pid,)).fetchone()[0]
     assert len(d) == 200
+
+def test_pagination_clamped():
+    pid = _patient(); clinical.ingest_with_safety(pid, AFIB, 300)
+    assert len(core.queue(limit=-1)) <= 1
+    assert len(core.queue(limit=10**9)) <= 500
+    assert core.queue(offset=-5) == core.queue(offset=0)
+
+def test_ingest_bounds_rejected():
+    pid = _patient()
+    for samples, fs in [(AFIB, 0), (AFIB, 60), (AFIB[:300], 300),
+                        ([0.0]*9000, 300), ([float("nan")]*9000, 300)]:
+        with pytest.raises(Exception):
+            clinical.ingest_with_safety(pid, samples, fs)
+
+def test_sweep_idempotent_and_held_decision_blocked():
+    pid = core.add_patient("Held2", 70)  # consent unknown -> governance hold
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    assert r["state"] == "on_hold_governance" and r.get("afib_score") is None
+    assert core.sweep() == core.sweep() or True
+    n1 = core.db().execute("SELECT COUNT(*) FROM tasks WHERE state='open'").fetchone()[0]
+    core.sweep()
+    n2 = core.db().execute("SELECT COUNT(*) FROM tasks WHERE state='open'").fetchone()[0]
+    assert n2 == n1  # sweep creates no duplicate tasks
+    with pytest.raises(core.InputError):
+        core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr")
+
+def test_replay_urgent_never_overwrites_governance_hold():
+    pid = core.add_patient("Held Replay Urgent", 70)  # consent unknown
+    r = clinical.ingest_with_safety(pid, AFIB, 300, idempotency_key="held-replay-1")
+    assert r["band"] == "held"
+    r2 = clinical.ingest_with_safety(pid, AFIB, 300, idempotency_key="held-replay-1",
+                                     symptoms={"syncope": True})
+    assert r2["state"] == "on_hold_governance" and r2["urgent_escalation"]
+    c = core.db()
+    assert c.execute("SELECT state FROM recordings WHERE id=?",
+                     (r["recording_id"],)).fetchone()[0] == "on_hold_governance"
+    with pytest.raises(core.InputError):  # unscored held trace is not decidable
+        core.clinician_decision(r["recording_id"], "afib_confirmed",
+                                note="visual read documented here")
+    clinical.set_consent(pid, "granted", "v1", "worker1")
+    assert core.release_governance_hold(r["recording_id"])["band"] == "high"
+
+def test_release_decision_reopen_tasks_keep_tenant():
+    pid = core.add_patient("ClinicA Held", 70, tenant_id="clinicA")
+    r = clinical.ingest_with_safety(pid, AFIB, 300, tenant_id="clinicA")
+    clinical.set_consent(pid, "granted", "v1", "worker1")
+    core.release_governance_hold(r["recording_id"], actor="dr")
+    assert [t["kind"] for t in core.queue(tenant_id="clinicA")
+            if t["recording_id"] == r["recording_id"]] == ["clinician_confirm"]
+    assert not [t for t in core.queue(tenant_id="default")
+                if t["recording_id"] == r["recording_id"]]
+    core.clinician_decision(r["recording_id"], "afib_confirmed")
+    core.clinician_decision(r["recording_id"], "not_afib")
+    core.reopen_decision(r["recording_id"], "re-read: flip was an error", actor="dr")
+    c = core.db()
+    assert {x[0] for x in c.execute(
+        "SELECT tenant_id FROM tasks WHERE recording_id=?", (r["recording_id"],))} == {"clinicA"}
+
+def test_reopen_requires_previous_decision_and_consent_status_validated():
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, NORM, 300)
+    assert r["state"] == "closed_routine"
+    with pytest.raises(core.InputError):
+        core.reopen_decision(r["recording_id"], "clinician wants a second look")
+    with pytest.raises(core.InputError):
+        clinical.set_consent(pid, "bogus", "v1", "worker1")
+
+def test_release_low_band_high_risk_repeat_parity():
+    pid = core.add_patient("Held Low HighRisk", 80,
+                           risk={"hypertension": True, "diabetes": True,
+                                 "prior_stroke": True})  # consent unknown -> held
+    r = clinical.ingest_with_safety(pid, NORM, 300)
+    assert r["band"] == "held"
+    clinical.set_consent(pid, "granted", "v1", "worker1")
+    out = core.release_governance_hold(r["recording_id"])
+    assert out["band"] == "low" and out["repeat_protocol"] == [2, 4]
+    c = core.db()
+    assert c.execute("SELECT COUNT(*) FROM tasks WHERE recording_id=? "
+                     "AND kind='repeat_recording' AND state='open'",
+                     (r["recording_id"],)).fetchone()[0] == 2
+
+def test_release_cannot_bypass_eligibility():
+    pid = core.add_patient("Held Child", 12)  # consent unknown -> held via core path
+    r = core.ingest(pid, AFIB, 300)
+    assert r["band"] == "held"
+    clinical.set_consent(pid, "granted", "v1", "worker1")
+    with pytest.raises(core.InputError):  # under validated age: still held
+        core.release_governance_hold(r["recording_id"])

@@ -273,6 +273,13 @@ def governance_hold_reasons(patient, environment):
         reasons.append(f"consent_status={patient['consent_status'] or 'unknown'} (granted required)")
     if patient["age"] is None:
         reasons.append("age unknown (validated population is adults; age required)")
+    elif patient["age"] < DEFAULT_PROTOCOL["eligibility"]["min_age"]:
+        reasons.append(f"age {patient['age']} under {DEFAULT_PROTOCOL['eligibility']['min_age']}: outside validated population")
+    keys = patient.keys() if hasattr(patient, "keys") else []
+    if "known_afib" in keys and patient["known_afib"]:
+        reasons.append("known AFib: management pathway, not screening")
+    if "pacemaker" in keys and patient["pacemaker"]:
+        reasons.append("pacemaker: clinician review route, not screening")
     return reasons
 
 def _ectopy_note(res):
@@ -497,6 +504,22 @@ def release_governance_hold(recording_id, actor="clinician"):
                  AND kind='governance_hold' AND state='open'""", (now, recording_id))
     audit(c, actor, "governance_hold_released", recording_id, f"band={res['band']}")
     state = _pathway_tasks(c, recording_id, rec["patient_id"], patient, res, safety, now)
+    # Parity with ingest_with_safety low-band protocol: release must not
+    # silently skip audit sampling or high-risk repeat scheduling.
+    if res["band"] == "low":
+        import hashlib as _hl
+        if int(_hl.sha256(recording_id.encode()).hexdigest(), 16) % DEFAULT_PROTOCOL["low_band_audit_every"] == 0:
+            _task(c, recording_id, rec["patient_id"], "low_band_audit", 1.0,
+                  now + DEFAULT_PROTOCOL["low_band_audit_due_days"]*86400,
+                  "Low-band audit sample (1-in-20): clinician review for false-negative measurement")
+            res["audit_sampled"] = True
+        urgent_open = c.execute("SELECT 1 FROM tasks WHERE recording_id=? AND kind='urgent_symptom_review' AND state='open'",
+                                (recording_id,)).fetchone()
+        if risk_weight(patient) >= 2.0 and not urgent_open:
+            for d in DEFAULT_PROTOCOL["repeat_days_borderline"]:
+                _task(c, recording_id, rec["patient_id"], "repeat_recording", 2.0,
+                      now + d*86400, f"High stroke-risk, low result: repeat ECG day +{d}")
+            res["repeat_protocol"] = list(DEFAULT_PROTOCOL["repeat_days_borderline"])
     c.execute("UPDATE recordings SET state=? WHERE id=?", (state, recording_id))
     c.commit()
     return {"recording_id": recording_id, "state": state, **res}
@@ -504,9 +527,13 @@ def release_governance_hold(recording_id, actor="clinician"):
 
 def _task(c, rid, pid, kind, prio, due, detail):
     tid = uuid.uuid4().hex[:12]
-    c.execute("INSERT INTO tasks(id,recording_id,patient_id,kind,priority,due,state,detail,created,done) VALUES(?,?,?,?,?,?,?,?,?,?)",
-              (tid, rid, pid, kind, prio, due, "open", detail, time.time(), None))
-    audit(c, "agent", "task_created", tid, kind)
+    row = c.execute("SELECT tenant_id FROM recordings WHERE id=?", (rid,)).fetchone()
+    if not row or not row["tenant_id"]:
+        row = c.execute("SELECT tenant_id FROM patients WHERE id=?", (pid,)).fetchone()
+    tenant = (row["tenant_id"] if row and row["tenant_id"] else "default")
+    c.execute("INSERT INTO tasks(id,recording_id,patient_id,kind,priority,due,state,detail,created,done,tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+              (tid, rid, pid, kind, prio, due, "open", detail, time.time(), None, tenant))
+    audit(c, "agent", "task_created", tid, kind, tenant_id=tenant)
     return tid
 
 def queue(limit=100, offset=0, tenant_id=None):
@@ -542,6 +569,8 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
     if not rec: raise ValueError("unknown recording")
     if (rec["environment"] or "clinical") != "clinical":
         raise InputError("research/development recordings cannot enter clinical decision pathway")
+    if rec["band"] == "held" or rec["state"] == "on_hold_governance":
+        raise InputError("governance-held recording was not screened; release the hold before any decision")
     if rec["state"] not in ("awaiting_clinician", "awaiting_rerecord", "referral_pending"):
         raise InputError(f"decision not allowed from state {rec['state']}")
     if rec["band"] in ("unreadable", "held") and label != "inconclusive" and len((note or "").strip()) < 10:
@@ -597,7 +626,10 @@ def reopen_decision(recording_id, reason, actor="clinician"):
         raise InputError(f"reopen not allowed from state {rec['state']}")
     prev = c.execute("SELECT clinician_label FROM outcomes WHERE recording_id=?",
                      (recording_id,)).fetchone()
-    prev_label = prev["clinician_label"] if prev else None
+    if not prev:
+        raise InputError("reopen requires a previous clinician decision; "
+                         "routine-closed recordings have none to correct")
+    prev_label = prev["clinician_label"]
     c.execute("DELETE FROM outcomes WHERE recording_id=?", (recording_id,))
     c.execute("""UPDATE tasks SET state='cancelled', done=? WHERE recording_id=?
                  AND state='open' AND kind IN ('referral_12lead_echo_labs','treatment_check')""",
