@@ -401,6 +401,16 @@ def _analyze_in_envelope(samples, fs):
 
 
 def _ingest_once(patient_id, samples, fs=300, source="upload", idempotency_key=None, environment="clinical", lead_config=None):
+    c = db()
+    try:
+        return _ingest_body(c, patient_id, samples, fs, source, idempotency_key, environment, lead_config)
+    except Exception:
+        c.rollback()  # loser of idempotency race must not leak write lock
+        raise
+    finally:
+        c.close()
+
+def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_key=None, environment="clinical", lead_config=None):
     """Agent intake: analyze, set state, create the next task autonomously.
     Idempotency: same key returns the original recording, never duplicates."""
     clean_text(source, "source", 64)
@@ -411,7 +421,7 @@ def _ingest_once(patient_id, samples, fs=300, source="upload", idempotency_key=N
         lead, lead_status, lead_note = normalize_lead_config(lead_config)
     except ValueError as e:
         raise InputError(str(e))
-    c = db(); now = time.time()
+    now = time.time()
     patient = c.execute("SELECT * FROM patients WHERE id=?", (patient_id,)).fetchone()
     if patient is None:
         raise InputError(f"unknown patient_id {patient_id}")

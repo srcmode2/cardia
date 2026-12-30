@@ -686,3 +686,21 @@ def test_tenant_id_and_api_sample_types_validated(monkeypatch):
     r = cl.post("/recordings", json={"patient_id": pid, "samples": AFIB,
                 "fs": 300}, headers={"X-API-Key": "ik"})
     assert r.status_code == 201 and r.json()["band"] == "high"
+
+def test_concurrent_same_key_ingest_no_lock_leak(tmp_path, monkeypatch):
+    """Concurrent same-key ingest: one recording, losers replay, and no
+    leaked write lock blocks the next clinician decision."""
+    import threading, numpy as np
+    monkeypatch.setenv("CARDIA_DB", str(tmp_path / "conc.db"))
+    from agent import core
+    sig = list(np.loadtxt("data/ecg_afib_real.csv", delimiter=",", skiprows=1)[:9000])
+    pid = core.add_patient("Conc", age=70, sex="F", risk={}, consent_status="granted")
+    out, errs = [], []
+    def w():
+        try: out.append(core.ingest(pid, sig, 300, idempotency_key="k1")["recording_id"])
+        except Exception as e: errs.append(e)
+    ts = [threading.Thread(target=w) for _ in range(4)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    assert not errs and len(set(out)) == 1
+    d = core.clinician_decision(out[0], "afib_confirmed", actor="dr")
+    assert d["label"] == "afib_confirmed"

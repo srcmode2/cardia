@@ -224,3 +224,8 @@ audit chain breaks 0. Locked thresholds.
 - Adversarial: research recordings leaked into unresolved findings;
   environment filter added (also disagreement). Regression tests.
 Locked thresholds untouched, clinician-supervised only.
+- Fresh offset 450-500 (n=150): Normal 39 low/3 borderline/1 high/
+  7 unreadable; AFib 45 high/1 borderline/4 unreadable/0 missed low;
+  Other 36 low/4 borderline/4 high/6 unreadable. Integrity 0.
+- Timeline now labels research-environment events distinctly.
+- Full suite 166 passed solo. Locked thresholds untouched.
