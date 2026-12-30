@@ -212,3 +212,19 @@ header line may be non-numeric. Regression tests added.
 AFib 47 high/3 unreadable/0 missed; Other 35 low/7 borderline/5 high/
 3 unreadable; Normal in fresh-batch-invariants.json. Integrity 0,
 audit chain breaks 0. Locked thresholds.
+
+## Continuation batch 2026-12-31 (fresh 350/400, adversarial)
+- Fresh offset 350-400 (n=150): Normal 42 low/2 borderline/1 high/
+  5 unreadable; AFib 47 high/3 unreadable/0 missed; Other 35 low/
+  7 borderline/5 high/3 unreadable. Integrity 0, chain breaks 0.
+- Fresh offset 400-450 (n=150): Normal 44 low/4 borderline/0 high/
+  2 unreadable; AFib 44 high/3 borderline/3 unreadable/0 missed low;
+  Other 36 low/5 borderline/6 high/3 unreadable. Integrity 0.
+- Fresh-batch script: stale WAL + shared /tmp DB across lanes caused
+  unknown-patient failures; unique per-run DB + WAL cleanup.
+- Adversarial: readonly role could read patient-level programme views
+  (unresolved/duplicates/referrals-overdue/alert-aggregation/integrity);
+  now clinician/admin, aggregates remain readonly.
+- Adversarial: research recordings leaked into unresolved findings;
+  environment filter added (also disagreement). Regression tests.
+Locked thresholds untouched, clinician-supervised only.
