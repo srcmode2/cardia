@@ -144,3 +144,25 @@ def test_duplicate_candidates_use_phone_hash():
     pairs = {(x["a"], x["b"]) for x in clinical.duplicate_candidates()}
     assert (a, b) in pairs or (b, a) in pairs
     assert core.phone_hash(None) is None and core.phone_hash("") is None
+
+def test_fk_triggers_reject_orphans():
+    import sqlite3
+    c = core.db()
+    with pytest.raises(sqlite3.IntegrityError):
+        c.execute("INSERT INTO tasks(id,recording_id,patient_id,kind,priority,due,state,detail,created) "
+                  "VALUES('orphan1','no-rec','no-pat','clinician_confirm',1,0,'open','',0)")
+    c.rollback()
+    with pytest.raises(sqlite3.IntegrityError):
+        c.execute("INSERT INTO waveforms VALUES('no-rec',300,'x',x'00')")
+    c.rollback()
+
+def test_delete_patient_data_leaves_no_orphans():
+    p = core.add_patient("Delete Me", age=50)
+    r = clinical.ingest_with_safety(p, load("A00004"), 300)
+    clinical.delete_patient_data(p, "test-actor")
+    c = core.db()
+    for tbl in ("recordings",):
+        assert c.execute(f"SELECT COUNT(*) n FROM {tbl} WHERE patient_id=?", (p,)).fetchone()["n"] == 0
+    for tbl in ("waveforms", "tasks", "outcomes", "outcome_history", "inference_provenance"):
+        assert c.execute(f"SELECT COUNT(*) n FROM {tbl} WHERE recording_id=?",
+                         (r["recording_id"],)).fetchone()["n"] == 0, tbl

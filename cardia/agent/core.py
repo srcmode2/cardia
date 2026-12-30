@@ -81,6 +81,22 @@ def db():
         if col not in cols[table]:
             c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
     c.execute("INSERT OR IGNORE INTO schema_migrations VALUES(2,?)", (time.time(),))
+    # Referential integrity: SQLite cannot ALTER-add FKs to existing tables,
+    # so enforce with triggers (new DBs also get FKs in postgres_schema.sql).
+    for name, table, col, ref in [
+            ("fk_rec_patient", "recordings", "patient_id", "patients(id)"),
+            ("fk_task_rec", "tasks", "recording_id", "recordings(id)"),
+            ("fk_task_patient", "tasks", "patient_id", "patients(id)"),
+            ("fk_outcome_rec", "outcomes", "recording_id", "recordings(id)"),
+            ("fk_hist_rec", "outcome_history", "recording_id", "recordings(id)"),
+            ("fk_wave_rec", "waveforms", "recording_id", "recordings(id)"),
+            ("fk_prov_rec", "inference_provenance", "recording_id", "recordings(id)"),
+            ("fk_idem_patient", "idempotency", "patient_id", "patients(id)")]:
+        ref_table = ref.split("(")[0]
+        c.execute(f"""CREATE TRIGGER IF NOT EXISTS {name} BEFORE INSERT ON {table}
+            WHEN NEW.{col} IS NOT NULL AND NOT EXISTS
+              (SELECT 1 FROM {ref_table} WHERE id=NEW.{col})
+            BEGIN SELECT RAISE(ABORT, 'FK violation: {table}.{col}'); END""")
     for idx in ("CREATE INDEX IF NOT EXISTS idx_tasks_open ON tasks(state,priority,due)",
                 "CREATE INDEX IF NOT EXISTS idx_rec_patient ON recordings(patient_id)",
                 "CREATE INDEX IF NOT EXISTS idx_rec_tenant ON recordings(tenant_id,band)",

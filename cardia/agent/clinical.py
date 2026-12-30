@@ -196,7 +196,10 @@ def delete_patient_data(patient_id, actor, legal_hold=False):
     recs = [r["id"] for r in c.execute(
         "SELECT id FROM recordings WHERE patient_id=?", (patient_id,))]
     for rid in recs:
-        c.execute("DELETE FROM waveforms WHERE recording_id=?", (rid,))
+        for tbl in ("waveforms", "tasks", "outcomes", "outcome_history",
+                    "inference_provenance"):
+            c.execute(f"DELETE FROM {tbl} WHERE recording_id=?", (rid,))
+    c.execute("DELETE FROM idempotency WHERE patient_id=?", (patient_id,))
     c.execute("DELETE FROM recordings WHERE patient_id=?", (patient_id,))
     c.execute("UPDATE patients SET name='[deleted]', phone=NULL, phone_hash=NULL WHERE id=?", (patient_id,))
     core.audit(c, actor, "patient_data_deleted", patient_id, f"{len(recs)} recordings")
