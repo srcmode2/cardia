@@ -605,3 +605,12 @@ def test_concurrent_workers_single_recording():
     n = core.db().execute("SELECT COUNT(*) FROM recordings WHERE patient_id=?",
                           (pid,)).fetchone()[0]
     assert n == 1
+
+def test_parse_csv_ragged_and_nonfinite_rejected():
+    from .pipeline import parse_csv
+    with pytest.raises(core.InputError):
+        parse_csv("\n".join(["1,2"] * 150 + ["3"]))
+    for bad in ("nan", "inf", "-inf"):
+        with pytest.raises(core.InputError):
+            parse_csv("\n".join([bad] * 200))
+    assert len(parse_csv("\n".join(["0.1"] * 200))) == 200

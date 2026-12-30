@@ -20,6 +20,10 @@ def parse_csv(text):
     if len(rows) < 100:
         raise InputError(f"CSV has {len(rows)} numeric rows; need a real ECG trace")
     width = max(len(r) for r in rows)
+    if any(len(r) != width for r in rows):
+        raise InputError("CSV rows have inconsistent column counts")
+    if not np.all(np.isfinite(np.array(rows, dtype=float))):
+        raise InputError("CSV contains NaN or infinite values")
     if width == 1:
         return [r[0] for r in rows]
     col0 = np.array([r[0] for r in rows]); col1 = np.array([r[1] for r in rows])
