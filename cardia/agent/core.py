@@ -498,11 +498,11 @@ def release_governance_hold(recording_id, actor="clinician"):
     if not rec:
         c.rollback(); raise ValueError("unknown recording")
     if rec["state"] != "on_hold_governance":
-        raise InputError(f"recording is {rec['state']}, not on governance hold")
+        c.rollback(); raise InputError(f"recording is {rec['state']}, not on governance hold")
     patient = c.execute("SELECT * FROM patients WHERE id=?", (rec["patient_id"],)).fetchone()
     hold = governance_hold_reasons(patient, rec["environment"] or "clinical")
     if hold:
-        raise InputError("governance hold remains: " + "; ".join(hold))
+        c.rollback(); raise InputError("governance hold remains: " + "; ".join(hold))
     lead, lead_status, lead_note = normalize_lead_config(rec["lead_config"])
     wf = get_waveform(recording_id)
     res, rhy, envelope_safety = _analyze_in_envelope(wf["samples"], wf["fs"])
@@ -600,7 +600,7 @@ def queue(limit=100, offset=0, tenant_id=None):
 def clinician_decision(recording_id, label, note="", actor="clinician"):
     """Human owns diagnosis. Append-only outcomes; guarded transitions."""
     if label not in ("afib_confirmed", "not_afib", "inconclusive"):
-        c.rollback(); raise InputError("label must be afib_confirmed, not_afib or inconclusive")
+        raise InputError("label must be afib_confirmed, not_afib or inconclusive")
     c = db(); now = time.time()
     # Serialize check-then-act: concurrent decisions must not both pass
     # the state guard and duplicate history/referral tasks (2026-12-31).
@@ -666,13 +666,13 @@ def reopen_decision(recording_id, reason, actor="clinician"):
     if not rec:
         c.rollback(); raise ValueError("unknown recording")
     if (rec["environment"] or "clinical") != "clinical":
-        raise InputError("research/development recordings cannot enter clinical decision pathway")
+        c.rollback(); raise InputError("research/development recordings cannot enter clinical decision pathway")
     if rec["state"] not in ("closed_not_afib", "in_care", "closed_routine"):
-        raise InputError(f"reopen not allowed from state {rec['state']}")
+        c.rollback(); raise InputError(f"reopen not allowed from state {rec['state']}")
     prev = c.execute("SELECT clinician_label FROM outcomes WHERE recording_id=?",
                      (recording_id,)).fetchone()
     if not prev:
-        raise InputError("reopen requires a previous clinician decision; "
+        c.rollback(); raise InputError("reopen requires a previous clinician decision; "
                          "routine-closed recordings have none to correct")
     prev_label = prev["clinician_label"]
     c.execute("DELETE FROM outcomes WHERE recording_id=?", (recording_id,))

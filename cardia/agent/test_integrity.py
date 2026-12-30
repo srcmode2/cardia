@@ -23,8 +23,11 @@ def test_every_recording_stamps_model_protocol_environment(pid):
 
 def test_research_recording_never_enters_clinical_queue(pid):
     before = {t["recording_id"] for t in core.queue(limit=500)}
-    r = clinical.ingest_with_safety(pid, load("A00004"), 300, environment="research",
+    # urgent symptoms in research env: rejected, never silently dropped
+    with pytest.raises(core.InputError):
+        clinical.ingest_with_safety(pid, load("A00004"), 300, environment="research",
                                     symptoms={"chest_pain": True})
+    r = clinical.ingest_with_safety(pid, load("A00004"), 300, environment="research")
     assert r["environment"] == "research"
     after = {t["recording_id"] for t in core.queue(limit=500)}
     assert r["recording_id"] not in after

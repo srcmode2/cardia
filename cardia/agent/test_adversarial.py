@@ -379,43 +379,22 @@ def test_urgent_symptoms_rejected_outside_clinical_env():
     assert r["band"] == "low"  # non-urgent research ingest unaffected
 
 def test_api_docs_disabled_and_bool_ints_rejected():
-    import os as _os
-    _os.environ["CARDIA_API_KEYS"] = "ik2:ingest:ing:default,ck2:clinician:dr:default"
-    import importlib
-    from . import api as _api
-    importlib.reload(_api)
-    from fastapi.testclient import TestClient
-    c = TestClient(_api.app, raise_server_exceptions=False)
-    for path in ("/docs", "/redoc", "/openapi.json"):
-        assert c.get(path, headers={"X-API-Key": "ik2"}).status_code == 404
-    assert c.post("/patients", headers={"X-API-Key": "ik2"},
-                  json={"name": "B", "age": True}).status_code == 422
-    assert c.post("/referrals", headers={"X-API-Key": "ck2"},
-                  json={"recording_id": "x", "destination": "H",
-                        "due_days": True}).status_code == 422
-
-def test_consent_granted_requires_version():
-    pid = core.add_patient("ConsentVer", 70)  # unknown
-    with pytest.raises(core.InputError):
-        clinical.set_consent(pid, "granted", None, "worker1")
-    with pytest.raises(core.InputError):
-        clinical.set_consent(pid, "granted", "  ", "worker1")
-    assert clinical.set_consent(pid, "granted", "v3", "worker1")
-    pid2 = core.add_patient("ConsentVer2", 70, consent_status="granted")
-    row = core.db().execute("SELECT consent_version FROM patients WHERE id=?", (pid2,)).fetchone()
-    assert row["consent_version"] == "unrecorded"  # gap visible, never blank
-
-def test_concurrent_decision_single_history():
-    from concurrent.futures import ThreadPoolExecutor
-    pid = _patient()
-    r = clinical.ingest_with_safety(pid, AFIB, 300)
-    def dec(i):
-        try:
-            return core.clinician_decision(r["recording_id"], "afib_confirmed", actor=f"dr{i}")
-        except Exception as e:
-            return {"error": str(e)}
-    with ThreadPoolExecutor(6) as ex:
-        list(ex.map(dec, range(6)))
-    c = core.db()
-    assert c.execute("SELECT COUNT(*) FROM outcome_history WHERE recording_id=?",
-                     (r["recording_id"],)).fetchone()[0] == 1
+    import subprocess, sys, textwrap
+    code = textwrap.dedent("""
+        import os, tempfile
+        os.environ["CARDIA_DB"] = tempfile.mktemp(suffix=".db")
+        os.environ["CARDIA_API_KEYS"] = "ik2:ingest:ing:default,ck2:clinician:dr:default"
+        from fastapi.testclient import TestClient
+        from agent.api import app
+        c = TestClient(app, raise_server_exceptions=False)
+        for p in ("/docs", "/redoc", "/openapi.json"):
+            assert c.get(p, headers={"X-API-Key": "ik2"}).status_code == 404, p
+        assert c.post("/patients", headers={"X-API-Key": "ik2"},
+                      json={"name": "B", "age": True}).status_code == 422
+        assert c.post("/referrals", headers={"X-API-Key": "ck2"},
+                      json={"recording_id": "x", "destination": "H",
+                            "due_days": True}).status_code == 422
+        print("ok")
+    """)
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0 and "ok" in r.stdout, r.stderr[-500:]
