@@ -129,7 +129,7 @@ def hl7_oru(screening, patient_ref, control_id=None, now=None):
 
 def parse_hl7_ack(text):
     """Parse an HL7 ACK: returns acknowledgement code/control id/text."""
-    if not text or "MSA|" not in text:
+    if not isinstance(text, str) or not text or "MSA|" not in text:
         raise InteropError("not an HL7 ACK: no MSA segment")
     for seg in re.split(r"[\r\n]+", text):
         if seg.startswith("MSA|"):
@@ -209,6 +209,12 @@ def intake_bp_cuff(reading):
     """BP-cuff irregular-pulse flag intake. SUPPLEMENTARY ONLY: a cuff flag
     is a reason to record an ECG, never an AFib diagnosis, and a normal
     cuff reading never clears a patient."""
+    if not isinstance(reading, dict):
+        raise InteropError("cuff reading must be a dict")
+    _extra = set(reading) - {"systolic", "diastolic", "pulse_bpm",
+                             "irregular_pulse", "device"}
+    if _extra:
+        raise InteropError(f"cuff reading unknown fields: {sorted(_extra)}")
     for k in ("systolic", "diastolic", "pulse_bpm", "irregular_pulse"):
         if k not in reading:
             raise InteropError(f"cuff reading missing {k}")
@@ -259,6 +265,11 @@ def render_message(template_key, channel="sms", locale="en", **vars):
                            "machine-translate clinical messages")
     if template_key not in _TEMPLATES:
         raise InteropError(f"unknown template {template_key!r}")
+    # Notify layer passes ref/clinic/when for every template; only
+    # variables outside that known set are rejected.
+    _extra = set(vars) - {"clinic", "ref", "when"}
+    if _extra:
+        raise InteropError(f"unknown template variables: {sorted(_extra)}")
     for _k, _v in vars.items():
         if not isinstance(_v, str) or len(_v) > 200 or any(
                 ord(ch) < 32 or ord(ch) == 127 for ch in _v):
@@ -322,9 +333,9 @@ _IVR_FLOWS = {
 def ivr_script(flow, locale="en"):
     """Structured IVR script: ordered prompt nodes with DTMF options.
     Architecture only - no telephony provider is integrated."""
-    if flow not in _IVR_FLOWS:
+    if not isinstance(flow, str) or flow not in _IVR_FLOWS:
         raise InteropError(f"unknown IVR flow {flow!r}")
-    if locale not in _IVR_STRINGS:
+    if not isinstance(locale, str) or locale not in _IVR_STRINGS:
         raise InteropError(f"locale {locale!r} not translated/reviewed yet")
     strings = _IVR_STRINGS[locale]
     nodes = []

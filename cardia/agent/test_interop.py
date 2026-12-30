@@ -155,3 +155,21 @@ def test_interop_input_validation_no_crashes():
         backup.backup("/tmp")
     with pytest.raises(core.InputError):
         backup.verify_restore("/tmp")
+
+def test_interop_non_dict_inputs_clean_errors():
+    # Adversarial: non-dict/non-str inputs must raise InteropError,
+    # never leak TypeError to callers.
+    for bad in (lambda: interop.intake_bp_cuff(None),
+                lambda: interop.intake_bp_cuff([1, 2]),
+                lambda: interop.intake_bp_cuff(
+                    {"systolic": 120, "diastolic": 80, "pulse_bpm": 70,
+                     "irregular_pulse": True, "diagnosis": "AFib"}),
+                lambda: interop.parse_hl7_ack(123),
+                lambda: interop.parse_hl7_ack(None),
+                lambda: interop.ivr_script(["result_ready"]),
+                lambda: interop.ivr_script("result_ready", locale=["en"]),
+                lambda: interop.render_message(
+                    "result_ready", clinic="Clinic", ref="R1",
+                    extra="AFib")):
+        with pytest.raises(interop.InteropError):
+            bad()

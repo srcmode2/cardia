@@ -395,3 +395,20 @@ real normal trace); symptoms validated at enqueue fail-fast instead
 of dead-letter. Duplicate/huge/mismatched envelopes held. Suite 196.
 Fresh offset 1350 clean: N 43 low/2 bord/5 unrd, O 32/4/4 high/10.
 Research check: guidance unchanged, AMALFI/SAFER pending.
+
+## Batch 2026-12-31 fresh 1400/1450 + interop type leaks + AMALFI correction
+Fresh offsets 1400/1450 (N/O only): 1400 Normal 37 low/1 bord/2 high/
+10 unrd, Other 31/5/4 high/10; 1450 Normal 45/1/0/4, Other 39/4/
+3 high/4. Integrity 0, audit breaks 0 both.
+Adversarial probe held: newline in name/phone/sex/source/device/site/
+worker/idempotency, symptoms/risk non-bool, timeline/unresolved/audit
+limit abuse clamped. Found+fixed interop TypeError leaks: BP cuff
+non-dict and unknown fields (incl. injected diagnosis field), HL7 ACK
+non-str, IVR flow/locale non-str, message template unknown variables.
+All clean InteropError, regression test added.
+Research correction: AMALFI is published (JAMA 2025;334:1349-1357),
+not pending: 14-day patch, AF record 6.8% vs 5.4% at 2.5y (RR 1.26),
+55% patch AF burden <10%, stroke 2.7% vs 2.5% (not powered for stroke).
+SAFER single-lead still ongoing. Detection != outcome benefit stands;
+targeted clinician-supervised framing unchanged. Locked thresholds
+untouched, real data only.
