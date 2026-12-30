@@ -3,7 +3,8 @@
 Real data only:
 - ALL 8,528 PhysioNet CinC2017 records through clinical.ingest_with_safety
   (quality gate -> AFib band -> safety gate -> tasks), one patient shell per
-  record, demographics/risk UNKNOWN (dataset publishes none), clinical
+  record, consented-adult shell (age 60, consent granted - governance gate
+  requires both) with sex/risk UNKNOWN (dataset publishes none), clinical
   environment in a throwaway DB so queue tasks are generated and counted.
 - ALL usable MIT-BIH AFDB records: pure-rhythm 30 s windows (max 6 evenly
   spaced per annotated segment, same cap as validation lane) through the
@@ -40,7 +41,7 @@ BASE = os.path.join(os.path.dirname(__file__), "..")
 os.chdir(BASE)
 sys.path.insert(0, BASE)
 
-BANDS = ["unreadable", "low", "borderline", "high"]
+BANDS = ["unreadable", "low", "borderline", "high", "held"]
 CLASSES = ["N", "A", "O", "~"]
 CLASS_NAME = {"N": "Normal", "A": "AFib", "O": "Other rhythm", "~": "Noisy"}
 
@@ -78,7 +79,8 @@ def cinc_worker(args):
     rows = []
     for name, lab in items:
         x = loadmat(f"data/training2017/{name}.mat")["val"][0].astype(float)
-        pid = core.add_patient(f"research-{name}")  # age/sex/risk unknown
+        pid = core.add_patient(f"research-{name}", age=60,
+                               consent_status="granted")  # risk/sex unknown
         res, tasks = _ingest_one(core, clinical, pid, x, 300, "cinc2017")
         rows.append({
             "name": name, "label": lab, "band": res["band"],
@@ -136,7 +138,8 @@ def afdb_worker(args):
             rec = wfdb.rdrecord(f"data/afdb/{rec_name}", channels=[0])
             cache = {rec_name: rec.p_signal[:, 0].astype(float)}
         x = cache[rec_name][it["start"]:it["start"] + 30 * it["fs"]]
-        pid = core.add_patient(f"research-afdb-{rec_name}")
+        pid = core.add_patient(f"research-afdb-{rec_name}", age=60,
+                               consent_status="granted")
         res, tasks = _ingest_one(core, clinical, pid, x, it["fs"], "afdb")
         rows.append({**it, "band": res["band"],
                      "quality_score": res["quality_score"],
@@ -189,7 +192,8 @@ def scenario_worker(args):
     core, clinical = _setup(f"/tmp/cardia_mass_scen_{scenario}.db",
                             pooled=(scenario != "stock_distinct_unknown"))
     rows = []
-    single_pid = core.add_patient("research-single-patient") \
+    single_pid = core.add_patient("research-single-patient", age=60,
+                                  consent_status="granted") \
         if scenario == "single_patient_unknown" else None
     for name, lab in items:
         x = loadmat(f"data/training2017/{name}.mat")["val"][0].astype(float)
@@ -197,15 +201,32 @@ def scenario_worker(args):
             pid = single_pid
         elif scenario == "distinct_known_no_risk":
             pid = core.add_patient(f"research-{name}", age=60, sex="F",
-                                   risk={k: False for k in core.RISK_KEYS})
-        else:  # stock_distinct_unknown / pooled_distinct_unknown
-            pid = core.add_patient(f"research-{name}")
+                                   risk={k: False for k in core.RISK_KEYS},
+                                   consent_status="granted")
+        elif scenario == "governance_hold_unknown":
+            pid = core.add_patient(f"research-{name}")  # no consent/age
+        else:  # stock / pooled equivalence, consented adult, risk unknown
+            pid = core.add_patient(f"research-{name}", age=60,
+                                   consent_status="granted")
         res, tasks = _ingest_one(core, clinical, pid, x, 300, "cinc2017")
         rows.append({"name": name, "label": lab, "band": res["band"],
                      "afib_score": res.get("afib_score"), "tasks": tasks,
                      "state": res["state"]})
     return scenario, rows
 
+
+
+CKPT = "reports/.mass-checkpoint"
+def _ckpt(name, data=None):
+    os.makedirs(CKPT, exist_ok=True)
+    path = os.path.join(CKPT, name + ".json")
+    if data is None:
+        if os.path.exists(path) and not os.environ.get("MASS_FORCE_RERUN"):
+            print(f"checkpoint hit: {name}", flush=True)
+            return json.load(open(path))
+        return None
+    json.dump(data, open(path, "w"))
+    return data
 
 # ---------------------------------------------------------------- metrics
 def wilson(k, n):
@@ -343,9 +364,12 @@ def main():
     assert len(labels) == 8528, len(labels)
     print(f"CinC records: {len(labels)}", flush=True)
 
-    with mp.Pool(4) as pool:
-        cinc_rows = [r for part in pool.map(
-            cinc_worker, list(enumerate(chunks(labels)))) for r in part]
+    cinc_rows = _ckpt("cinc_rows")
+    if cinc_rows is None:
+        with mp.Pool(4) as pool:
+            cinc_rows = [r for part in pool.map(
+                cinc_worker, list(enumerate(chunks(labels)))) for r in part]
+        _ckpt("cinc_rows", cinc_rows)
     cinc_rows.sort(key=lambda r: r["name"])
     print(f"CinC pipeline done {time.time()-t_start:.0f}s", flush=True)
 
@@ -358,9 +382,12 @@ def main():
     shards = [[] for _ in range(4)]
     for i, rec_name in enumerate(sorted(by_rec)):
         shards[i % 4].extend(by_rec[rec_name])
-    with mp.Pool(4) as pool:
-        afdb_rows = [r for part in pool.map(
-            afdb_worker, list(enumerate(shards))) for r in part]
+    afdb_rows = _ckpt("afdb_rows")
+    if afdb_rows is None:
+        with mp.Pool(4) as pool:
+            afdb_rows = [r for part in pool.map(
+                afdb_worker, list(enumerate(shards))) for r in part]
+        _ckpt("afdb_rows", afdb_rows)
     print(f"AFDB pipeline done {time.time()-t_start:.0f}s", flush=True)
 
     # robustness: stratified 200/class N/A/O with duration >=30s
@@ -375,23 +402,29 @@ def main():
                        .split()[3]) >= 9000]
         take = rng.choice(cand, 200, replace=False)
         rob_items += [(n, lab) for n in take]
-    with mp.Pool(4) as pool:
-        rob_rows = [r for part in pool.map(
-            robustness_worker, list(enumerate(chunks(rob_items)))) for r in part]
+    rob_rows = _ckpt("rob_rows")
+    if rob_rows is None:
+        with mp.Pool(4) as pool:
+            rob_rows = [r for part in pool.map(
+                robustness_worker, list(enumerate(chunks(rob_items)))) for r in part]
+        _ckpt("rob_rows", rob_rows)
     print(f"robustness done {time.time()-t_start:.0f}s", flush=True)
 
     # scenarios on first 40/class
     scen_items = []
     for lab in CLASSES:
         scen_items += [(n, l) for n, l in labels if l == lab][:40]
-    scenarios = {}
-    with mp.Pool(4) as pool:
+    scenarios = _ckpt("scenarios") or {}
+    if not scenarios:
+     with mp.Pool(5) as pool:
         for scenario, rows in pool.map(scenario_worker, [
                 (s, scen_items) for s in ("single_patient_unknown",
                                           "distinct_known_no_risk",
                                           "stock_distinct_unknown",
-                                          "pooled_distinct_unknown")]):
+                                          "pooled_distinct_unknown",
+                                          "governance_hold_unknown")]):
             scenarios[scenario] = rows
+     _ckpt("scenarios", scenarios)
     print(f"scenarios done {time.time()-t_start:.0f}s", flush=True)
 
     # ---------------- aggregate CinC
@@ -610,8 +643,8 @@ def main():
 
 
 def _band_md(table, classes):
-    lines = ["| class | n | unreadable | low | borderline | high | coverage |",
-             "|---|---:|---:|---:|---:|---:|---:|"]
+    lines = ["| class | n | unreadable | low | borderline | high | held | coverage |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for lab in classes:
         v = table[lab]
         lines.append(
@@ -619,7 +652,8 @@ def _band_md(table, classes):
             f"{v['unreadable']} ({v['unreadable']/v['n']:.1%}) | "
             f"{v['low']} ({v['low']/v['n']:.1%}) | "
             f"{v['borderline']} ({v['borderline']/v['n']:.1%}) | "
-            f"{v['high']} ({v['high']/v['n']:.1%}) | {v['coverage']:.1%} |")
+            f"{v['high']} ({v['high']/v['n']:.1%}) | {v.get('held',0)} | "
+            f"{v['coverage']:.1%} |")
     return lines
 
 
@@ -655,8 +689,10 @@ def write_report(R):
       "**in-sample (optimistic)**. The OOF section is the unbiased "
       "record-level read. AFDB is external, never trained on.")
     A("- CinC patient identity/demographics are not published; patient shells "
-      "had unknown age/sex/risk. No age/sex subgroup is possible on CinC — "
-      "stated, not faked.")
+      "were consented adults (age 60, consent granted, as the governance "
+      "gate requires) with sex/risk unknown. No age/sex subgroup is "
+      "possible on CinC — stated, not faked. The governance_hold_unknown "
+      "scenario shows unknown consent/age recordings are held unscored.")
     A("- Noise arms are artificial perturbations of real records, labelled; "
       "they are not field noise. Resampled fs is not a native device front-end.")
     A("- Harness reuses one pooled SQLite connection per shard; equivalence "
@@ -695,7 +731,7 @@ def write_report(R):
     for band, v in t["by_band"].items():
         A(f"- {band}: {v['tasks']} tasks / {v['recordings']} recordings "
           f"{v['by_kind']}")
-    A("- Driver: unknown risk factors raise risk_weight to 2.2 (>=2.0), so "
+    A("- Driver: unknown risk factors raise risk_weight to 2.0 (age-60 shell, 5 unknown factors x0.2; threshold >=2.0), so "
       "every low-band recording also gets repeat_recording day +2/+4. "
       "Unknown is treated as not-zero-risk by design; the operational cost "
       "is visible here and in the scenario comparison below.")

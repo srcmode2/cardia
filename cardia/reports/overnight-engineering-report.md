@@ -102,3 +102,16 @@ Honest limits unchanged: app-level tenant isolation, Docker/CI and
 Postgres not executed, Apple/Kardia/DICOM BLOCKED, prospective
 validation + clinical owner + PPB/DHA/DPIA required. Not clinical
 validation. Locked thresholds untouched, clinician-supervised only.
+
+## Continuation batches (104 tests)
+- Audit hash chain: tamper-evident prev/entry hashes, verifier recomputes
+  and reports legacy unchained rows honestly (never backfilled).
+- Sweep escalates once per tier with priority bump; repeated sweeps no
+  longer spam audit/inflate priority. Cancelled tasks cannot complete;
+  bad clinician label is InputError, not assert.
+- Patient/recording input validation: name/age/sex/risk types, NaN fs,
+  non-numeric samples rejected as InputError.
+Concurrent lanes active in same tree; counts verified solo at 104 passed.
+Register unchanged 30 PASS / 17 PARTIAL / 3 BLOCKED: PARTIALs need
+external inputs (Postgres/Docker execution, samples, clinical owner,
+PPB/DHA/DPIA, prospective validation). Locked thresholds untouched.

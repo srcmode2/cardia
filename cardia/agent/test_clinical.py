@@ -6,7 +6,7 @@ from agent import core, clinical
 
 def load(n): return loadmat(f"data/training2017/{n}.mat")["val"][0].astype(float).tolist()
 
-@pytest.fixture(scope="module")
+@pytest.fixture()  # per-test: DB is isolated per test
 def pid(): return core.add_patient("Safety Test", age=78, sex="F",
                                   risk={"hypertension": True, "prior_stroke": True}, consent_status="granted")
 

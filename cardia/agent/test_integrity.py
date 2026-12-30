@@ -7,7 +7,7 @@ from agent.protocol import PROTOCOL_VERSION, PREPROCESSING_VERSION
 
 def load(n): return loadmat(f"data/training2017/{n}.mat")["val"][0].astype(float).tolist()
 
-@pytest.fixture(scope="module")
+@pytest.fixture()  # per-test: DB is isolated per test
 def pid(): return core.add_patient("Integrity Test", age=72, sex="M", risk={}, consent_status="granted")
 
 def test_every_recording_stamps_model_protocol_environment(pid):

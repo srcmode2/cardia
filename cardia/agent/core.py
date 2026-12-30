@@ -31,7 +31,8 @@ MODEL_VERSION = "cardia-v2-onnx-" + MODELS["afib"].digest[:12]
 DB = os.environ.get("CARDIA_DB", os.path.join(BASE, "data", "cardia_agent.db"))
 
 def db():
-    c = sqlite3.connect(DB); c.row_factory = sqlite3.Row
+    # CARDIA_DB read dynamically so tests can isolate per-test temp DBs
+    c = sqlite3.connect(os.environ.get("CARDIA_DB", DB)); c.row_factory = sqlite3.Row
     c.executescript("""
     CREATE TABLE IF NOT EXISTS patients(id TEXT PRIMARY KEY, name TEXT, age INT,
       sex TEXT, phone TEXT, risk TEXT, created REAL);
