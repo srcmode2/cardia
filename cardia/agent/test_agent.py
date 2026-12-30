@@ -75,7 +75,8 @@ def test_reasoning_layer(pid):
     r = core.ingest(pid, load("A00004"), 300)
     rs = r["reasoning"]
     assert rs["differential"] and rs["differential"][0]["condition"] == "atrial fibrillation"
-    assert rs["stroke_risk"]["score"] >= 2  # age 72 + hypertension
+    assert rs["stroke_risk"]["partial_score"] >= 2  # age 72 + hypertension
+    assert rs["stroke_risk"]["status"] == "incomplete" and rs["stroke_risk"]["score"] is None
     assert "diagnosis" in rs["assessment"]
     assert rs["next_action"] and rs["red_flags"]
 

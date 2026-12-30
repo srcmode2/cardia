@@ -139,6 +139,8 @@ def risk_weight(patient):
     elif (patient["age"] or 0) >= 65: w += 0.5
     for k in ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular"):
         if risk.get(k): w += 0.4 if k != "prior_stroke" else 1.0
+        elif k not in risk: w += 0.2  # unknown is not zero-risk
+    if patient["age"] is None: w += 0.2
     return w
 
 class InputError(ValueError):

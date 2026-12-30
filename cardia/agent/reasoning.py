@@ -27,7 +27,10 @@ def cha2ds2_vasc(age, sex, risk):
     if not sex:
         missing.append("sex")
     # CHA2DS2-VA (ESC 2024): sex is not a scoring component
-    return {"score": score, "components": parts, "missing_inputs": missing,
+    status = "incomplete" if missing else "calculated"
+    return {"score": score if not missing else None,
+            "partial_score": score, "status": status,
+            "components": parts, "missing_inputs": missing,
             "guideline": "CHA2DS2-VA, ESC 2024",
             "provisional": True,
             "note": "provisional until AFib clinician-confirmed; anticoagulation "
@@ -111,5 +114,5 @@ def reason(patient, analysis, rhy):
         out["uncertainty"] = "a single short trace cannot exclude paroxysmal AFib"
         out["next_action"] = "Routine re-screen per program schedule; sooner if palpitations/syncope/stroke symptoms"
     out["red_flags"] = ("Escalate same day regardless of band if: chest pain, severe breathlessness, "
-                        "syncope, focal weakness/speech change, HR>150 or <40 with symptoms")
+                        "syncope, focal weakness/speech change, HR>130 or <40 with symptoms (protocol v0.1-draft)")
     return out
