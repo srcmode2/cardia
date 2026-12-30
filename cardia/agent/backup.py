@@ -4,6 +4,8 @@ import hashlib, os, sqlite3
 from . import core
 
 def backup(dest):
+    if not isinstance(dest, str) or not dest or os.path.isdir(dest):
+        raise core.InputError("backup destination must be a file path")
     # realpath: a symlink to the live DB must not bypass the guard
     if os.path.realpath(dest) == os.path.realpath(core.DB):
         raise core.InputError("backup destination must not be the live database")
@@ -17,7 +19,7 @@ def backup(dest):
 
 def verify_restore(path):
     from urllib.parse import quote
-    if not os.path.exists(path):
+    if not isinstance(path, str) or not os.path.isfile(path):
         raise core.InputError(f"backup not found: {path}")
     c = sqlite3.connect(f"file:{quote(os.path.abspath(path))}?mode=ro", uri=True)
     try:

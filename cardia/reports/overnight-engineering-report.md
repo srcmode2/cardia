@@ -363,3 +363,13 @@ fs, int patient_id, string samples (unbounded storage, worker crash
 later); offline device_id and notification template vars accepted
 newlines (forged message lines). All now validated at enqueue/render
 with same caps as API ingest. Locked thresholds untouched.
+
+## Batch 2026-12-31 fresh offsets 1150/1200 + interop/backup validation
+Fresh 1150 Normal 41 low/1 borderline/0 high/8 unreadable, Other
+29 low/6 borderline/5 high/10 unreadable; 1200 Normal 37 low/
+6 borderline/1 high/6 unreadable, Other 34 low/4 borderline/9 high/
+3 unreadable. Integrity 0, chain breaks 0. Probe fixes: BP cuff
+string values crashed TypeError, device newline stored, render vars
+int/100k accepted, backup/verify on directory crashed sqlite errors,
+FHIR/HL7 non-dict screening crashed. All clean InteropError/InputError.
+Locked thresholds untouched.

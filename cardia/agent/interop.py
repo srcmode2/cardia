@@ -93,6 +93,8 @@ def hl7_oru(screening, patient_ref, control_id=None, now=None):
     """HL7 v2 ORU^R01 screening-result message. PROFILE-UNVERIFIED:
     segment structure follows HL7 v2.5.1, but no receiving system has
     conformance-tested this profile. Screening flag only, no diagnosis."""
+    if not isinstance(screening, dict):
+        raise InteropError("screening must be a dict")
     for k in ("band", "recording_id"):
         if k not in screening:
             raise InteropError(f"screening missing {k}")
@@ -151,6 +153,8 @@ def fhir_bundle(screening, patient_ref):
     """FHIR R4 Bundle: Observation (screening flag) + DiagnosticReport
     (preliminary). Deliberately NO Condition resource: a screening flag
     is not a diagnosis and must not be exported as one."""
+    if not isinstance(screening, dict):
+        raise InteropError("screening must be a dict")
     if screening.get("band") not in ("high", "borderline", "low", "unreadable"):
         raise InteropError("screening band required")
     if not patient_ref:
@@ -211,6 +215,13 @@ def intake_bp_cuff(reading):
     if not isinstance(reading["irregular_pulse"], bool):
         raise InteropError("irregular_pulse must be boolean")
     s, d, p = reading["systolic"], reading["diastolic"], reading["pulse_bpm"]
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not _finite(v)
+           for v in (s, d, p)):
+        raise InteropError("cuff values must be finite numbers")
+    _dev = reading.get("device", "unknown")
+    if not isinstance(_dev, str) or len(_dev) > 128 or any(
+            ord(ch) < 32 or ord(ch) == 127 for ch in _dev):
+        raise InteropError("device must be clean text up to 128 chars")
     if not (60 <= s <= 260 and 30 <= d <= 160 and d < s and 25 <= p <= 220):
         raise InteropError("cuff values outside plausible range")
     irr = reading["irregular_pulse"]
@@ -248,6 +259,10 @@ def render_message(template_key, channel="sms", locale="en", **vars):
                            "machine-translate clinical messages")
     if template_key not in _TEMPLATES:
         raise InteropError(f"unknown template {template_key!r}")
+    for _k, _v in vars.items():
+        if not isinstance(_v, str) or len(_v) > 200 or any(
+                ord(ch) < 32 or ord(ch) == 127 for ch in _v):
+            raise InteropError(f"template variable {_k} must be clean text up to 200 chars")
     try:
         body = _TEMPLATES[template_key].format(**vars)
     except KeyError as e:

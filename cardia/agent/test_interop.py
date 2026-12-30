@@ -2,7 +2,7 @@
 import os, sys
 import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from agent import interop
+from agent import core, interop
 
 AFDB = os.path.join(os.path.dirname(__file__), "..", "data", "afdb", "04015")
 SCREEN = {"recording_id": "rec123", "band": "high", "afib_score": 0.79,
@@ -135,3 +135,23 @@ def test_wfdb_bounds_validated():
                {"max_seconds": float("nan")}):
         with _pytest.raises(_io.InteropError):
             _io.ingest_wfdb("data/afdb/04015", **kw)
+
+def test_interop_input_validation_no_crashes():
+    from agent import backup
+    from agent.interop import InteropError
+    for bad in (lambda: interop.intake_bp_cuff(
+                    {"systolic": "120", "diastolic": 80, "pulse_bpm": 70,
+                     "irregular_pulse": False}),
+                lambda: interop.intake_bp_cuff(
+                    {"systolic": 120, "diastolic": 80, "pulse_bpm": 70,
+                     "irregular_pulse": True, "device": "cuff\nFORGED"}),
+                lambda: interop.render_message("result_ready", clinic=123, ref="R1"),
+                lambda: interop.render_message("result_ready", clinic="x" * 201, ref="R1"),
+                lambda: interop.fhir_bundle("x", "P1"),
+                lambda: interop.hl7_oru("x", "P1")):
+        with pytest.raises(InteropError):
+            bad()
+    with pytest.raises(core.InputError):
+        backup.backup("/tmp")
+    with pytest.raises(core.InputError):
+        backup.verify_restore("/tmp")
