@@ -30,6 +30,7 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
                        device=None, site=None, worker=None, environment="clinical", lead_config=None):
     """Tasks 01/02/11: urgent symptoms and extreme HR create same-day tasks
     regardless of AFib band. Tenant stamped on recording/tasks."""
+    core.validate_tenant_id(tenant_id)
     symptoms = validate_symptoms(symptoms)
     for _f, _v in (("device", device), ("site", site), ("worker", worker)):
         core.clean_text(_v, _f, 128)
@@ -308,7 +309,10 @@ def patient_timeline(patient_id):
                        "at": d.get("created"), "recording_id": d["id"],
                        "band": d.get("band"), "score": d.get("afib_score"),
                        "model_version": (json.loads(d["detail"]).get("model_version") if d.get("detail") else None),
+                       "environment": d.get("environment") or "clinical",
                        "label": ("Held: consent/age incomplete, screening not run" if held
+                                 else "Research recording - not a clinical screening result"
+                                 if (d.get("environment") or "clinical") != "clinical"
                                  else "AI screening result - NOT a diagnosis")})
     try:
         for r in c.execute("SELECT recording_id,clinician_label,actor,created FROM outcome_history "

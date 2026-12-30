@@ -656,3 +656,9 @@ def test_research_not_in_unresolved_or_disagreement():
     assert clinical.unresolved_findings()["count"] == 0
     r = clinical.ingest_with_safety(pid, AFIB, 300)
     assert clinical.unresolved_findings()["count"] == 1
+
+def test_timeline_labels_research_environment():
+    pid = _patient()
+    clinical.ingest_with_safety(pid, AFIB, 300, environment="research")
+    ev = clinical.patient_timeline(pid)["events"][0]
+    assert ev["environment"] == "research" and "Research" in ev["label"]

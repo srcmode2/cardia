@@ -37,4 +37,4 @@ print(json.dumps({"n": len(picked), "by_label": summary,
 assert v["audit_chain_breaks"] == 0
 crit = [i for i in v["issues"] if i.get("severity") == "critical"]
 assert not crit, crit
-json.dump(summary, open("reports/fresh-batch-invariants.json", "w"), indent=1)
+json.dump({"offset": int(os.environ.get("FRESH_OFFSET","300")), "by_label": summary}, open("reports/fresh-batch-invariants.json", "w"), indent=1)

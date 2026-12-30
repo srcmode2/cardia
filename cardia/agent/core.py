@@ -199,8 +199,16 @@ def phone_hash(phone):
         return "hmac:" + hmac.new(key.encode(), norm.encode(), hashlib.sha256).hexdigest()
     return "sha256:" + hashlib.sha256(norm.encode()).hexdigest()
 
+def validate_tenant_id(tenant_id):
+    """Tenant is an isolation boundary: short clean identifier only."""
+    if not isinstance(tenant_id, str) or not tenant_id.strip() \
+            or len(tenant_id) > 64:
+        raise InputError("tenant_id must be a non-empty string up to 64 chars")
+    return clean_text(tenant_id, "tenant_id", 64)
+
 RISK_KEYS = ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular")
 def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='default', consent_status='unknown', consent_version=None, known_afib=None, pacemaker=None):
+    validate_tenant_id(tenant_id)
     clean_text(name, "name", 200)
     if not isinstance(name, str) or not name.strip():
         raise InputError("name must be a non-empty string up to 200 chars")

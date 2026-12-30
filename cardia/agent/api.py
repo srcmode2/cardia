@@ -8,7 +8,8 @@ import os, time, uuid
 from collections import defaultdict, deque
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, FileResponse
-from pydantic import BaseModel, Field, StrictInt
+from pydantic import BaseModel, Field, StrictInt, BeforeValidator
+from typing import Annotated
 from typing import Optional
 from . import core, clinical, integrity, jobs, notify
 
@@ -130,10 +131,17 @@ class Patient(BaseModel):
     known_afib: Optional[bool] = None
     pacemaker: Optional[bool] = None
 
+def _numeric_samples(v):
+    # Pydantic would coerce True->1.0 and "1.0"->1.0 before core's
+    # bool check ever sees them; reject non-numeric JSON types here.
+    if isinstance(v, list) and any(isinstance(x, (bool, str)) for x in v):
+        raise ValueError("samples must be JSON numbers, not bool/string")
+    return v
+
 class Recording(BaseModel):
     model_config = {"extra": "forbid"}
     patient_id: str = Field(max_length=64)
-    samples: list[float] = Field(max_length=300000)  # 10 min at 500 Hz cap
+    samples: Annotated[list[float], BeforeValidator(_numeric_samples)] = Field(max_length=300000)  # 10 min at 500 Hz cap
     fs: StrictInt = Field(default=300, ge=1, le=10000)
     source: str = Field(default="upload", max_length=64)
     idempotency_key: Optional[str] = Field(default=None, max_length=64)
