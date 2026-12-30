@@ -649,6 +649,14 @@ def classify_acquisition(samples, fs, band=None):
     if type(fs) not in (int, float) or not (50 <= fs <= 2000):
         return {"class": "unsupported_format", "action": "reject: unsupported sampling rate",
                 "score_allowed": False}
+    # Bool is not a numeric ECG sample (mirrors core.validate_recording);
+    # numpy would otherwise silently coerce True/False to 1.0/0.0.
+    if (isinstance(samples, (list, tuple))
+            and any(isinstance(v, bool) for v in samples)) or (
+            hasattr(samples, "dtype") and samples.dtype == bool):
+        return {"class": "unsupported_format",
+                "action": "reject: boolean samples are not numeric ECG",
+                "score_allowed": False}
     try:
         x = _np.asarray(samples, dtype=float)
     except (TypeError, ValueError):
@@ -676,6 +684,16 @@ def classify_acquisition(samples, fs, band=None):
     if band == "borderline":
         return {"class": "ambiguous", "action": "clinician review + repeat protocol",
                 "score_allowed": True, **meta}
+    if band == "held":
+        return {"class": "ambiguous",
+                "action": "governance hold: resolve consent/eligibility, not scored",
+                "score_allowed": False, **meta}
+    if band not in (None, "low", "high"):
+        # Unknown/non-string band must fail safe, never fall through to
+        # valid: a typo'd "unreadable" would otherwise allow scoring.
+        return {"class": "ambiguous",
+                "action": "clinician review: unknown screening band, not scored",
+                "score_allowed": False, **meta}
     return {"class": "valid", "action": "screening band applies",
             "score_allowed": True, **meta}
 

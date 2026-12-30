@@ -535,3 +535,26 @@ ODPC+DPIA+encryption at rest/in transit gate submission, readiness
 35/30/20/15 functionality/security/reporting/interop. Certification-
 before-pilot unchanged. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh 2500/2550 + classify_acquisition fail-safe; suite 208
+Fresh 2500: Normal 39 low/2 bord/1 high/8 unrd. 2550: Normal
+42/2/0/6. Integrity 0, breaks 0. Other/AFib/Noisy exhausted at
+these offsets; Normal continues (5050 total).
+Adversarial probe classify/queue-notification/notification-failed/
+DeliveryTracker/limits/backup mostly held. Leak fixed:
+classify_acquisition unknown/non-string band (incl typo'd
+"unreadable", "HIGH", 123, list/dict) fell through to
+valid/score_allowed=True; now ambiguous/score_allowed=False.
+Held band explicitly governance-hold not scored. Bool samples
+coerced to 1.0/0.0 valid; now unsupported_format, mirroring
+validate_recording. Regression test added.
+Research check: ESC 2024 AF guideline - ECG confirmation
+(12-lead/multiple/single-lead) + physician review Class I for
+clinical AF diagnosis; single-lead consensus >=30s (limited
+evidence); routine rhythm assessment >=65, population screening
+consider >=75 or >=65+CHA2DS2-VA factors. Cardia remains targeted
+clinician-supervised screening, not diagnosis; short-duration
+(<30s) performance gap already measured, minimum-duration is
+clinical-owner/protocol decision, not changed here.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

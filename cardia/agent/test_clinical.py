@@ -112,3 +112,16 @@ def test_integrity_verifier(pid):
     assert v["recordings"] >= 1 and v["provenance_coverage"] is not None
     assert not any(i["check"] == "unreadable_scored" for i in v["issues"])
     assert not any(i["check"] == "waveform_hash_mismatch" for i in v["issues"])
+
+def test_acquisition_unknown_band_and_bool_samples_fail_safe():
+    sig = load("A00001")
+    for bad in (123, True, ["high"], {"x": 1}, b"high", "HIGH", "bogus", ""):
+        r = clinical.classify_acquisition(sig, 300, bad)
+        assert r["score_allowed"] is False and r["class"] == "ambiguous", bad
+    held = clinical.classify_acquisition(sig, 300, "held")
+    assert held["score_allowed"] is False and "governance hold" in held["action"]
+    for band in (None, "low", "high"):
+        assert clinical.classify_acquisition(sig, 300, band)["score_allowed"] is True
+    bool_sig = clinical.classify_acquisition([True, False] * 2000, 300)
+    assert bool_sig["class"] == "unsupported_format"
+    assert bool_sig["score_allowed"] is False
