@@ -337,3 +337,9 @@ parse_csv invalid UTF-8 / non-text now InputError, not crash; referral
 letter strips embedded newlines from patient name/outcome label (forged
 letter lines). Kill-criteria: bool/>1/NaN/negative metrics FAIL, never
 PASS. Rhythm flags tolerate None/NaN features. Locked thresholds untouched.
+
+## Batch 2026-12-31 concurrency stress (distinct ingest + sweep)
+40 concurrent real CinC ingests (20 AFib + 20 Normal, distinct patients,
+clinicA) with 3 concurrent sweeps: 5.4s, 15 high/19 low/6 unreadable,
+0 errors, integrity issues 0, audit chain breaks 0, queue 60 tasks.
+Regression test added at 12-trace scale. Locked thresholds untouched.
