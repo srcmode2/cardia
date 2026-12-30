@@ -39,7 +39,9 @@ Score quantiles by class (scored only):
 - high: 1030 tasks / 958 recordings {'clinician_confirm': 958, 'urgent_symptom_review': 72}
 - low: 603 tasks / 5839 recordings {'low_band_audit': 283, 'clinician_confirm': 275, 'urgent_symptom_review': 45}
 - unreadable: 1296 tasks / 1296 recordings {'rerecord': 1296}
-- FINDING (float boundary): unknown risk should raise risk_weight to 2.0 (age-60 shell, 5 unknown factors x0.2) and trigger low-band repeat +2/+4 at threshold >=2.0, but 1.0+0.2*5 = 1.9999999999999998 in binary floating point, so NO low-band repeat tasks fired (low repeat_recording = 0; all 870 repeats are borderline protocol). Unknown-risk and known-no-risk scenarios therefore produce near-identical task loads. Fix belongs to the backend lane (round/epsilon), not a threshold change; not fixed here.
+- FINDING (float boundary): unknown risk should raise risk_weight to 2.0 (age-60 shell, 5 unknown factors x0.2) and trigger low-band repeat +2/+4 at threshold >=2.0, but 1.0+0.2*5 = 1.9999999999999998 in binary floating point, so NO low-band repeat tasks fired (low repeat_recording = 0; all 870 repeats are borderline protocol). Unknown-risk and known-no-risk scenarios therefore produce near-identical task loads. Fix belongs to the backend lane (round/epsilon), not a threshold change.
+  FIXED after this run: commit 40a1ccb round(w,10) + regression test;
+  task counts in this report predate the fix.
 
 ### Subgroups (in-sample)
 Duration:
@@ -63,7 +65,7 @@ Median duration by class (s): {'N': 30.0, 'A': 30.0, 'O': 30.0, '~': 30.0}
 | Other rhythm (O) | 2456 | 311 (12.7%) | 1593 (64.9%) | 252 (10.3%) | 300 (12.2%) | 0 | 87.3% |
 | Noisy (~) | 284 | 284 (100.0%) | 0 (0.0%) | 0 (0.0%) | 0 (0.0%) | 0 | 0.0% |
 
-Coverage 84.4%; AUC scored 0.9671.
+Coverage 84.3% (7,193/8,528); AUC scored 0.9671.
 - sensitivity_high_readable_afib: 560/651 = 0.860 (Wilson 95% CI [0.8315, 0.8847])
 - specificity_not_high_readable_non_afib: 6178/6542 = 0.944 (Wilson 95% CI [0.9385, 0.9497])
 - ppv_high_dataset_prevalence: 560/924 = 0.606 (Wilson 95% CI [0.5742, 0.6371])
@@ -71,7 +73,7 @@ Coverage 84.4%; AUC scored 0.9671.
 - afib_high_frac_of_all_afib_incl_unreadable: 560/738 = 0.759 (Wilson 95% CI [0.7267, 0.7883])
 
 ## 3. Calibration
-### OOF (unbiased): n=7193 Brier=0.03416 ECE=0.00675
+### OOF (unbiased): n=7193 gate-passed+rhythm-present N/A/O, Brier=0.03416 ECE=0.00675
 | bin | n | mean predicted | observed AFib rate |
 |---|---:|---:|---:|
 | 0.0-0.1 | 6128 | 0.0083 | 0.0121 |
@@ -153,12 +155,15 @@ Paired flips vs native (AFib high->low/unreadable / non-AFib ->high):
 - pooled_distinct_unknown: 120 tasks, by kind {'rerecord': 58, 'clinician_confirm': 45, 'repeat_recording': 10, 'low_band_audit': 6, 'urgent_symptom_review': 1}, zero-task 51, multiple-task 6, per-recording {'0': 51, '1': 103, '2': 1, '3': 5}
 - governance_hold_unknown: 160 tasks, by kind {'governance_hold': 160}, zero-task 0, multiple-task 0, per-recording {'1': 160}
 
-Reading: borderline = clinician + repeat +2/+4 (3 tasks); high = clinician (1, +urgent if HR extreme); unreadable = rerecord first time per patient, clinician_confirm on repeats (single-patient scenario shows the escalation); low = 0 tasks unless safety-flagged (clinician_confirm), urgent HR, or audit-sampled (~1-in-20); unknown-risk repeat +2/+4 was intended but did not fire due to the float-boundary finding above. Task counts exceeding readable recordings are therefore expected workflow multiplicity, now documented per kind/band.
+Note: scenario counts (117-120) differ from the earlier 132-task 160-record
+batch: different patient shells (consented age-60, unknown risk), audit
+sampling randomness, and pre-float-fix repeat behaviour. Not comparable
+as a regression. Reading: borderline = clinician + repeat +2/+4 (3 tasks); high = clinician (1, +urgent if HR extreme); unreadable = rerecord first time per patient, clinician_confirm on repeats (single-patient scenario shows the escalation); low = 0 tasks unless safety-flagged (clinician_confirm), urgent HR, or audit-sampled (~1-in-20); unknown-risk repeat +2/+4 was intended but did not fire due to the float-boundary finding above. Task counts exceeding readable recordings are therefore expected workflow multiplicity, now documented per kind/band.
 
 ## 7. Weaknesses measured (not fixed here; thresholds locked)
 - Other-rhythm false positives remain the dominant error: see OOF Other high rate above; single-lead information ceiling per prior investigation. Do not raise threshold to suppress (Glen instruction).
 - Coverage loss: ~1 in 7 CinC records unreadable OOF; AFib coverage loss directly caps detection. Repeat-recording completion in the field is unmeasured.
-- Unknown-risk repeat protocol silently never fires (float boundary, section 1): intended safety net for unknown-risk low results is currently dead code at exactly the unknown-all-factors weight. Intake completeness still matters for priority/CHA completeness.
+- Unknown-risk repeat protocol silently never fired (float boundary, section 1) — FIXED post-run (40a1ccb). Intake completeness still matters for priority/CHA completeness.
 - Short crops and resampled fs degrade coverage/AUC (table above); 10s recordings are materially weaker. Native-device fs behaviour unproven.
 - Noise arms fail mostly safe (unreadable) but scored survivors are a selected subset; AUC under noise is survivorship-biased.
 - No age/sex/site/device subgroups available in CinC/AFDB headers; fairness and site drift remain unmeasured. Prospective, clinician-supervised evaluation is still required; this is not clinical validation.

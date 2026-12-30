@@ -2,7 +2,7 @@
 
 Date: 2026-12-31 (overnight). Clinician-supervised screening only.
 No autonomous diagnosis/treatment. Locked thresholds unchanged
-(quality 0.05, borderline 0.05, high 0.15). Suite: 67 passed
+(quality 0.05, borderline 0.05, high 0.15). Suite at time of writing: 67 passed (grew later; see overnight report)
 (`.venv/bin/python -m pytest agent/ validation/test_drift.py -q`).
 
 ## Acceptance criteria — evidence

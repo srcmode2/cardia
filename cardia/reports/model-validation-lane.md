@@ -201,7 +201,12 @@ until pilot data exists.
 
 ## 25 — Other-rhythm false positives — PARTIAL (ectopy not measurable)
 REFERENCE.csv labels are only N/A/O/~; no ectopy subtype exists, so ectopy-specific FP rate cannot be measured from this data. Other-rhythm (O) is the measurable proxy and is reported as such.
-Source: 5-fold OOF, CinC2017.
+Source: 5-fold OOF, CinC2017. DENOMINATOR: rhythm-present records only
+(N 4,633 / A 693 / O 2,272), NOT quality-gate-passed — gate-rejected
+records are scored in this analysis table only; the live pipeline never
+scores unreadable. Gate-passed+rhythm-present rates: N high 64/4,397
+=1.5%, A high 560/651=86.0%, A low 51/651=7.8%, O high 300/2,145=14.0%
+(confusion_cinc_oof.json).
 
 | class | n | high | borderline | low | median score |
 |---|---:|---:|---:|---:|---:|
@@ -284,8 +289,12 @@ Shipped reject threshold p>=0.05.
 | O | 2456 | 14.1% | 8.5% | 5.4% | 3.4% | 0.0002 |
 | ~ | 284 | 91.5% | 81.0% | 71.1% | 55.3% | 0.2364 |
 
-Reading: at the shipped threshold most noisy traces are rejected before
-scoring, at the cost of rejecting a similar share of usable traces in every
+Reading: reject@0.05 is quality-model only. Pipeline unreadable also
+includes rhythm-extraction failure (N 653/5,050=12.9% total unreadable
+vs 8.5% quality-reject). Noisy OOF confusion 284/284 unreadable is by
+construction (no AFib OOF scores exist for noisy class); shipped-model
+pipeline mass test measured 284/284 unreadable in-sample separately.
+At the shipped threshold most noisy traces are rejected before scoring, at the cost of rejecting a similar share of usable traces in every
 class (re-record burden, not silent misclassification). Exact shares above.
 
 ## 28 — Model card — PASS

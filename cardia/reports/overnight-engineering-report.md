@@ -1,7 +1,9 @@
 # Overnight engineering report — 2026-12-31
 Spec: CARDIA Master Product Specification (Glen, 2026-12-31 00:01 Dubai).
-Baseline: 22/22 tests before changes. Final: 48 tests pass
-(agent 22, clinical 7, interop 13, drift 6).
+Baseline: 22/22 tests before changes. Interim final at first handover:
+48 tests (agent 22, clinical 7, interop 13, drift 6); suite grew in
+later batches below (162 collected at report audit, 1 parallel-lane
+flake passing in isolation).
 
 ## Task register summary
 30 PASS, 17 PARTIAL, 3 BLOCKED. Full register: overnight-task-register.json.
@@ -26,7 +28,7 @@ parsers against guessed formats would be fabrication. Need one real sample each.
 
 ## PARTIAL highlights
 Tenant isolation (app-level, no DB row-level security yet); Postgres path
-documented not migrated; async jobs design not durable queue; Docker/CI
+documented not migrated; Docker/CI
 written not executed (no Docker binary / no GitHub push yet); notifications
 no provider; prospective pilot protocol needs clinical owner + approvals.
 
@@ -66,8 +68,8 @@ inputs (samples, Postgres/Docker execution, clinical owner, approvals).
 Audit tenant stamping (b76a19a), notification outbox (ebebc7f),
 acquisition taxonomy (b8a95ac), real-data regression (3d80a40),
 integrity verifier (21e9178), integrity doc. Tests: 59 passed.
-Morning handover due 07:00 Asia/Dubai 2026-12-31 via hourly cron;
-this subagent run reports batches to parent for relay.
+Morning handover due 07:00 Asia/Dubai 2026-12-31. NOTE: hourly cron
+was removed by Glen 01:12 Dubai — run-now agents, not schedule.
 
 ## Integrity batches continued (tests 59 -> 70)
 - Model/protocol/preprocessing/threshold/environment stamp on every
@@ -195,12 +197,6 @@ Clinician workspace interpolated patient_name/detail/kind/band/recording_id
 into innerHTML unescaped: stored-XSS surface (ingest-controlled name ->
 clinician browser holding API key). All queue fields now esc()-escaped;
 consistency test scans for unescaped interpolations.
-
-## Fresh real-data batch offset 300-350
-n=150 (noisy class exhausted at 284 total, none left at this offset):
-Normal 44 low/6 unreadable/0 high; AFib 43 high/1 borderline/6 unreadable/
-0 missed low; Other 31 low/12 borderline/3 high/4 unreadable.
-Integrity issues 0, audit chain breaks 0. Locked thresholds.
 
 ## Adversarial CSV batch 2026-12-31
 parse_csv silently dropped extra leads (width>2 took first columns) and

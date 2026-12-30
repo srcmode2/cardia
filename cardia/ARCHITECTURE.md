@@ -40,7 +40,7 @@ Validation: stratified 5-fold CV + external MIT-BIH AFDB (never trained on).
 | AFib vs Normal+Other AUC (CV) | 0.935 | 0.964 |
 | Quality gate AUC (CV) | — | 0.954 |
 | Noisy traces issued AFib score | 66% high | gated: 81% rejected |
-| Other-rhythm false-high | 28% in-sample | 14.9% of gate-passed (12.2% of all) |
+| Other-rhythm false-high | 28% in-sample | 14.0% of gate-passed+rhythm-present (300/2,145); 12.2% of all Other |
 | AFDB external Normal false-high | 14.7% (older run) | 8.1% of all 972 N windows |
 | AFDB external AFib missed-low | — | 0.9% of all 889 AFIB windows |
 

@@ -19,8 +19,9 @@ Locked thresholds unchanged (quality 0.05 / borderline 0.05 / high 0.15).
    and ARCHITECTURE updated to lane numbers with denominators; model
    card "gated" label corrected (% of all windows incl. unreadable).
 4. **Other-rhythm denominator.** "~12%" vs "14.9%" both appeared
-   unlabelled. Now: 14.9% of quality-gate-passed Other (n=2,272),
-   12.2% of all Other, everywhere.
+   unlabelled. CORRECTION (report audit): 14.9% is of rhythm-present
+   Other incl. gate-rejected (338/2,272), NOT gate-passed. Gate-passed+
+   rhythm-present rate is 14.0% (300/2,145); 12.2% of all Other.
 5. **Single-source protocol.** HR urgent 40–130, low-band safety gate
    50–110 (distinct, narrower — now named in protocol), wide QRS 0.12s,
    fs envelope 200–500, SLAs 24/72/4h, referral 7d, treatment check 30d,
@@ -44,9 +45,8 @@ Locked thresholds unchanged (quality 0.05 / borderline 0.05 / high 0.15).
 ## Remaining honest gaps
 - Protocol v0.1-draft: HR thresholds, SLAs, schedules are candidate
   values awaiting named clinical owner approval — consistent, not approved.
-- Accepted fs 50–2000 / duration ≥5s is wider than validated envelope
-  (200–500 Hz, protocol min 10s); out-of-envelope is safety-flagged,
-  not rejected. Clinical owner should decide reject vs flag.
+- fs outside validated 200–500 Hz is now unreadable/unscored (closed
+  after this audit); duration envelope remains clinical-owner decision.
 - REPORT-2026-12-30.md is a dated historical report (v1-era numbers,
   t=0.5 analyses); left as-is, must not be quoted as current metrics.
 - Parallel lanes share one test DB; full-suite runs during concurrent

@@ -3,7 +3,8 @@ Owner instruction: do not raise threshold to suppress flags; genuine AFib
 would be suppressed too. Investigate subtypes/waveform first. Done.
 
 ## Data
-CinC2017, out-of-fold scores. AFib high n=595, Other high (FP) n=338,
+CinC2017, out-of-fold scores, rhythm-present denominator (incl.
+gate-rejected; live pipeline never scores unreadable). AFib high n=595, Other high (FP) n=338,
 Other low n=1657, Normal high n=94, AFib missed-low n=54.
 
 ## Finding 1: RR irregularity does not separate FP from AFib
@@ -22,6 +23,7 @@ amount they genuinely look like AFib. Weak separators only: heart rate
 - 23% fast + wide QRS: HR 115, qrs_width 0.037 (flutter/SVT/aberrancy
   hypothesis).
 - 1% bigeminy-like: autocorr -0.99.
+(Cluster shares sum to 101% — rounding.)
 
 ## Finding 3: morphology probe also weak
 P-wave ratio AUC 0.439, template correlation 0.421, fibrillatory power

@@ -41,6 +41,7 @@ pure, else MIXED. Beat-symbol composition recorded per window.
 | Atrial flutter (AFL) | 16 | 1 | 2 | 11 | 2 | 87.5% | 0.371 |
 | Trigeminy (T) | 13 | 6 | 5 | 2 | 0 | 100% | 0.051 |
 | VT / SVTA / IVR / VFL | 2/2/3/2 | — | — | 2/1/0/0 | 0/0/3/2 | — | too few to conclude |
+| BII / PREX / AB (omitted rows, audit-added) | 21/8/1 | — | — | — | — | — | in overall totals; table rows + these 30 = 2,880 |
 
 - AUC AFIB vs low-ectopy sinus (readable): **0.998** (241 vs 1,466 windows) —
   inflated by within-patient correlation; do not quote as patient-level AUC.
