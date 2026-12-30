@@ -104,3 +104,17 @@ Suite: 134 passed. Locked thresholds 0.05/0.05/0.15 untouched.
   (dispatch could send after withdrawal); delete_patient_data atomic.
 - Concurrent job workers: single recording verified.
 Locked thresholds untouched, real data only.
+
+## Concurrency batch (real AFib trace, locked thresholds)
+- FOUND: concurrent same-key ingest losers leaked write lock (unclosed
+  connection on UNIQUE conflict); all concurrent clinician decisions
+  failed "database is locked", probe 226s. Also every db() ran full DDL
+  and busy_timeout was clobbered 30000->5000.
+- FIXED: schema fast-path (no DDL when initialised), busy_timeout stays
+  30s, ingest wrapper rollback+close on error. Probe now 7s, one
+  recording, decision succeeds. Regression test added.
+- Clean: concurrent conflicting decisions (first wins, rest rejected),
+  sweep x6 (one escalation, one audit), complete x6 (one done, five
+  idempotent replay, one audit), referral x6 (one created, five
+  rejected), audit hash chain 0 breaks.
+- Suite 168 passed.
