@@ -29,7 +29,10 @@ KEYS = _keys()
 if os.environ.get("CARDIA_ENV") == "production" and not KEYS:
     raise RuntimeError("API keys required in production (fail closed)")
 
-ROUTE_ROLES = [
+ROUTE_ROLES = [  # specific suffixes first: generic prefixes must not shadow them
+    ("POST", "/release-hold", {"clinician", "admin"}),
+    ("POST", "/reopen", {"clinician", "admin"}),
+    ("POST", "/consent", {"ingest", "clinician", "admin"}),
     ("POST", "/patients", {"ingest", "admin"}),
     ("POST", "/recordings", {"ingest", "admin"}),
     ("GET", "/recordings/", {"clinician", "admin"}),
@@ -41,8 +44,6 @@ ROUTE_ROLES = [
     ("GET", "/patients/", {"clinician", "admin"}),
     ("GET", "/programme/", {"clinician", "readonly", "admin"}),
     ("POST", "/referrals", {"clinician", "admin"}),
-    ("POST", "/release-hold", {"clinician", "admin"}),
-    ("POST", "/reopen", {"clinician", "admin"}),
 ]
 _hits = defaultdict(deque)
 
@@ -90,30 +91,32 @@ async def _guard(request: Request, call_next):
     return await call_next(request)
 
 class Patient(BaseModel):
+    model_config = {"extra": "forbid"}
     name: str = Field(min_length=1, max_length=200)
     age: Optional[int] = Field(default=None, ge=0, le=130)
-    sex: Optional[str] = None
-    phone: Optional[str] = None
+    sex: Optional[str] = Field(default=None, max_length=20)
+    phone: Optional[str] = Field(default=None, max_length=32)
     risk: Optional[dict] = None
-    consent_status: str = "unknown"
-    consent_version: Optional[str] = None
+    consent_status: str = Field(default="unknown", max_length=20)
+    consent_version: Optional[str] = Field(default=None, max_length=64)
 
 class Recording(BaseModel):
     model_config = {"extra": "forbid"}
-    patient_id: str
-    samples: list[float]
-    fs: int = 300
-    source: str = "upload"
+    patient_id: str = Field(max_length=64)
+    samples: list[float] = Field(max_length=300000)  # 10 min at 500 Hz cap
+    fs: int = Field(default=300, ge=1, le=10000)
+    source: str = Field(default="upload", max_length=64)
     idempotency_key: Optional[str] = Field(default=None, max_length=64)
     symptoms: Optional[dict] = None
-    device: Optional[str] = None
-    site: Optional[str] = None
-    worker: Optional[str] = None
-    environment: str = "clinical"
+    device: Optional[str] = Field(default=None, max_length=128)
+    site: Optional[str] = Field(default=None, max_length=128)
+    worker: Optional[str] = Field(default=None, max_length=128)
+    environment: str = Field(default="clinical", max_length=32)
 
 class Decision(BaseModel):
-    label: str
-    note: str = ""
+    model_config = {"extra": "forbid"}
+    label: str = Field(max_length=32)
+    note: str = Field(default="", max_length=2000)
 
 @app.post("/patients", status_code=201)
 def create_patient(p: Patient, request: Request):
@@ -246,9 +249,10 @@ def facility(request: Request):
     return clinical.facility_metrics(getattr(request.state, "tenant", "default"))
 
 class Referral(BaseModel):
-    recording_id: str
-    destination: str
-    due_days: int = 7
+    model_config = {"extra": "forbid"}
+    recording_id: str = Field(max_length=64)
+    destination: str = Field(min_length=1, max_length=200)
+    due_days: int = Field(default=7, ge=1, le=90)
 
 @app.post("/referrals", status_code=201)
 def create_referral(r: Referral, request: Request):
@@ -277,7 +281,8 @@ def release_hold(rid: str, request: Request):
 
 
 class Reopen(BaseModel):
-    reason: str
+    model_config = {"extra": "forbid"}
+    reason: str = Field(min_length=1, max_length=2000)
 
 @app.post("/recordings/{rid}/reopen")
 def reopen(rid: str, r: Reopen, request: Request):
@@ -293,3 +298,21 @@ def reopen(rid: str, r: Reopen, request: Request):
         raise HTTPException(422, str(e))
     except ValueError as e:
         raise HTTPException(404, str(e))
+
+
+class Consent(BaseModel):
+    model_config = {"extra": "forbid"}
+    status: str = Field(max_length=20)
+    version: Optional[str] = Field(default=None, max_length=64)
+
+@app.post("/patients/{pid}/consent")
+def set_consent(pid: str, cbody: Consent, request: Request):
+    tenant = getattr(request.state, "tenant", "default")
+    c = core.db()
+    p = c.execute("SELECT tenant_id FROM patients WHERE id=?", (pid,)).fetchone()
+    if not p or (p["tenant_id"] or "default") != tenant:
+        raise HTTPException(404, "unknown patient")
+    if cbody.status not in ("granted", "declined", "withdrawn", "unknown"):
+        raise HTTPException(422, "status must be granted/declined/withdrawn/unknown")
+    return clinical.set_consent(pid, cbody.status, cbody.version,
+                                getattr(request.state, "actor", "clinician"))

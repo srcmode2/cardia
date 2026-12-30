@@ -147,3 +147,44 @@ def test_governance_hold_task_cannot_close_and_verifier_clean():
         core.complete_task(t["id"])
     issues = integrity.verify()["issues"]
     assert not [i for i in issues if i["check"] in ("held_scored", "provenance_missing")]
+
+def test_api_consent_release_reopen_roles(monkeypatch):
+    monkeypatch.setenv("CARDIA_API_KEYS",
+                       "ik:ingest:worker,ck:clinician:dr,ak:admin:root")
+    import importlib
+    from agent import api
+    monkeypatch.setattr(api, "KEYS", api.KEYS)  # monkeypatch restores old after test
+    importlib.reload(api)
+    from fastapi.testclient import TestClient
+    cl = TestClient(api.app)
+    pid = cl.post("/patients", json={"name": "API Hold", "age": 70},
+                  headers={"X-API-Key": "ik"}).json()["patient_id"]
+    r = cl.post("/recordings", json={"patient_id": pid, "samples": AFIB, "fs": 300},
+                headers={"X-API-Key": "ik"}).json()
+    assert r["band"] == "held"
+    # ingest cannot release; clinician can consent + release
+    assert cl.post(f"/recordings/{r['recording_id']}/release-hold",
+                   headers={"X-API-Key": "ik"}).status_code == 403
+    assert cl.post(f"/patients/{pid}/consent",
+                   json={"status": "granted", "version": "v1"},
+                   headers={"X-API-Key": "ck"}).status_code == 200
+    out = cl.post(f"/recordings/{r['recording_id']}/release-hold",
+                  headers={"X-API-Key": "ck"})
+    assert out.status_code == 200 and out.json()["band"] == "high"
+    cl.post(f"/recordings/{r['recording_id']}/decision",
+            json={"label": "not_afib"}, headers={"X-API-Key": "ck"})
+    out = cl.post(f"/recordings/{r['recording_id']}/reopen",
+                  json={"reason": "mistaken flip, waveform re-read"},
+                  headers={"X-API-Key": "ck"})
+    assert out.status_code == 200 and out.json()["state"] == "awaiting_clinician"
+
+def test_input_bounds():
+    from fastapi.testclient import TestClient
+    from .api import app
+    client = TestClient(app)
+    h = {"X-API-Key": "ak"}  # admin key from role test reload; harmless if unset
+    assert client.post("/patients", json={"name": "x"*201}, headers=h).status_code == 422
+    assert client.post("/patients", json={"name": "A", "bogus": 1}, headers=h).status_code == 422
+    assert client.post("/recordings", json={"patient_id": "x", "samples": [0.0]*10, "fs": 0}, headers=h).status_code == 422
+    assert client.post("/referrals", json={"recording_id": "x", "destination": "d", "due_days": 0}, headers=h).status_code == 422
+    assert client.post("/recordings/x/decision", json={"label": "not_afib", "note": "n"*2001}, headers=h).status_code == 422
