@@ -1069,3 +1069,28 @@ still a large single-envelope allowance by design for waveform JSON;
 no per-device sync quota or decompression path exists yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 4450/4500 + model-meta tamper fail-closed; suite 231
+Fresh 4450: Normal 42 low/0 bord/0 high/8 unrd; fresh 4500: Normal
+39 low/1 bord/0 high/10 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe model provenance found fail-open, fixed: scoring
+thresholds are read from data/model_v2_meta.json while stamped
+thresholds_locked come from protocol, so editing meta (e.g. raising
+afib_high_t to suppress flags) would silently score at the new
+threshold while provenance still claimed locked 0.05/0.05/0.15; and a
+missing onnx hash in meta skipped hash verification entirely, loading
+an unverified model. Startup now refuses (RuntimeError) unless meta
+thresholds exactly equal locked protocol thresholds and both model
+hashes are present 64-hex and match the files. Regression test added.
+Suite 231.
+Research check: FDA PCCP final guidance (Dec 2024) - threshold/
+operating-point changes are device modifications needing a
+pre-authorized change protocol or new submission; locked models are
+the norm. Cardia stays locked; any threshold change remains a
+separate experimental version + clinical approval, never a file edit.
+Honest limit: meta and model files are both local - an attacker with
+filesystem write can edit both consistently; signed releases / verified
+deployment remain a pilot gate. Not clinical validation.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

@@ -1672,3 +1672,24 @@ def test_huge_epoch_and_retention_overflow_fail_safe():
     assert core.sweep(now=0)["escalated"] == []
     assert clinical.retention_sweep(retention_days=36500, now=4102444800)[
         "action"].startswith("none taken")
+
+def test_model_meta_tamper_refuses_scoring():
+    """Scoring thresholds come from model meta, stamped thresholds from
+    protocol: drifted/tampered meta (e.g. high_t raised to suppress
+    flags) or a missing model hash must fail closed, never score."""
+    import copy
+    core._verify_model_meta(copy.deepcopy(core.META))  # real meta passes
+    for mutate in (
+            lambda m: m.update(afib_high_t=0.9),
+            lambda m: m.update(afib_borderline_t=0.5),
+            lambda m: m.update(quality_reject_t=0.99),
+            lambda m: m.pop("afib_high_t"),
+            lambda m: m.pop("onnx_afib_sha256"),
+            lambda m: m.update(onnx_quality_sha256=""),
+            lambda m: m.update(onnx_afib_sha256=123),
+    ):
+        meta = copy.deepcopy(core.META); mutate(meta)
+        with pytest.raises(RuntimeError):
+            core._verify_model_meta(meta)
+    pid = _patient()
+    assert clinical.ingest_with_safety(pid, AFIB, 300)["band"] == "high"

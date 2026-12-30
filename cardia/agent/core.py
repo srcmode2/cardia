@@ -13,13 +13,33 @@ from .protocol import (PROTOCOL_VERSION, PREPROCESSING_VERSION, ENVIRONMENTS,
 
 BASE = os.path.join(os.path.dirname(__file__), "..")
 META = json.load(open(os.path.join(BASE, "data/model_v2_meta.json")))
+def _verify_model_meta(meta):
+    """Fail closed: scoring thresholds come from META, stamped thresholds
+    from protocol — a tampered/drifted meta must refuse startup, never
+    silently score at one threshold while provenance claims another.
+    Locked thresholds change only via separate experimental version +
+    clinical approval, never by editing this file."""
+    locked = DEFAULT_PROTOCOL["thresholds_locked"]
+    for meta_key, locked_key in (("quality_reject_t", "quality"),
+                                 ("afib_borderline_t", "borderline"),
+                                 ("afib_high_t", "high")):
+        if meta.get(meta_key) != locked[locked_key]:
+            raise RuntimeError(
+                f"model meta {meta_key}={meta.get(meta_key)!r} != locked "
+                f"{locked[locked_key]}: refusing to score")
+    for name in ("quality", "afib"):
+        h = meta.get(f"onnx_{name}_sha256")
+        if not (isinstance(h, str) and len(h) == 64):
+            raise RuntimeError(f"model {name} hash missing/invalid in meta: "
+                               "refusing unverified model")
+_verify_model_meta(META)
 # ONNX runtime only — no pickle execution path. Hash-verified at startup.
 import onnxruntime as _ort
 class _OnnxModel:
     def __init__(self, name):
         path = os.path.join(BASE, f"data/model_v2_{name}.onnx")
         digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
-        if META.get(f"onnx_{name}_sha256") and digest != META[f"onnx_{name}_sha256"]:
+        if digest != META[f"onnx_{name}_sha256"]:
             raise RuntimeError(f"model {name} hash mismatch: refusing unverified model")
         self.sess = _ort.InferenceSession(path, providers=["CPUExecutionProvider"])
         self.input = self.sess.get_inputs()[0].name
