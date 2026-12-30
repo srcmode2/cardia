@@ -57,8 +57,37 @@ def _keys():
     return out
 
 KEYS = _keys()
-if os.environ.get("CARDIA_ENV") == "production" and not KEYS:
-    raise RuntimeError("API keys required in production (fail closed)")
+
+def _check_startup_config(keys=None):
+    # Fail closed on environment config: previously only the exact
+    # string "production" required API keys, so CARDIA_ENV=Production
+    # (or prod, or with stray whitespace) silently served an
+    # unauthenticated API, and production without CARDIA_PHI_KEY
+    # silently stored PHI plaintext (core._enc no-key fallback).
+    # Unknown environment names are a config typo, never a licence
+    # to fall back to open development mode.
+    env = (os.environ.get("CARDIA_ENV") or "").strip().lower()
+    if env in ("", "development", "dev", "test", "testing", "local"):
+        return env or "development"
+    if env not in ("production", "prod"):
+        raise RuntimeError(
+            f"unknown CARDIA_ENV {env!r}; refusing to guess "
+            "(use production or development)")
+    if not (KEYS if keys is None else keys):
+        raise RuntimeError("API keys required in production (fail closed)")
+    phi = os.environ.get("CARDIA_PHI_KEY") or ""
+    if not phi or phi != phi.strip():
+        raise RuntimeError(
+            "CARDIA_PHI_KEY required in production (fail closed; "
+            "PHI must not fall back to plaintext)")
+    try:
+        from cryptography.fernet import Fernet
+        Fernet(phi.encode())
+    except Exception:
+        raise RuntimeError("CARDIA_PHI_KEY is not a valid Fernet key")
+    return "production"
+
+ENVIRONMENT = _check_startup_config()
 
 ROUTE_ROLES = [  # specific suffixes first: generic prefixes must not shadow them
     ("POST", "/release-hold", {"clinician", "admin"}),

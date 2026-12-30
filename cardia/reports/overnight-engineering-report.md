@@ -921,3 +921,25 @@ reverse-proxy body limit or per-IP limit exists yet, rate limit is
 per API key only.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 3850/3900 + startup env config fail-closed; suite 225
+Fresh 3850: Normal 42 low/1 bord/0 high/7 unrd; fresh 3900: Normal
+43 low/0/0/7 (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe startup/config found fail-open leaks, fixed:
+only the exact string CARDIA_ENV=production required API keys, so
+Production/PRODUCTION/prod/whitespace variants silently served an
+unauthenticated API (verified by subprocess import), unknown env
+names (staging/live) fell back to open development mode, and
+production without CARDIA_PHI_KEY silently stored PHI plaintext
+(core no-key encryption fallback; compose made the key optional).
+Now env is normalised, production/prod require keys AND a valid
+Fernet PHI key, unknown env names refuse startup, compose requires
+CARDIA_PHI_KEY. Regression test added. Suite 225.
+Research check: OWASP secure-by-default / API08 security
+misconfiguration - fail closed, deny by default, missing config
+stops startup rather than falling back to a dev value. Honest
+limit: unset CARDIA_ENV still means local development (Dockerfile
+pins production); no deployment config scanning in CI yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

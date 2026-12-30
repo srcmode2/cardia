@@ -1524,3 +1524,33 @@ def test_api_key_config_and_streaming_body_cap_fail_safe(monkeypatch):
     r = c.post("/recordings", content=gen(),
                headers={"Content-Type": "application/json"})
     assert r.status_code == 201 and r.json()["band"] == "low", r.text[:300]
+
+def test_startup_env_config_fail_closed(monkeypatch):
+    """Only exact CARDIA_ENV=production required API keys: variants
+    (Production/prod/whitespace) silently served an unauthenticated
+    API, unknown env names fell back to open development mode, and
+    production without CARDIA_PHI_KEY stored PHI plaintext."""
+    from agent import api
+    from cryptography.fernet import Fernet
+    monkeypatch.delenv("CARDIA_PHI_KEY", raising=False)
+    for env in ("production", "Production", "PRODUCTION", "prod",
+                " production ", "staging", "live", "production2"):
+        monkeypatch.setenv("CARDIA_ENV", env)
+        with pytest.raises(RuntimeError):
+            api._check_startup_config(keys={})
+    for env in ("", "development", "Dev", " test ", "local"):
+        monkeypatch.setenv("CARDIA_ENV", env)
+        assert api._check_startup_config(keys={})
+    monkeypatch.delenv("CARDIA_ENV", raising=False)
+    assert api._check_startup_config(keys={}) == "development"
+    # production with keys still fails without a valid PHI key
+    monkeypatch.setenv("CARDIA_ENV", "Production")
+    keys = {"k": ("admin", "admin", "default")}
+    with pytest.raises(RuntimeError):
+        api._check_startup_config(keys=keys)
+    for bad_phi in ("not-a-fernet-key", " " + Fernet.generate_key().decode()):
+        monkeypatch.setenv("CARDIA_PHI_KEY", bad_phi)
+        with pytest.raises(RuntimeError):
+            api._check_startup_config(keys=keys)
+    monkeypatch.setenv("CARDIA_PHI_KEY", Fernet.generate_key().decode())
+    assert api._check_startup_config(keys=keys) == "production"

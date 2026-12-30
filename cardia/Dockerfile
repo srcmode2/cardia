@@ -14,5 +14,5 @@ EXPOSE 8790
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8790/health', timeout=4)"
 # CARDIA_API_KEYS (or CARDIA_API_KEY) and CARDIA_PHI_KEY must be injected;
-# production mode fails closed without API keys.
+# production mode fails closed without API keys or a valid PHI key.
 CMD ["uvicorn", "agent.api:app", "--host", "0.0.0.0", "--port", "8790"]
