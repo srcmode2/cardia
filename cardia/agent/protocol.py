@@ -18,20 +18,20 @@ def rhythm_flags(rhy, band):
     """Descriptive layer between screening and clinician interpretation."""
     if not rhy: return []
     flags = []
-    if rhy.get("short_long_frac", 0) >= 0.08 and rhy.get("rr_autocorr", 0) <= -0.15:
+    if rhy.get("short_long_frac", 0) >= 0.08 and rhy.get("rr_autocorr1", 0) <= -0.15:
         flags.append({"flag": "ectopy_pattern_observed",
-                      "evidence": f"short-long {rhy['short_long_frac']:.2f}, autocorr {rhy['rr_autocorr']:.2f}",
+                      "evidence": f"short-long {rhy['short_long_frac']:.2f}, autocorr {rhy['rr_autocorr1']:.2f}",
                       "note": "descriptive only; clinician interpretation required"})
     if rhy.get("heart_rate_bpm", 0) > 110 and rhy.get("qrs_width_s", 0) > 0.03:
         flags.append({"flag": "fast_wide_complex_observed",
                       "evidence": f"HR {rhy['heart_rate_bpm']:.0f}, QRS width proxy {rhy['qrs_width_s']*1000:.0f}ms",
                       "note": "descriptive only"})
-    if rhy.get("rr_cv", 0) >= 0.15 and abs(rhy.get("rr_autocorr", 0)) < 0.15:
+    if rhy.get("rr_cv", 0) >= 0.15 and abs(rhy.get("rr_autocorr1", 0)) < 0.15:
         flags.append({"flag": "irregularly_irregular_pattern",
-                      "evidence": f"rr_cv {rhy['rr_cv']:.2f}, autocorr {rhy['rr_autocorr']:.2f}",
+                      "evidence": f"rr_cv {rhy['rr_cv']:.2f}, autocorr {rhy['rr_autocorr1']:.2f}",
                       "note": "AF-compatible pattern; not a diagnosis"})
-    if rhy.get("rr_autocorr", 0) >= 0.3:
+    if rhy.get("rr_autocorr1", 0) >= 0.3:
         flags.append({"flag": "structured_rr_variation",
-                      "evidence": f"autocorr {rhy['rr_autocorr']:.2f}",
+                      "evidence": f"autocorr {rhy['rr_autocorr1']:.2f}",
                       "note": "sinus arrhythmia pattern possible; descriptive only"})
     return flags
