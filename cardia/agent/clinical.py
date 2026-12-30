@@ -390,3 +390,26 @@ def facility_metrics(tenant_id="default", now=None):
                 GROUP BY o.clinician_label""", tenant_id),
             "unresolved": unresolved_findings(tenant_id, now)["count"],
             "note": "counts from real records only; no rates without denominators"}
+
+def queue_notification(patient_id, template, channel="sms", tenant_id="default", **vars):
+    """Notification outbox: minimum-disclosure template rendered and
+    queued. No provider configured = stays queued, never fake-sent."""
+    import uuid as _uuid
+    from .interop import render_message
+    c = core.db()
+    c.execute("""CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY,
+        patient_id TEXT, tenant_id TEXT, channel TEXT, template TEXT,
+        body TEXT, state TEXT, created REAL, updated REAL)""")
+    p = c.execute("SELECT tenant_id FROM patients WHERE id=?", (patient_id,)).fetchone()
+    if not p: raise ValueError("unknown patient")
+    if (p["tenant_id"] or "default") != tenant_id:
+        raise core.InputError("cross-tenant notification denied")
+    msg = render_message(template, channel=channel, **vars)
+    nid = _uuid.uuid4().hex[:12]; now = time.time()
+    c.execute("INSERT INTO notifications VALUES(?,?,?,?,?,?,?,?,?)",
+              (nid, patient_id, tenant_id, channel, template, msg["body"],
+               "queued_no_provider", now, now))
+    core.audit(c, "agent", "notification_queued", nid, template); c.commit()
+    return {"notification_id": nid, "state": "queued_no_provider",
+            "body": msg["body"],
+            "note": "no SMS/WhatsApp provider configured; not sent"}

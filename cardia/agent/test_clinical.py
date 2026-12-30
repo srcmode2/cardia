@@ -90,3 +90,8 @@ def test_audit_tenant_stamped(pid):
     c = core.db()
     rows = c.execute("SELECT tenant_id FROM audit WHERE entity=?", (r["recording_id"],)).fetchall()
     assert rows and all((x["tenant_id"] or "default") == "default" for x in rows)
+
+def test_notification_outbox_honest(pid):
+    n = clinical.queue_notification(pid, "result_ready", clinic="Clinic", ref="R1")
+    assert n["state"] == "queued_no_provider"
+    assert "afib" not in n["body"].lower()
