@@ -1241,3 +1241,20 @@ def test_log_redaction_bearer_colon_and_spoof():
     payload = json.loads(JsonFormatter().format(r))
     assert payload["level"] == "INFO" and payload["msg"] == "real msg"
     assert payload["correlation_id"] != "spoof" and payload["band"] == "high"
+
+def test_backup_refuses_sidecars_and_hardlink_alias(tmp_path):
+    """-wal/-shm/-journal are part of the live DB; a hardlink alias is
+    the live DB. Backup must refuse all, as InputError, never raw
+    sqlite errors or a sidecar overwrite."""
+    import os
+    from agent import backup, core
+    core.add_patient("Sidecar Probe", 70, consent_status="granted")
+    for sfx in ("-wal", "-shm", "-journal"):
+        with pytest.raises(core.InputError):
+            backup.backup(core.DB + sfx)
+    alias = tmp_path / "alias.db"
+    os.link(core.DB, alias)
+    with pytest.raises(core.InputError):
+        backup.backup(str(alias))
+    ok = backup.backup(str(tmp_path / "real-backup.db"))
+    assert ok["bytes"] > 0 and backup.verify_restore(ok["path"])["restorable"]

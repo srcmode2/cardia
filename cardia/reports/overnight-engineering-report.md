@@ -690,3 +690,25 @@ defence-in-depth, not a substitute for not logging PHI. Cardia logs
 must stay PHI/secret-free; no production log pipeline exists yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 3150 + backup sidecar/alias fail-safe; suite 215
+Fresh 3150: Normal 40 low/2 bord/0 high/8 unrd (n=50; other classes
+exhausted). Integrity 0, breaks 0.
+Adversarial probe backup found live-DB alias leak, fixed: backup()
+guarded only realpath equality, so dest=live.db-journal succeeded
+(writing a backup over the rollback-journal sidecar path),
+dest=-wal/-shm attempted the overwrite and leaked raw sqlite
+DatabaseError, and a hardlink alias of the live DB leaked raw
+OperationalError. Sidecars are part of the live database; overwriting
+them risks committed-transaction loss/corruption. Now -wal/-shm/
+-journal dests and samefile (hardlink) aliases refused as InputError,
+and backup-copy sqlite errors wrapped as InputError. Regression
+test added. Suite 215.
+Research check: SQLite WAL documentation/guidance - the -wal file
+holds committed transactions not yet checkpointed and is part of
+the database, -shm is its shared-memory index; online backup API
+(Connection.backup, already used) is the coherent-snapshot method,
+never file copies or sidecar manipulation. No production backup
+schedule/offsite copy exists yet - drill only.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

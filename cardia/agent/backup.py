@@ -6,8 +6,15 @@ from . import core
 def backup(dest):
     if not isinstance(dest, str) or not dest or os.path.isdir(dest):
         raise core.InputError("backup destination must be a file path")
-    # realpath: a symlink to the live DB must not bypass the guard
-    if os.path.realpath(dest) == os.path.realpath(core.DB):
+    # realpath: a symlink to the live DB must not bypass the guard;
+    # samefile: nor a hardlink alias; sidecars (-wal/-shm/-journal)
+    # are part of the live database and must never be overwritten
+    live = os.path.realpath(core.DB)
+    if os.path.realpath(dest) in (live, live + "-wal", live + "-shm",
+                                  live + "-journal"):
+        raise core.InputError("backup destination must not be the live database")
+    if os.path.exists(dest) and os.path.exists(core.DB) \
+            and os.path.samefile(dest, core.DB):
         raise core.InputError("backup destination must not be the live database")
     parent = os.path.dirname(os.path.abspath(dest))
     if not os.path.isdir(parent):
@@ -17,9 +24,13 @@ def backup(dest):
         dst = sqlite3.connect(dest)
     except sqlite3.Error as e:
         raise core.InputError(f"backup destination not writable: {e}")
-    with dst:
-        src.backup(dst)
-    dst.close(); src.close()
+    try:
+        with dst:
+            src.backup(dst)
+    except sqlite3.Error as e:
+        raise core.InputError(f"backup failed: {e}")
+    finally:
+        dst.close(); src.close()
     return {"path": dest, "bytes": os.path.getsize(dest),
             "sha256": hashlib.sha256(open(dest, "rb").read()).hexdigest()}
 
