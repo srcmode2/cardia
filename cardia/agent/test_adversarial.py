@@ -565,3 +565,21 @@ def test_backup_refuses_live_db_and_notify_limit_clamped():
         backup.backup(core.DB)
     out = notify.dispatch_outbox(limit=-1)
     assert out["sent"] == [] or isinstance(out["sent"], list)
+
+def test_unmatched_route_fail_closed():
+    import subprocess, sys, textwrap
+    code = textwrap.dedent("""
+        import os, tempfile
+        os.environ["CARDIA_DB"] = tempfile.mktemp(suffix=".db")
+        os.environ["CARDIA_API_KEYS"] = "rk:readonly:r:default"
+        from fastapi.testclient import TestClient
+        from agent.api import app
+        c = TestClient(app, raise_server_exceptions=False)
+        assert c.get("/nonexistent", headers={"X-API-Key": "rk"}).status_code == 403
+        assert c.delete("/queue", headers={"X-API-Key": "rk"}).status_code == 403
+        assert c.get("/health").status_code == 200
+        print("ok")
+    """)
+    import subprocess, sys
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-500:]

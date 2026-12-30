@@ -95,14 +95,21 @@ async def _guard(request: Request, call_next):
         if len(dq) >= 240:
             return JSONResponse(status_code=429, content={"detail": "rate limit 240/min"})
         dq.append(now)
+        matched = False
         for method, prefix, roles in ROUTE_ROLES:
             match = (request.url.path.endswith("/decision") if prefix == "/decision"
                      else prefix in request.url.path and not request.url.path.endswith("/decision"))
             if request.method == method and match:
+                matched = True
                 if role not in roles:
                     return JSONResponse(status_code=403,
                         content={"detail": f"role {role} cannot {method} {request.url.path}"})
                 break
+        if not matched:
+            # fail closed: a route with no declared roles is not open
+            # to every authenticated key by default
+            return JSONResponse(status_code=403,
+                content={"detail": "route has no declared roles"})
     return await call_next(request)
 
 class Patient(BaseModel):

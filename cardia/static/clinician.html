@@ -20,20 +20,21 @@ input{padding:10px;font-size:15px;width:280px}
 <div id="queue"></div>
 <script>
 const H=()=>({'X-API-Key':document.getElementById('key').value});
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function loadQueue(){
   const r=await fetch('/queue',{headers:H()}); const d=await r.json();
   const q=document.getElementById('queue'); q.innerHTML='';
   if(!d.queue||!d.queue.length){q.textContent='Queue empty.';return;}
   for(const t of d.queue){
     const div=document.createElement('div'); div.className='task';
-    div.innerHTML=`<div class="meta"><span class="band-${t.band||''}">${t.band||''}</span>
-      ${t.kind} · priority ${Number(t.priority).toFixed(1)} · due ${new Date(t.due*1000).toLocaleString()}
-      <br>${t.patient_name||''} · score ${t.afib_score??'—'}<br><small>${t.model_version||'model unknown (pre-registry)'} · protocol ${t.protocol_version||'unknown'} · ${t.environment||'clinical'} · lead ${t.lead_config||'unknown'}</small>${t.ectopy_pattern_observed?'<br><strong>Ectopy pattern observed</strong> — descriptive flag, frequent ectopy mimics AFib; clinician interpretation required':''}<br>${t.detail||''}</div>
-      <canvas id="cv-${t.recording_id}"></canvas><div class="meta" id="wm-${t.recording_id}"></div>
-      <button onclick="trace('${t.recording_id}')">View waveform</button>
-      <button onclick="decide('${t.recording_id}','afib_confirmed')">Confirm AFib</button>
-      <button class="alt" onclick="decide('${t.recording_id}','not_afib')">Not AFib</button>
-      <button class="alt" onclick="decide('${t.recording_id}','inconclusive')">Inconclusive</button>`;
+    div.innerHTML=`<div class="meta"><span class="band-${esc(t.band)}">${esc(t.band)}</span>
+      ${esc(t.kind)} · priority ${Number(t.priority).toFixed(1)} · due ${new Date(t.due*1000).toLocaleString()}
+      <br>${esc(t.patient_name)} · score ${t.afib_score??'—'}<br><small>${esc(t.model_version||'model unknown (pre-registry)')} · protocol ${esc(t.protocol_version||'unknown')} · ${esc(t.environment||'clinical')} · lead ${esc(t.lead_config||'unknown')}</small>${t.ectopy_pattern_observed?'<br><strong>Ectopy pattern observed</strong> — descriptive flag, frequent ectopy mimics AFib; clinician interpretation required':''}<br>${esc(t.detail)}</div>
+      <canvas id="cv-${esc(t.recording_id)}"></canvas><div class="meta" id="wm-${esc(t.recording_id)}"></div>
+      <button onclick="trace('${esc(t.recording_id)}')">View waveform</button>
+      <button onclick="decide('${esc(t.recording_id)}','afib_confirmed')">Confirm AFib</button>
+      <button class="alt" onclick="decide('${esc(t.recording_id)}','not_afib')">Not AFib</button>
+      <button class="alt" onclick="decide('${esc(t.recording_id)}','inconclusive')">Inconclusive</button>`;
     q.appendChild(div);
   }
 }

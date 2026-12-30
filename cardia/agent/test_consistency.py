@@ -73,3 +73,9 @@ def test_afdb_numbers_agree_with_denominators():
 def test_protocol_version_consistent():
     assert DEFAULT_PROTOCOL["version"] == PROTOCOL_VERSION == "0.1-draft"
     assert "protocol v0.1-draft" in read("agent/reasoning.py")
+
+def test_clinician_ui_escapes_queue_fields():
+    html = open("static/clinician.html").read()
+    assert "const esc=" in html
+    for field in ("patient_name", "detail", "band", "kind", "recording_id"):
+        assert f"${{t.{field}" not in html, f"unescaped {field} in clinician UI"

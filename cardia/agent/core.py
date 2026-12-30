@@ -87,7 +87,10 @@ def db():
                             ("audit", "prev_hash", "TEXT"),
                             ("audit", "entry_hash", "TEXT")]:
         if col not in cols[table]:
-            c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+            try:  # concurrent fresh-DB connections race migrations
+                c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+            except Exception as e:
+                if "duplicate column" not in str(e): raise
     if not c.execute("SELECT 1 FROM schema_migrations WHERE version=2").fetchone():
         c.execute("INSERT OR IGNORE INTO schema_migrations VALUES(2,?)", (time.time(),))
     # Referential integrity: SQLite cannot ALTER-add FKs to existing tables,

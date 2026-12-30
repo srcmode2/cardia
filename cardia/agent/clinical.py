@@ -539,7 +539,10 @@ def notification_failed(notification_id, error, actor="system"):
         body TEXT, state TEXT, created REAL, updated REAL)""")
     cols = {r[1] for r in c.execute("PRAGMA table_info(notifications)")}
     if "attempts" not in cols:
-        c.execute("ALTER TABLE notifications ADD COLUMN attempts INT DEFAULT 0")
+        try:
+            c.execute("ALTER TABLE notifications ADD COLUMN attempts INT DEFAULT 0")
+        except Exception as e:
+            if "duplicate column" not in str(e): raise
     c.commit(); c.execute("BEGIN IMMEDIATE")
     n = c.execute("SELECT * FROM notifications WHERE id=?", (notification_id,)).fetchone()
     if not n:

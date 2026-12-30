@@ -27,7 +27,10 @@ def _ensure(c):
     for col, typ in (("attempts", "INT DEFAULT 0"), ("provider_message_id", "TEXT"),
                      ("last_error", "TEXT")):
         if col not in cols:
-            c.execute(f"ALTER TABLE notifications ADD COLUMN {col} {typ}")
+            try:
+                c.execute(f"ALTER TABLE notifications ADD COLUMN {col} {typ}")
+            except Exception as e:
+                if "duplicate column" not in str(e): raise
 
 def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
     """Send queued notifications through registered providers only.

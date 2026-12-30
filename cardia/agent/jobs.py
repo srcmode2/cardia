@@ -17,7 +17,10 @@ def _ensure(c):
     cols = {r[1] for r in c.execute("PRAGMA table_info(jobs)")}
     for col in ("tenant_id", "idempotency_key"):
         if col not in cols:
-            c.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT")
+            try:
+                c.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT")
+            except Exception as e:
+                if "duplicate column" not in str(e): raise
     # backfill tenant/key for rows written before these columns existed
     for r in c.execute("SELECT id, payload FROM jobs WHERE tenant_id IS NULL").fetchall():
         try:
