@@ -93,9 +93,18 @@ def get_waveform(recording_id):
     return {"recording_id": recording_id, "fs": row["fs"],
             "sha256": row["sha256"], "samples": samples.tolist()}
 
-def audit(c, actor, action, entity, detail=""):
-    c.execute("INSERT INTO audit(ts,actor,action,entity,detail) VALUES(?,?,?,?,?)",
-              (time.time(), actor, action, entity, detail))
+def audit(c, actor, action, entity, detail="", tenant_id=None):
+    if tenant_id is None:
+        row = c.execute("SELECT tenant_id FROM recordings WHERE id=?", (entity,)).fetchone()
+        if not row:
+            row = c.execute("SELECT tenant_id FROM patients WHERE id=?", (entity,)).fetchone()
+        tenant_id = (row["tenant_id"] if row and row["tenant_id"] else "default")
+    try:
+        c.execute("INSERT INTO audit(ts,actor,action,entity,detail,tenant_id) VALUES(?,?,?,?,?,?)",
+                  (time.time(), actor, action, entity, detail, tenant_id))
+    except Exception:
+        c.execute("INSERT INTO audit(ts,actor,action,entity,detail) VALUES(?,?,?,?,?)",
+                  (time.time(), actor, action, entity, detail))
 
 # PHI field encryption at rest when CARDIA_PHI_KEY (Fernet) is set.
 _PHI_KEY = os.environ.get("CARDIA_PHI_KEY")

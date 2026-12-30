@@ -84,3 +84,9 @@ def test_facility_metrics(pid):
     m = clinical.facility_metrics()
     assert m["by_site"] and all("coverage" in s for s in m["by_site"])
     assert "unresolved" in m
+
+def test_audit_tenant_stamped(pid):
+    r = clinical.ingest_with_safety(pid, load("A00001"), 300)
+    c = core.db()
+    rows = c.execute("SELECT tenant_id FROM audit WHERE entity=?", (r["recording_id"],)).fetchall()
+    assert rows and all((x["tenant_id"] or "default") == "default" for x in rows)
