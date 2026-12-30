@@ -413,3 +413,32 @@ def queue_notification(patient_id, template, channel="sms", tenant_id="default",
     return {"notification_id": nid, "state": "queued_no_provider",
             "body": msg["body"],
             "note": "no SMS/WhatsApp provider configured; not sent"}
+
+def classify_acquisition(samples, fs, band=None):
+    """Distinct failure conditions, distinct workflow responses.
+    unsupported_format / incomplete / unreadable / ambiguous / valid."""
+    import numpy as _np
+    if not isinstance(fs, (int, float)) or not (50 <= fs <= 2000):
+        return {"class": "unsupported_format", "action": "reject: unsupported sampling rate",
+                "score_allowed": False}
+    x = _np.asarray(samples, dtype=float)
+    if x.ndim != 1:
+        return {"class": "unsupported_format", "action": "reject: not single-lead 1-D",
+                "score_allowed": False}
+    if len(x) < fs * 5:
+        return {"class": "incomplete", "action": "re-record: under 5 seconds",
+                "score_allowed": False}
+    if not _np.all(_np.isfinite(x)) or _np.std(x) == 0:
+        return {"class": "unreadable", "action": "re-record: flat or non-finite signal",
+                "score_allowed": False}
+    clipping = float(_np.mean(_np.abs(x) >= 0.999 * _np.max(_np.abs(x)))) if len(x) else 0
+    meta = {"fs": fs, "duration_s": round(len(x)/fs, 1), "clipping_frac": round(clipping, 4),
+            "validated_fs_envelope": 200 <= fs <= 500}
+    if band == "unreadable":
+        return {"class": "unreadable", "action": "re-record: quality gate rejected",
+                "score_allowed": False, **meta}
+    if band == "borderline":
+        return {"class": "ambiguous", "action": "clinician review + repeat protocol",
+                "score_allowed": True, **meta}
+    return {"class": "valid", "action": "screening band applies",
+            "score_allowed": True, **meta}

@@ -95,3 +95,10 @@ def test_notification_outbox_honest(pid):
     n = clinical.queue_notification(pid, "result_ready", clinic="Clinic", ref="R1")
     assert n["state"] == "queued_no_provider"
     assert "afib" not in n["body"].lower()
+
+def test_acquisition_taxonomy():
+    assert clinical.classify_acquisition([0.1]*100, 300)["class"] == "incomplete"
+    assert clinical.classify_acquisition([[0.1, 0.2]]*3000, 300)["class"] == "unsupported_format"
+    assert clinical.classify_acquisition([0.0]*9000, 300)["class"] == "unreadable"
+    assert clinical.classify_acquisition(load("A00001"), 300, "borderline")["class"] == "ambiguous"
+    assert clinical.classify_acquisition(load("A00001"), 300, "low")["score_allowed"] is True
