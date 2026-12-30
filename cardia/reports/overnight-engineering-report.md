@@ -248,3 +248,7 @@ Normal 45 low/5 unreadable/0 high; AFib 44 high/1 borderline/5 unreadable/0 miss
 Other 32 low/4 borderline/5 high/9 unreadable. Integrity 0, audit breaks 0.
 Bug fixed: queue_notification accepted unknown/withdrawn consent; now requires
 granted, dispatch rechecks consent and cancels. Regression test added.
+
+## Fresh offset 550 + deletion aftermath
+Fresh CinC offset 550/class n=150 (noisy exhausted): Normal 45 low/5 unreadable/0 high; AFib 44 high/1 borderline/5 unreadable/0 missed low; Other 32 low/4 borderline/5 high/9 unreadable. Integrity 0, audit breaks 0.
+Adversarial: ack roles held (ingest/readonly 403, clinician 200, unknown 404); deletion aftermath clean except double-delete re-ran + audit spam — fixed, already-deleted raises. Suite 174 (parallel lanes included).

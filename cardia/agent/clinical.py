@@ -249,8 +249,11 @@ def delete_patient_data(patient_id, actor, legal_hold=False):
     if legal_hold:
         raise core.InputError("legal hold: deletion blocked")
     c = core.db(); c.execute("BEGIN IMMEDIATE")
-    if not c.execute("SELECT 1 FROM patients WHERE id=?", (patient_id,)).fetchone():
+    prow = c.execute("SELECT name FROM patients WHERE id=?", (patient_id,)).fetchone()
+    if not prow:
         c.rollback(); raise ValueError("unknown patient")
+    if prow["name"] == "[deleted]":
+        c.rollback(); raise core.InputError("patient data already deleted")
     recs = [r["id"] for r in c.execute(
         "SELECT id FROM recordings WHERE patient_id=?", (patient_id,))]
     for rid in recs:

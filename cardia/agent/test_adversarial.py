@@ -812,6 +812,7 @@ def test_audit_tenant_stamped_for_task_referral_notification():
     clinical.referral_transition(ref["referral_id"], "sent", "dr-a",
                                  tenant_id="clinicA")
     n = clinical.queue_notification(pid, "appointment_reminder",
+                                    tenant_id="clinicA",
                                     when="tomorrow", clinic="Clinic")
     c = core.db()
     for entity in (tid, ref["referral_id"], n["notification_id"]):
@@ -821,6 +822,26 @@ def test_audit_tenant_stamped_for_task_referral_notification():
     export_a = {row["entity"] for row in clinical.audit_export("clinicA")}
     export_d = {row["entity"] for row in clinical.audit_export("default")}
     assert tid in export_a and tid not in export_d
+    # ingest-time rows too: recording tenant stamped at insert, not patched
+    assert r["recording_id"] in export_a and r["recording_id"] not in export_d
+    assert {row[0] for row in c.execute(
+        "SELECT tenant_id FROM audit WHERE entity=?",
+        (r["recording_id"],))} == {"clinicA"}
     # export itself is audited under the exporting tenant, not default
     rows = c.execute("SELECT tenant_id FROM audit WHERE action='audit_export'").fetchall()
     assert {row[0] for row in rows} == {"clinicA", "default"}
+
+def test_deletion_aftermath_no_resurrection():
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    tid = core.queue()[0]["id"]
+    clinical.acknowledge_task(tid, "dr-a")
+    clinical.delete_patient_data(pid, "admin")
+    assert core.queue() == []
+    assert clinical.patient_timeline(pid)["events"] == []
+    with pytest.raises(ValueError):
+        core.get_waveform(r["recording_id"])
+    with pytest.raises(ValueError):
+        clinical.acknowledge_task(tid, "dr-a")
+    with pytest.raises(core.InputError):
+        clinical.delete_patient_data(pid, "admin")

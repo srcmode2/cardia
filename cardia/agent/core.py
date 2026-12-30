@@ -476,10 +476,11 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
                "lead_validation": {"status": lead_status, "note": lead_note},
                "validation_report": "docs/model-card-and-validation-report.md",
                "safety_flags": []}
-        c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version,lead_config) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version,lead_config,tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (rid, patient_id, source, fs, len(samples), None, None,
                    "held", None, "on_hold_governance", json.dumps(res), now, now,
-                   environment, MODEL_VERSION, PROTOCOL_VERSION, lead))
+                   environment, MODEL_VERSION, PROTOCOL_VERSION, lead,
+                   patient["tenant_id"] or "default"))
         raw = np.asarray(samples, dtype=np.float32).tobytes()
         c.execute("INSERT INTO waveforms(recording_id,fs,sha256,compressed) VALUES(?,?,?,?)",
                   (rid, fs, hashlib.sha256(raw).hexdigest(), zlib.compress(raw, 6)))
@@ -515,10 +516,14 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
              "borderline": "awaiting_clinician", "high": "awaiting_clinician"}[res["band"]]
     if safety and state == "closed_routine":
         state = "awaiting_clinician"
-    c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version,lead_config) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    # Tenant stamped at insert from the patient: patching it later
+    # (clinical layer) left recording_ingested/task_created audit
+    # rows stamped 'default' and leaking across tenants.
+    c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version,lead_config,tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (rid, patient_id, source, fs, len(samples), res["quality_score"],
                res.get("afib_score"), res["band"], res.get("heart_rate_bpm"),
-               state, json.dumps(res), now, now, environment, MODEL_VERSION, PROTOCOL_VERSION, lead))
+               state, json.dumps(res), now, now, environment, MODEL_VERSION, PROTOCOL_VERSION, lead,
+               patient["tenant_id"] or "default"))
     raw = np.asarray(samples, dtype=np.float32).tobytes()
     c.execute("INSERT INTO waveforms(recording_id,fs,sha256,compressed) VALUES(?,?,?,?)",
               (rid, fs, hashlib.sha256(raw).hexdigest(), zlib.compress(raw, 6)))
