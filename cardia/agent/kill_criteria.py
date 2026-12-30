@@ -10,6 +10,8 @@ CRITERIA = {
 def evaluate(metrics):
     """metrics: dict of measured values or None. Returns per-criterion
     PASS/FAIL/UNKNOWN + overall. UNKNOWN never counts as pass."""
+    if not isinstance(metrics, dict):
+        metrics = {}  # invalid evidence container: all UNKNOWN, never pass
     checks = []
     def chk(name, val, ok, hi=1.0):
         # Out-of-range / non-finite / bool metrics are invalid evidence:

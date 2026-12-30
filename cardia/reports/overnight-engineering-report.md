@@ -422,3 +422,23 @@ now includes lead_config; regression test added. Suite 198.
 Fresh offset 1550: Normal 39 low/2 bord/2 high/7 unrd, Other 36/0/
 9 high/5. Integrity 0, audit breaks 0. Core ingest idempotency hash
 verified to include fs+environment+lead.
+
+## Batch fresh 1600/1650 + type-leak fixes; suite 199
+Fresh offset 1600: Normal 38 low/2 bord/2 high/8 unrd, Other 26/5/
+17 high/2 (other-rhythm FP cluster, dominant error, threshold NOT
+raised). 1650: Normal 36/2/1/11, Other 33/2/6 high/9. Integrity 0,
+audit breaks 0 both.
+Adversarial probe found type leaks: kill_criteria.evaluate(non-dict)
+crashed AttributeError (now all-UNKNOWN, never pass), backup to
+nonexistent dir / verify_restore on non-sqlite crashed sqlite errors
+(now InputError / restorable=False), notify dispatch limit str
+ValueError + register_provider non-str channel (now InputError),
+offline_envelope device_id=None accepted (now required non-empty).
+Regression test added. Suite 199.
+Research check: SAFER recruitment/screening complete, follow-up
+finishes 2027, no stroke verdict yet (Thromb Haemost 2026 programme
+paper). Kenya DHA certification mandatory under HIM Reg 37, SHA
+portal migration deadlines late 2026 (secondary vendor sources,
+confirm with DHA); targeted clinician-supervised framing and
+certification-before-pilot stance unchanged. Locked thresholds
+untouched, real data only.

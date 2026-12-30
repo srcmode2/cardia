@@ -997,3 +997,23 @@ def test_consent_actor_attributed_and_roles(monkeypatch):
         assert c.get(path, headers=H("ki")).status_code == 403
     assert c.request("DELETE", "/queue", headers=H("ka")).status_code == 403
     assert c.get("/queue?limit=abc", headers=H("kc")).status_code == 422
+
+def test_type_leaks_kill_backup_notify_envelope(tmp_path):
+    """Non-dict metrics, bad backup paths, non-sqlite restore, bad notify
+    limit/channel, missing device_id: clean errors/UNKNOWN, never crashes
+    or silent passes."""
+    from agent import kill_criteria, backup, notify, jobs, core
+    import pytest as _pt
+    for bad in ("x", [1], None, 42):
+        r = kill_criteria.evaluate(bad)
+        assert r["verdict"] == "INSUFFICIENT EVIDENCE" and r["fails"] == 0
+    with _pt.raises(core.InputError):
+        backup.backup(str(tmp_path / "nope" / "b.db"))
+    junk = tmp_path / "junk.db"; junk.write_text("not sqlite")
+    assert backup.verify_restore(str(junk))["restorable"] is False
+    with _pt.raises(core.InputError):
+        notify.dispatch_outbox(limit="x")
+    with _pt.raises(core.InputError):
+        notify.register_provider(123, object())
+    with _pt.raises(core.InputError):
+        jobs.offline_envelope("p", [0.1] * 3000, 300, None)

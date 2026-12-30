@@ -9,8 +9,14 @@ def backup(dest):
     # realpath: a symlink to the live DB must not bypass the guard
     if os.path.realpath(dest) == os.path.realpath(core.DB):
         raise core.InputError("backup destination must not be the live database")
+    parent = os.path.dirname(os.path.abspath(dest))
+    if not os.path.isdir(parent):
+        raise core.InputError("backup destination directory does not exist")
     src = core.db()
-    dst = sqlite3.connect(dest)
+    try:
+        dst = sqlite3.connect(dest)
+    except sqlite3.Error as e:
+        raise core.InputError(f"backup destination not writable: {e}")
     with dst:
         src.backup(dst)
     dst.close(); src.close()
@@ -23,7 +29,11 @@ def verify_restore(path):
         raise core.InputError(f"backup not found: {path}")
     c = sqlite3.connect(f"file:{quote(os.path.abspath(path))}?mode=ro", uri=True)
     try:
-        ok = c.execute("PRAGMA integrity_check").fetchone()[0]
+        try:
+            ok = c.execute("PRAGMA integrity_check").fetchone()[0]
+        except sqlite3.DatabaseError:
+            return {"integrity_check": "not_a_database", "counts": {},
+                    "restorable": False}
         tables = {r[0] for r in c.execute(
             "SELECT name FROM sqlite_master WHERE type='table'")}
         counts = {t: (c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]

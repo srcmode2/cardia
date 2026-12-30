@@ -145,6 +145,8 @@ def run_worker_once():
 def offline_envelope(patient_id, samples, fs, device_id, symptoms=None,
                      lead_config=None):
     core.clean_text(device_id, "device_id", 128)
+    if not isinstance(device_id, str) or not device_id:
+        raise core.InputError("device_id must be a non-empty string")
     # symptoms/lead captured offline must survive sync: urgent symptoms
     # recorded on device cannot be dropped by the envelope format.
     body = json.dumps({"patient_id": patient_id, "samples": samples, "fs": fs,

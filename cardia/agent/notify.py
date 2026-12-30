@@ -12,6 +12,9 @@ from . import core
 _PROVIDERS = {}
 
 def register_provider(channel, provider):
+    core.clean_text(channel, "channel", 32)
+    if not isinstance(channel, str) or not channel:
+        raise core.InputError("channel must be a non-empty string")
     if not callable(getattr(provider, "send", None)):
         raise core.InputError("provider must expose send(channel, destination, body)")
     _PROVIDERS[channel] = provider
@@ -44,7 +47,9 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
                  WHERE tenant_id=? AND state='sending' AND updated<?""",
               (tenant_id, time.time()-600))
     c.commit()
-    limit = max(1, min(int(limit), 500))
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        raise core.InputError("limit must be an integer")
+    limit = max(1, min(limit, 500))
     # consent rechecked at dispatch: withdrawal after queueing must
     # never send, even if cancellation raced the dispatcher
     c.execute("""UPDATE notifications SET state='cancelled_consent'
