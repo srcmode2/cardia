@@ -26,9 +26,16 @@ def redact(value, key=""):
         return {k: redact(v, k) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [redact(v) for v in value]
+    if isinstance(value, (bytes, bytearray)):
+        return "[REDACTED-BYTES]"  # never log raw payloads/waveforms
     if isinstance(value, str):
-        value = re.sub(r"(?i)\b(api[_-]?key|key|token|password|secret)\s*=\s*\S+",
-                       r"\1=[REDACTED]", value)
+        # key=value, key: value, "key": "value", Authorization: Bearer x
+        value = re.sub(r"(?i)\b(bearer)\s+\S+", r"\1 [REDACTED]", value)
+        value = re.sub(
+            r"(?i)\b(api[_-]?key|x-api-key|key|token|password|secret|"
+            r"authorization|patient[_ ]?name|phone|email)"
+            r"(\s*[\"']?\s*[:=]\s*[\"']?)\S+",
+            r"\1\2[REDACTED]", value)
         value = _EMAIL.sub("[REDACTED-EMAIL]", value)
         value = _PHONE.sub("[REDACTED-PHONE]", value)
         value = _LONG_DIGITS.sub("[REDACTED-ID]", value)
@@ -45,6 +52,8 @@ class JsonFormatter(logging.Formatter):
             "correlation_id": correlation_id.get(),
         }
         for k, v in getattr(record, "extra_fields", {}).items():
+            if k in payload or k == "exc":
+                continue  # extra fields must not spoof level/msg/correlation
             payload[k] = redact(v, k)
         if record.exc_info:
             payload["exc"] = redact(self.formatException(record.exc_info))
@@ -63,7 +72,9 @@ def get_logger(name):
 
 async def correlation_middleware(request, call_next):
     """FastAPI/Starlette middleware: honour inbound X-Correlation-ID or mint one."""
-    cid = request.headers.get("x-correlation-id") or uuid.uuid4().hex[:16]
+    cid = request.headers.get("x-correlation-id") or ""
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", cid):
+        cid = uuid.uuid4().hex[:16]  # never echo unsanitised header (CRLF)
     token = correlation_id.set(cid)
     try:
         response = await call_next(request)

@@ -669,3 +669,24 @@ auto-retraining or threshold change; no live labelled outcome feed
 exists yet - not clinical validation.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 3100 + log-redaction fail-safe; suite 214
+Fresh 3100: Normal 45 low/0 bord/0 high/5 unrd (n=50; other classes
+exhausted). Integrity 0, breaks 0.
+Adversarial probe structured logging found secret/PHI leak, fixed:
+redact() only caught key=value, so "Authorization: Bearer ...",
+"password: ...", "api_key: ...", X-API-Key and patient_name= passed
+through unredacted into JSON logs; raw bytes passed through too.
+Now Bearer and key[:=] (incl. quoted JSON) forms redacted, bytes
+never logged. JsonFormatter extra_fields could spoof level/msg/
+correlation_id; reserved keys now ignored. Correlation middleware
+echoed unsanitised inbound header; now [A-Za-z0-9-]{1,64} or minted.
+Regression test added. Suite 214.
+Research check: OWASP Logging Cheat Sheet data-to-exclude (access
+tokens, passwords, session IDs, sensitive personal data) and CWE-532
+sensitive information in log files: redact centrally at the logger by
+field name and pattern, test with known values; pattern redaction is
+defence-in-depth, not a substitute for not logging PHI. Cardia logs
+must stay PHI/secret-free; no production log pipeline exists yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

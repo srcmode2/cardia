@@ -1224,3 +1224,20 @@ def test_reasoning_unknown_band_never_regular():
     d = differential({"rr_cv": float("inf"), "heart_rate_bpm": float("inf")}, "high")
     assert all("inf" not in e for c in d for e in c["evidence"])
     assert rhythm_flags({"rr_cv": float("inf"), "rr_autocorr1": 0}, "high") == []
+
+def test_log_redaction_bearer_colon_and_spoof():
+    import json, logging
+    from agent.logging_setup import redact, JsonFormatter
+    for s in ("Authorization: Bearer abc123xyz", "password: hunter2",
+              "api_key: abc123", "X-API-Key: abc123",
+              'patient_name=JaneDoe', '"token": "abc123"'):
+        out = redact(s)
+        assert "abc123" not in out and "hunter2" not in out, (s, out)
+        assert "JaneDoe" not in out, (s, out)
+    assert redact(b"phone +254700000000") == "[REDACTED-BYTES]"
+    r = logging.LogRecord("x", logging.INFO, "p", 1, "real msg", (), None)
+    r.extra_fields = {"level": "CRITICAL", "msg": "fake",
+                      "correlation_id": "spoof", "band": "high"}
+    payload = json.loads(JsonFormatter().format(r))
+    assert payload["level"] == "INFO" and payload["msg"] == "real msg"
+    assert payload["correlation_id"] != "spoof" and payload["band"] == "high"
