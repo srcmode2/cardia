@@ -275,3 +275,4 @@ enqueue tenant/key validated. Locked thresholds untouched, real data only.
 Offset 600 (n=150): N 37 low/10 unreadable/2 borderline/1 high; A 41 high/8 unreadable/1 borderline/0 missed low; O 32 low/5 high/5 borderline/8 unreadable. Integrity 0, audit breaks 0.
 Offset 650 (n=150): N 41 low/7 unreadable/2 high; A 42 high/8 unreadable/0 missed; O 33 low/5 borderline/4 high/8 unreadable. Integrity 0, audit breaks 0. Noisy exhausted.
 Boundaries held: fs 199/501 unreadable unscored, 200/500 scored; age 17 blocked, 18 scored; double release-hold and double reopen rejected; delete aftermath referral/waveform/provenance/decision all unknown, timeline empty, queue clean. Locked as regression test. Suite 177 passed.
+Offset 700 (n=138, AFib exhausted at 38): N 44 low/1 high/3 unreadable/2 borderline; A 32 high/6 unreadable/0 missed; O 35 low/3 unreadable/4 high/8 borderline. Integrity 0, audit breaks 0.
