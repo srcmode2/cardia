@@ -52,6 +52,17 @@ def verify(tenant_id="default"):
     if research_tasks:
         issues.append({"check": "research_in_clinical_queue", "count": research_tasks,
                        "severity": "critical: environment separation breach"})
+    for tbl, col, ref in (("recordings", "patient_id", "patients"),
+                          ("tasks", "patient_id", "patients"),
+                          ("outcomes", "recording_id", "recordings"),
+                          ("outcome_history", "recording_id", "recordings"),
+                          ("waveforms", "recording_id", "recordings"),
+                          ("inference_provenance", "recording_id", "recordings")):
+        n = c.execute(f"""SELECT COUNT(*) n FROM {tbl} x LEFT JOIN {ref} y
+            ON y.id=x.{col} WHERE x.{col} IS NOT NULL AND y.id IS NULL""").fetchone()["n"]
+        if n:
+            issues.append({"check": f"orphan_{tbl}_{col}", "count": n,
+                           "severity": "referential integrity breach (pre-trigger rows)"})
     return {"tenant": tenant_id, "recordings": len(recs),
             "provenance_coverage": (round(1-len(missing_prov)/len(recs), 3)
                                     if recs else None),

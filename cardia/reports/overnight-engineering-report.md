@@ -80,3 +80,25 @@ this subagent run reports batches to parent for relay.
 - Stats clinical-only tenant-scoped (de02102); backup/restore drill (34d7177).
 - Referral wording as clinician considerations (444f137).
 Register counts unchanged 30/17/3 honest; PARTIALs need external inputs.
+
+## Continuation batches (78 tests)
+- Stats/programme/facility fully tenant + clinical-environment scoped;
+  research records cannot inflate programme numbers.
+- Duplicate candidates via keyed phone hash (HMAC when key configured);
+  cleared on patient deletion. Plain SHA-256 fallback is enumerable -
+  set CARDIA_PHONE_HASH_KEY in production.
+- Referential integrity enforced by triggers (SQLite cannot ALTER-add
+  FKs); deletion cascade leaves no orphans. Postgres schema carries
+  real FKs/RLS, still not executed (no Postgres server).
+- Notification provider abstraction: dispatch only through a registered
+  real provider, retry-bounded, honest queued_no_provider otherwise.
+  No provider configured in this environment; nothing fake-sent.
+- Waveform viewer: peak-preserving min-max render, 1s grid, sha256,
+  uncalibrated-units honesty.
+- Resona repo sync verified; Python/browser ratio thresholds 1.3/1.75
+  consistency-tested.
+- Audit export tenant isolation via write-time tenant stamp.
+Honest limits unchanged: app-level tenant isolation, Docker/CI and
+Postgres not executed, Apple/Kardia/DICOM BLOCKED, prospective
+validation + clinical owner + PPB/DHA/DPIA required. Not clinical
+validation. Locked thresholds untouched, clinician-supervised only.
