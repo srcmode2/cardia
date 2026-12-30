@@ -73,6 +73,8 @@ def differential(rhy, band):
            [{"condition": "no rhythm abnormality pattern", "evidence_strength": 0,
              "evidence": [f"RR CV {cv:.3f}", f"heart rate {hr:.0f} bpm"]}]
 
+from .protocol import rhythm_flags
+
 def reason(patient, analysis, rhy):
     """Full case reasoning: what, why, how sure, what next, what could fool us."""
     band = analysis["band"]
@@ -83,6 +85,7 @@ def reason(patient, analysis, rhy):
         r = patient.get("risk")
         risk = json.loads(r) if isinstance(r, str) else (r or {})
     out = {"band": band, "differential": differential(rhy, band) if rhy else [],
+           "rhythm_flags": rhythm_flags(rhy, band) if rhy else [],
            "differential_note": ("unvalidated heuristic ranking from measured pattern; "
                "also consider atrial flutter with variable conduction, multifocal atrial "
                "tachycardia, SVT with aberrancy, ventricular/paced rhythms, AV block, "

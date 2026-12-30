@@ -40,3 +40,9 @@ applicability + DPIA required before facility pilot. See docs/kenya-regulatory-r
 3. Durable async ingest queue
 4. Real Apple/Kardia/DICOM samples -> parsers
 5. Clinical owner + prospective pilot protocol approval
+
+## External review incorporated 2026-12-31
+Clinician-supervised platform framing accepted. Added: protocol engine
+(draft, needs named clinical owner), rhythm-characteristic descriptive
+flags layer, task acknowledgement. Kenya Core FHIR profiles prioritised
+over vendor parsers. Success metric = whole pathway, not detection.

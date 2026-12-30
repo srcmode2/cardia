@@ -199,3 +199,11 @@ def delete_patient_data(patient_id, actor, legal_hold=False):
     core.audit(c, actor, "patient_data_deleted", patient_id, f"{len(recs)} recordings")
     c.commit()
     return {"patient_id": patient_id, "recordings_deleted": len(recs)}
+
+def acknowledge_task(task_id, actor):
+    """Task acknowledgement: urgent work is not handled by notification alone."""
+    c = core.db()
+    t = c.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
+    if not t: raise ValueError("unknown task")
+    core.audit(c, actor, "task_acknowledged", task_id, t["kind"]); c.commit()
+    return {"task_id": task_id, "acknowledged_by": actor, "kind": t["kind"]}
