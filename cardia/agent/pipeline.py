@@ -40,12 +40,17 @@ def referral_letter(patient, recording_detail, outcome_label="afib_confirmed"):
         f"RR-CV={recording_detail.get('rr_cv')}",
         f"Clinician confirmation: {outcome_label}",
         f"Assessment: {r.get('assessment','')}",
-        f"CHA2DS2-VASc (recorded factors): {sr.get('score')} "
-        f"{'; '.join(sr.get('components', []))}",
+        (f"CHA2DS2-VA (ESC 2024, provisional): {sr.get('score')} "
+         f"{'; '.join(sr.get('components', []))}"
+         if sr.get('status') == 'calculated' else
+         f"CHA2DS2-VA (ESC 2024): INCOMPLETE assessment, partial "
+         f"{sr.get('partial_score')} from recorded factors "
+         f"({'; '.join(sr.get('components', [])) or 'none'}); "
+         f"do not treat as zero risk"),
     ]
     if sr.get("missing_inputs"):
         lines.append(f"Missing risk inputs to collect: {', '.join(sr['missing_inputs'])}")
-    lines += ["Requested: 12-lead ECG, CBC/metabolic panel/TSH, transthoracic echo,",
+    lines += ["Clinician-review considerations (approved protocol, not automatic instructions): 12-lead ECG, CBC/metabolic panel/TSH, transthoracic echo,",
               "anticoagulation and rate/rhythm decision by receiving clinician.",
               r.get("red_flags", "")]
     return "\n".join(lines)

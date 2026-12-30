@@ -98,9 +98,9 @@ class Decision(BaseModel):
     note: str = ""
 
 @app.post("/patients", status_code=201)
-def create_patient(p: Patient):
+def create_patient(p: Patient, request: Request):
     try:
-        return {"patient_id": core.add_patient(p.name, p.age, p.sex, p.phone, p.risk)}
+        return {"patient_id": core.add_patient(p.name, p.age, p.sex, p.phone, p.risk, tenant_id=getattr(request.state, "tenant", "default"))}
     except core.InputError as e:
         raise HTTPException(422, str(e))
 
@@ -126,7 +126,7 @@ def waveform(rid: str, request: Request):
 @app.get("/queue")
 def get_queue(request: Request, limit: int = 100, offset: int = 0):
     tenant = getattr(request.state, "tenant", "default")
-    return {"queue": [t for t in core.queue(limit=min(max(limit,1), 500), offset=max(offset,0)) if (t.get("tenant_id") or "default") == tenant]}
+    return {"queue": core.queue(limit=min(max(limit,1), 500), offset=max(offset,0), tenant_id=tenant)}
 
 @app.post("/recordings/{rid}/decision")
 def decide(rid: str, d: Decision, request: Request):
@@ -154,6 +154,8 @@ def complete(tid: str, request: Request):
         raise HTTPException(404, "unknown task")
     try:
         return core.complete_task(tid)
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
     except ValueError as e:
         raise HTTPException(404, str(e))
 

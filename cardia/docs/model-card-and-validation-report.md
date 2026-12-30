@@ -39,11 +39,11 @@ CC BY-NC research-only.
 | Quality AUC | 0.954 | 5-fold CV, noisy vs usable |
 | Calibration Brier | 0.036 | OOF |
 | AFDB unit AUC | 1.000 (CI 1.000-1.000) | external, record x rhythm |
-| AFDB AFIB windows high | 89.9% | external, gated |
-| AFDB N windows high | 8.1% | external, gated |
-| Other-rhythm high (OOF) | 14.9% | main FP source |
-| Normal high (OOF) | 2.0% | |
-| AFib low = missed (OOF) | 7.8% | repeat protocol mitigates |
+| AFDB AFIB windows high | 89.9% | external, % of all 889 AFIB windows incl. 7.5% unreadable |
+| AFDB N windows high | 8.1% | external, % of all 972 N windows incl. 2.5% unreadable |
+| Other-rhythm high (OOF) | 14.9% | of quality-gate-passed Other (n=2,272); 12.2% of all Other. Main FP source |
+| Normal high (OOF) | 2.0% | of quality-gate-passed Normal (n=4,633) |
+| AFib low = missed (OOF) | 7.8% | of quality-gate-passed AFib (n=693); repeat protocol mitigates |
 | Noisy rejected @shipped t | 81.0% | OOF |
 | Usable rejected @shipped t | N 8.5%, A 8.8%, O 8.5% | re-record burden |
 

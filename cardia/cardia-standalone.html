@@ -93,7 +93,7 @@ $("analyze").onclick=()=>{
  const el=$("result");
  if(r.error){el.innerHTML=`<div class="panel">${r.error}</div>`;return;}
  const band=r.score<0.2?["Low","#2e9e5b","Routine. Next recording on schedule."]:
-   r.score<0.5?["Borderline","#e8a13a","Repeat recording within 7 days."]:
+   r.score<0.5?["Borderline","#e8a13a","Repeat recordings day +2 and day +4 (protocol v0.1-draft)."]:
    ["High","#d64545","Clinician review soon. Referral note ready below."];
  el.innerHTML=`
  <canvas id="trace" width="1400" height="440"></canvas>

@@ -30,11 +30,12 @@ CinC2017, all 8,528 real records, 5-fold CV:
 - Quality gate (noisy vs usable): AUC 0.954. At operating threshold:
   81% of noisy rejected, 8.5% of usable sent for re-record.
 - AFib vs Normal+Other: AUC 0.964 (v1: 0.935). High band (t=0.15):
-  sensitivity 0.859, specificity 0.937. Other-rhythm false-high ~12%
+  sensitivity 0.859, specificity 0.937 (quality-gate-passed basis). Other-rhythm false-high 14.9% of gate-passed Other (12.2% of all Other)
   (v1: 28% in-sample). PPV at 5% prevalence 0.42, at 10% 0.60.
-External MIT-BIH AFDB (never trained on, 23 patients, 864 windows):
-- AFib: 90.0% high, 1.7% borderline, 0.7% low (miss), 7.5% unreadable.
-- Normal: 83.0% low, 7.3% borderline, 6.6% high (v1: 14.7%), 3.1% unreadable.
+External MIT-BIH AFDB (never trained on, 23 records, 1,861 pure-rhythm
+30s windows; % of all windows incl. unreadable):
+- AFIB (n=889): 89.9% high, 1.7% borderline, 0.9% low (miss), 7.5% unreadable.
+- Normal (n=972): 84.1% low, 5.3% borderline, 8.1% high, 2.5% unreadable.
 
 ## API
 POST /patients · POST /recordings · GET /queue ·

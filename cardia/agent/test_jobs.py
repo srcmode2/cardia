@@ -26,3 +26,32 @@ def test_sync_states():
     assert set(s["sync_states"]) == set(jobs.SYNC_STATES)
     bad = jobs.accept_offline_tracked({"body": "{}", "checksum": "0"*64, "local_id": "x"})
     assert bad["sync_state"] == "rejected_checksum"
+
+def test_duplicate_offline_suppressed_and_tenant_scoped_sync():
+    pid = core.add_patient("Tenant A Job", age=66, tenant_id="tenant-a")
+    env = jobs.offline_envelope(pid, load("A00001"), 300, "device-a")
+    r1 = jobs.accept_offline_tracked(env, tenant_id="tenant-a")
+    r2 = jobs.accept_offline_tracked(env, tenant_id="tenant-a")
+    assert r1["sync_state"] == "pending_upload"
+    assert r2["sync_state"] == "duplicate_suppressed"
+    assert r2["job_id"] == r1["job_id"]
+    a = jobs.sync_status("tenant-a")["sync_states"]
+    b = jobs.sync_status("tenant-b")["sync_states"]
+    assert a["pending_upload"] >= 1
+    assert all(v == 0 for v in b.values()), "tenant-b must not see tenant-a jobs"
+    assert jobs.run_worker_once()["state"] == "done"
+    # waveform payload cleared from the completed job row
+    row = core.db().execute("SELECT payload FROM jobs WHERE id=?",
+                            (r1["job_id"],)).fetchone()
+    assert row["payload"] == "{}"
+
+def test_stale_claim_recovered():
+    import time
+    pid = core.add_patient("Stale Claim", age=71, tenant_id="tenant-a")
+    j = jobs.enqueue_ingest(pid, load("A00004"), 300, tenant_id="tenant-a")
+    c = core.db()
+    c.execute("UPDATE jobs SET state='running', updated=? WHERE id=?",
+              (time.time() - jobs.STALE_CLAIM_S - 60, j["job_id"]))
+    c.commit()
+    out = jobs.run_worker_once()
+    assert out["job_id"] == j["job_id"] and out["state"] == "done"

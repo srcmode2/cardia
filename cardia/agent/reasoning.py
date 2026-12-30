@@ -4,7 +4,7 @@ Differential diagnosis, evidence for/against, uncertainty, next best action,
 guideline pathway. No generative text, no invented findings."""
 import json
 
-def cha2ds2_vasc(age, sex, risk):
+def cha2ds2_va(age, sex, risk):
     """Stroke-risk score from recorded factors only. Unknown = not counted,
     and reported as missing so nobody mistakes absence for absence of risk."""
     risk = risk or {}
@@ -24,9 +24,8 @@ def cha2ds2_vasc(age, sex, risk):
             score += pts; parts.append(f"{label} (+{pts})")
         elif key not in risk:
             missing.append(key)
-    if not sex:
-        missing.append("sex")
-    # CHA2DS2-VA (ESC 2024): sex is not a scoring component
+    # CHA2DS2-VA (ESC 2024): sex is not a scoring component, so unknown
+    # sex does not make the assessment incomplete
     status = "incomplete" if missing else "calculated"
     return {"score": score if not missing else None,
             "partial_score": score, "status": status,
@@ -93,7 +92,7 @@ def reason(patient, analysis, rhy):
                "also consider atrial flutter with variable conduction, multifocal atrial "
                "tachycardia, SVT with aberrancy, ventricular/paced rhythms, AV block, "
                "artifact; conditions can coexist"),
-           "stroke_risk": cha2ds2_vasc(age, sex, risk)}
+           "stroke_risk": cha2ds2_va(age, sex, risk)}
     if band == "unreadable":
         out["assessment"] = "No assessment possible: signal quality gate rejected this trace."
         out["uncertainty"] = "total — noise mimics AFib in RR features, so no score was issued"
@@ -117,3 +116,5 @@ def reason(patient, analysis, rhy):
     out["red_flags"] = ("Escalate same day regardless of band if: chest pain, severe breathlessness, "
                         "syncope, focal weakness/speech change, HR>130 or <40 with symptoms (protocol v0.1-draft)")
     return out
+
+cha2ds2_vasc = cha2ds2_va  # legacy name; score is CHA2DS2-VA

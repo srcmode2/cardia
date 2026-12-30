@@ -1,36 +1,93 @@
 """Durable async ingest jobs + offline store-and-forward (tasks 13, 38).
-Jobs persisted before acknowledgement; idempotent; bounded retries;
-dead-letter after max attempts. Offline envelopes checksum-verified."""
+Jobs persisted before acknowledgement; idempotent per (tenant, key);
+bounded retries; dead-letter after max attempts. Offline envelopes
+checksum-verified. Worker claims are atomic (pending->running) so two
+workers cannot run the same job; a claim stale >15 min (crashed worker)
+returns to pending. On completion the waveform payload is cleared from
+the job row (data minimisation; the recording store keeps the trace)."""
 import hashlib, json, time, uuid
 from . import core, clinical
+
+STALE_CLAIM_S = 900
 
 def _ensure(c):
     c.execute("""CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, kind TEXT,
         payload TEXT, state TEXT, attempts INT, max_attempts INT,
         last_error TEXT, result TEXT, created REAL, updated REAL)""")
+    cols = {r[1] for r in c.execute("PRAGMA table_info(jobs)")}
+    for col in ("tenant_id", "idempotency_key"):
+        if col not in cols:
+            c.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT")
+    # backfill tenant/key for rows written before these columns existed
+    for r in c.execute("SELECT id, payload FROM jobs WHERE tenant_id IS NULL").fetchall():
+        try:
+            p = json.loads(r["payload"] or "{}")
+        except Exception:
+            p = {}
+        c.execute("UPDATE jobs SET tenant_id=?, idempotency_key=? WHERE id=?",
+                  (p.get("tenant_id") or "default", p.get("idempotency_key"), r["id"]))
+    c.execute("CREATE INDEX IF NOT EXISTS idx_jobs_tenant_key "
+              "ON jobs(tenant_id, idempotency_key)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_jobs_state ON jobs(state, created)")
 
 def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="default",
                    idempotency_key=None):
-    c = core.db(); _ensure(c)
+    tenant_id = tenant_id or "default"
+    c = core.db(); _ensure(c); c.commit()
     jid = uuid.uuid4().hex[:12]
+    key = idempotency_key or jid
     payload = {"patient_id": patient_id, "samples": samples, "fs": fs,
                "symptoms": symptoms, "tenant_id": tenant_id,
-               "idempotency_key": idempotency_key or jid}
-    c.execute("INSERT INTO jobs(id,kind,payload,state,attempts,max_attempts,last_error,result,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)",
-              (jid, "ingest", json.dumps(payload), "pending", 0, 3, None, None,
-               time.time(), time.time()))
-    c.commit(); return {"job_id": jid, "state": "pending"}
+               "idempotency_key": key}
+    # BEGIN IMMEDIATE serialises check-then-insert: a duplicate offline
+    # upload (same tenant + local_id) returns the original job instead
+    # of creating a second one. Same key under another tenant is a
+    # different job, never a cross-tenant replay.
+    c.execute("BEGIN IMMEDIATE")
+    try:
+        prev = c.execute("SELECT id, state FROM jobs WHERE tenant_id=? "
+                         "AND idempotency_key=? ORDER BY created LIMIT 1",
+                         (tenant_id, key)).fetchone()
+        if prev:
+            c.commit()
+            return {"job_id": prev["id"], "state": prev["state"], "duplicate": True}
+        c.execute("INSERT INTO jobs(id,kind,payload,state,attempts,max_attempts,last_error,result,created,updated,tenant_id,idempotency_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                  (jid, "ingest", json.dumps(payload), "pending", 0, 3, None, None,
+                   time.time(), time.time(), tenant_id, key))
+        c.commit()
+    except Exception:
+        c.rollback(); raise
+    return {"job_id": jid, "state": "pending"}
+
+def _claim_next(c):
+    """Atomically claim the oldest pending job; recover stale claims."""
+    now = time.time()
+    c.execute("UPDATE jobs SET state='pending', updated=? WHERE state='running' "
+              "AND updated<?", (now, now - STALE_CLAIM_S))
+    c.commit()
+    while True:
+        job = c.execute("SELECT * FROM jobs WHERE state='pending' "
+                        "ORDER BY created LIMIT 1").fetchone()
+        if not job:
+            return None
+        cur = c.execute("UPDATE jobs SET state='running', updated=? "
+                        "WHERE id=? AND state='pending'", (time.time(), job["id"]))
+        c.commit()
+        if cur.rowcount == 1:
+            return job
+        # another worker claimed it first; try the next one
 
 def run_worker_once():
-    c = core.db(); _ensure(c)
-    job = c.execute("SELECT * FROM jobs WHERE state='pending' ORDER BY created LIMIT 1").fetchone()
+    c = core.db(); _ensure(c); c.commit()
+    job = _claim_next(c)
     if not job: return {"ran": False}
     p = json.loads(job["payload"])
     try:
         res = clinical.ingest_with_safety(p["patient_id"], p["samples"], p["fs"],
             idempotency_key=p["idempotency_key"], symptoms=p["symptoms"],
             tenant_id=p["tenant_id"])
-        c.execute("UPDATE jobs SET state='done', attempts=attempts+1, result=?, updated=? WHERE id=?",
+        c.execute("UPDATE jobs SET state='done', attempts=attempts+1, result=?, "
+                  "payload='{}', updated=? WHERE id=?",
                   (json.dumps({"recording_id": res["recording_id"], "band": res["band"]}),
                    time.time(), job["id"]))
         c.commit(); return {"ran": True, "job_id": job["id"], "state": "done"}
@@ -59,19 +116,23 @@ def accept_offline(envelope, tenant_id="default"):
 SYNC_STATES = ("local_only", "pending_upload", "uploaded_unconfirmed",
                "confirmed", "rejected_checksum", "duplicate_suppressed")
 def sync_status(tenant_id="default"):
-    """Offline sync visibility: job states mapped to sync states."""
-    c = core.db(); _ensure(c)
-    rows = c.execute("SELECT state, COUNT(*) n FROM jobs GROUP BY state").fetchall()
-    mapping = {"pending": "pending_upload", "done": "confirmed",
-               "dead_letter": "rejected_checksum"}
+    """Offline sync visibility for ONE tenant: job states -> sync states."""
+    c = core.db(); _ensure(c); c.commit()
+    rows = c.execute("SELECT state, COUNT(*) n FROM jobs "
+                     "WHERE COALESCE(tenant_id,'default')=? GROUP BY state",
+                     (tenant_id or "default",)).fetchall()
+    mapping = {"pending": "pending_upload", "running": "pending_upload",
+               "done": "confirmed", "dead_letter": "rejected_checksum"}
     out = {s: 0 for s in SYNC_STATES}
     for r in rows: out[mapping.get(r["state"], "uploaded_unconfirmed")] += r["n"]
-    return {"sync_states": out,
-            "note": "local_only counted on device, not server; duplicate uploads suppressed by idempotency key"}
+    return {"sync_states": out, "tenant": tenant_id or "default",
+            "note": "local_only counted on device, not server; duplicate uploads suppressed by (tenant, idempotency key)"}
 def accept_offline_tracked(envelope, tenant_id="default"):
     """Accept with explicit sync outcome; duplicates reported, not hidden."""
     try:
         res = accept_offline(envelope, tenant_id)
     except core.InputError as e:
         return {"sync_state": "rejected_checksum", "error": str(e)}
+    if res.get("duplicate"):
+        return {"sync_state": "duplicate_suppressed", **res}
     return {"sync_state": "pending_upload", **res}

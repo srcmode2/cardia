@@ -14,7 +14,12 @@ DEFAULT_PROTOCOL = {
     "eligibility": {"min_age": 18, "exclude_known_afib": True, "exclude_pacemaker": True},
     "supported_fs_hz": [200, 500], "min_duration_s": 10,
     "urgent_hr_bpm": [40, 130], "repeat_days_borderline": [2, 4],
+    # distinct, narrower gate: low band must not auto-close outside this
+    "low_band_safety_hr_bpm": [50, 110], "wide_qrs_s": 0.12,
     "review_sla_hours": {"high": 24, "borderline": 72, "urgent": 4},
+    "referral_days": 7, "treatment_check_days": 30,
+    "inconclusive_rerecord_days": 3, "repeated_unreadable_threshold": 2,
+    "low_band_audit_every": 20, "low_band_audit_due_days": 14,
     "thresholds_locked": {"quality": 0.05, "borderline": 0.05, "high": 0.15},
 }
 

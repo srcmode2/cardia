@@ -8,7 +8,7 @@ Autonomy in operations; humans own diagnosis. Screening, never diagnosis.
 device / CHP app / clinic upload
         |  POST /recordings (samples, fs, idempotency_key)
         v
-[validate] fs 50-2000, 5s-60min, finite, non-flat, known patient
+[validate] fs 50-2000 accepted (validated envelope 200-500 flagged), 5s-10min, finite, non-flat, known patient
         v
 [quality gate] SQI gradient boosting -> unreadable => rerecord task, NO score
         v
@@ -22,10 +22,10 @@ device / CHP app / clinic upload
         stats() = trust ledger incl. live high-band PPV from outcomes
 ```
 State: SQLite (patients, recordings, tasks, outcomes, audit).
-API: FastAPI, optional X-API-Key (CARDIA_API_KEY), 401/404/422 semantics.
-Tests: agent/test_agent.py — 15 tests, real records + adversarial inputs.
+API: FastAPI v2.2.0, RBAC X-API-Key (production fails closed), 401/403/404/413/422/429 semantics.
+Tests: pytest agent/ validation/test_drift.py — real records + adversarial inputs (count in overnight report).
 
-## Models (v2, data/model_v2.pkl + model_v2_meta.json)
+## Models (v2, ONNX data/model_v2_*.onnx + model_v2_meta.json, hash-verified)
 Features are measured signal properties, no black-box embedding:
 - Quality: clipping/flatline fraction, baseline-wander/QRS-band/muscle/line
   spectral ratios, kurtosis, beat-template correlation, amplitude CV.
@@ -40,9 +40,9 @@ Validation: stratified 5-fold CV + external MIT-BIH AFDB (never trained on).
 | AFib vs Normal+Other AUC (CV) | 0.935 | 0.964 |
 | Quality gate AUC (CV) | — | 0.954 |
 | Noisy traces issued AFib score | 66% high | gated: 81% rejected |
-| Other-rhythm false-high | 28% | ~12% |
-| AFDB external Normal false-high | 14.7% | 6.6% |
-| AFDB external AFib missed-low | — | 0.7% |
+| Other-rhythm false-high | 28% in-sample | 14.9% of gate-passed (12.2% of all) |
+| AFDB external Normal false-high | 14.7% (older run) | 8.1% of all 972 N windows |
+| AFDB external AFib missed-low | — | 0.9% of all 889 AFIB windows |
 
 Operating points: quality reject p>=0.05; borderline p>=0.05; high p>=0.15
 (sensitivity 0.859, specificity 0.937 CV). PPV 0.42 @5% prevalence,
@@ -62,8 +62,8 @@ Operating points: quality reject p>=0.05; borderline p>=0.05; high p>=0.15
 - Regulatory: AFib-from-signal is a medical device claim (FDA 510(k) /
   EU MDR IIa / Kenya PPB). Pilot as clinician-supervised decision support;
   no diagnostic claims before clearance. See REPORT-2026-12-30.md.
-- Model files are pickle: load only from trusted local path; pin
-  requirements.txt; retrain via train_v2.py (deterministic seed).
+- Model runtime ONNX only, SHA-256 verified; pin requirements.txt;
+  retrain via train_v2.py (deterministic seed).
 
 ## Evaluator fixes applied 2026-12-30 (hostile architecture + clinical reviews)
 Implemented: waveform persistence (compressed, hashed, trace endpoint) for
@@ -74,7 +74,7 @@ outcome history; low-band safety gate (HR outside 50-110, wide QRS, fs
 outside validated 200-500 Hz => clinician task, never auto-close); repeated
 unreadable (>=2) => clinician review + alternative ECG route; sweep preserves
 original due date, escalates by breach tier; risk factors boolean-validated;
-CHA2DS2-VA (ESC 2024) provisional pre-confirmation, missing sex named;
+CHA2DS2-VA (ESC 2024) provisional pre-confirmation, incomplete never zero;
 differential labelled unvalidated heuristic with dangerous alternatives listed;
 fail-closed auth in production; WAL + busy timeout.
 Roadmap (not implemented): RBAC/tenant isolation, ONNX signed model,
@@ -87,8 +87,8 @@ voice/SMS reminders, personal baseline. No claim above this line is roadmap.
   rate limit 240/min/key; 20MB body cap; 10-min recording cap; queue pagination.
 - Model runtime: ONNX only (pickle removed), hash-verified, parity diff <3e-7.
 - Calibration measured: bins track observed rate closely (Brier 0.036);
-  AUC 0.964, bootstrap 95% CI 0.958-0.970; class rates in validation_v2.json.
+  AUC 0.964, bootstrap 95% CI 0.9576-0.9702; class rates in validation_v2.json.
 - PHI field encryption at rest (Fernet, CARDIA_PHI_KEY) for name/phone;
   no PHI in audit details. Stats: outcomes by band with Wilson 95% CIs.
-Remaining: tenant isolation, Postgres, async ingest jobs, prospective field
-validation, device integrations, compliance program (consent/retention/DPO).
+Remaining: DB-enforced tenant isolation (Postgres RLS written, not executed),
+prospective field validation, device integrations, compliance program.

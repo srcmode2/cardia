@@ -1,0 +1,62 @@
+# Adversarial test — 2026-12-31 (real data only)
+Real traces: data/ecg_afib_real.csv (A00004, high 0.792), ecg_normal_real.csv
+(low 0.0005), CinC2017 via suite. No simulation. Locked thresholds untouched.
+Baseline suite: 78 passed. Attack via FastAPI TestClient, keys per role/tenant.
+
+## Critical/high found and FIXED (regression: agent/test_adversarial.py)
+1. Tenant patient creation broken: POST /patients never stamped tenant, so
+   clinicA ingest of its own patient -> 422 cross-tenant. Fixed: add_patient
+   tenant_id + API passes key tenant.
+2. Research leak: decision + referral succeeded on research recording,
+   creating clinical referral/treatment tasks. Fixed: core decision and
+   create_referral reject non-clinical environment (422).
+3. Urgent task closable without decision: complete urgent_symptom_review
+   200, recording stuck awaiting_clinician, queue empty. Fixed: urgent/
+   clinician_confirm completion requires recorded outcome (422).
+4. Cancelled task completion lied: returned done, state stayed cancelled.
+   Fixed: non-open -> 422.
+5. Referral abuse: duplicate active referrals, due_days=-5 accepted, and
+   decision flip to not_afib left referrals pending. Fixed: 1-90 days,
+   one active referral, flip cancels pending/sent referrals.
+6. Idempotency blind spots: same key+samples with fs 250 or research env
+   replayed original; urgent symptoms on replay ignored. Fixed: hash
+   includes fs+environment; urgent symptoms on replay create escalation.
+7. fs=60 real trace -> 500 (filter Nyquist). Fixed: supported 100-2000 Hz,
+   clean 422. fs outside 200-500 still scored with safety flag (see below).
+8. Waveform tamper -> 500, hash never verified on read. Fixed: decompress
+   + SHA-256 verify, clean integrity error.
+9. Queue tenant filter applied after LIMIT (other tenant could starve
+   queue). Fixed: tenant predicate in SQL.
+
+## Held under attack
+No/bad key 401; readonly/ingest/clinician role violations 403; cross-tenant
+waveform/decision/provenance/timeline 404, queue empty; extra tenant_id
+field 422; symptom string/unknown 422; bogus environment 422; NaN/Inf 422;
+empty/short 422; under-18 422; referral before decision 422; flip-back from
+closed_not_afib 422; notification failure retries/escalates, tasks stay open;
+provenance stamps present (model cardia-v2-onnx-3583d4962b34, protocol
+0.1-draft).
+
+## Still failing / open (not fixed here)
+- Consent unknown + age unknown: screening proceeds (only declined/
+  withdrawn and known under-18 block). Governance decision needed: require
+  granted consent + known age before clinical screening.
+- fs 100-199 / 501-2000: scored outside validated 200-500 envelope with
+  safety flag only; protocol says supported 200-500. Should reject or
+  unreadable, not score.
+- /clinician page: any authenticated role (incl readonly) can load shell;
+  data APIs still role-gated. Minor.
+- Decision flip afib->not_afib is terminal (closed_not_afib, no reopen
+  path); mistaken flip cannot be corrected. Needs governed reopen.
+- Shared-DB test races: concurrent lanes + suite share DB; full-suite runs
+  intermittently fail integrity/noisy tests that pass in isolation.
+  Test isolation is not production-grade.
+- Known limits unchanged: app-level tenant isolation, no Postgres RLS
+  executed, no notification provider, protocol DRAFT, no prospective
+  validation, PPB/DHA/DPIA pending.
+
+## Verdict
+Worth continuing, not worth clinical use yet. Core auth/tenant/quality-gate
+held; workflow corners (research leak, urgent closure, referral lifecycle)
+were genuinely unsafe and are now fixed+tested. Consent/age-unknown and
+out-of-envelope scoring must close before any pilot. Not clinical validation.

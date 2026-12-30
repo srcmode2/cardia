@@ -229,3 +229,26 @@ def test_audit_hash_chain_detects_tampering():
     assert integrity.verify()["audit_chain_breaks"] >= 1
     c.execute("UPDATE audit SET detail=? WHERE id=?", (row["detail"], row["id"])); c.commit()
     assert integrity.verify()["audit_chain_breaks"] == 0
+
+def test_sweep_escalates_once_per_tier(pid):
+    r = clinical.ingest_with_safety(pid, load("A00004"), 300)
+    c = core.db()
+    t = c.execute("SELECT id,priority FROM tasks WHERE recording_id=? AND state='open' "
+                  "ORDER BY priority DESC LIMIT 1", (r["recording_id"],)).fetchone()
+    c.execute("UPDATE tasks SET due=? WHERE id=?", (time.time() - 3*86400, t["id"])); c.commit()
+    first = [e for e in core.sweep()["escalated"] if e["task_id"] == t["id"]]
+    second = [e for e in core.sweep()["escalated"] if e["task_id"] == t["id"]]
+    assert len(first) == 1 and first[0]["tier"] == 2 and second == []
+    row = c.execute("SELECT priority,escalated_tier FROM tasks WHERE id=?", (t["id"],)).fetchone()
+    assert row["escalated_tier"] == 2 and row["priority"] == t["priority"] + 2
+
+def test_cancelled_task_cannot_be_completed_and_bad_label_rejected(pid):
+    r = clinical.ingest_with_safety(pid, load("A00004"), 300)
+    c = core.db()
+    t = c.execute("SELECT id FROM tasks WHERE recording_id=? AND state='open' LIMIT 1",
+                  (r["recording_id"],)).fetchone()
+    c.execute("UPDATE tasks SET state='cancelled' WHERE id=?", (t["id"],)); c.commit()
+    with pytest.raises(core.InputError):
+        core.complete_task(t["id"])
+    with pytest.raises(core.InputError):
+        core.clinician_decision(r["recording_id"], "probably_afib")

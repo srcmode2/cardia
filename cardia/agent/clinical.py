@@ -3,6 +3,7 @@ Deterministic rules only. Symptoms escalate independently of model score.
 Missing = unknown, never normal. No autonomous diagnosis/treatment."""
 import hashlib, json, time
 from . import core
+from .protocol import DEFAULT_PROTOCOL
 
 URGENT_SYMPTOMS = ("chest_pain", "syncope", "severe_breathlessness")
 SYMPTOMS = URGENT_SYMPTOMS + ("breathlessness", "palpitations", "dizziness", "fatigue")
@@ -20,7 +21,7 @@ def eligibility(patient):
     if known: return {"eligible": False, "reason": "known AFib: management pathway, not screening"}
     if pace: return {"eligible": False, "reason": "pacemaker: clinician review route"}
     if age is None: return {"eligible": None, "reason": "age unknown"}
-    if age < 18: return {"eligible": False, "reason": "under 18: outside validated population"}
+    if age < DEFAULT_PROTOCOL["eligibility"]["min_age"]: return {"eligible": False, "reason": f"under {DEFAULT_PROTOCOL['eligibility']['min_age']}: outside validated population"}
     return {"eligible": True, "reason": "adult, no known AFib/pacemaker recorded",
             "unknowns": [k for k, v in (("known_afib", known), ("pacemaker", pace)) if v is None]}
 
@@ -42,7 +43,17 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
         raise core.InputError("consent declined: screening not authorised")
     res = core.ingest(patient_id, samples, fs, source, idempotency_key, environment=environment)
     if res.get("idempotent_replay"):
-        return res  # never duplicate urgent/audit/repeat tasks on replay
+        urgent = [s for s in URGENT_SYMPTOMS if symptoms.get(s)]
+        if urgent and environment == "clinical":
+            rid = res["recording_id"]
+            exists = c.execute("SELECT 1 FROM tasks WHERE recording_id=? AND kind='urgent_symptom_review' AND state='open'", (rid,)).fetchone()
+            if not exists:
+                core._task(c, rid, patient_id, "urgent_symptom_review", 10.0, time.time() + 4*3600,
+                           "Same-day clinician review: " + ", ".join(urgent) + " (reported on replay)")
+                c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='urgent_symptom_review'", (tenant_id, rid))
+                c.execute("UPDATE recordings SET state='awaiting_clinician' WHERE id=?", (rid,))
+                c.commit(); res["urgent_escalation"] = urgent; res["state"] = "awaiting_clinician"
+        return res
     rid, now = res["recording_id"], time.time()
     c.execute("UPDATE recordings SET tenant_id=?, symptoms=?, device=?, site=?, worker=? WHERE id=?",
               (tenant_id, json.dumps(symptoms), device, site, worker, rid))
@@ -50,10 +61,10 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
     urgent = [s for s in URGENT_SYMPTOMS if symptoms.get(s)]
     hr = res.get("heart_rate_bpm") or 0
     # Task 02: candidate thresholds, configurable, clinical approval required
-    if hr and (hr > 130 or hr < 40):
+    if hr and (hr > DEFAULT_PROTOCOL["urgent_hr_bpm"][1] or hr < DEFAULT_PROTOCOL["urgent_hr_bpm"][0]):
         urgent.append(f"heart_rate_{hr:.0f}bpm_candidate_threshold")
     if urgent and environment == "clinical":
-        core._task(c, rid, patient_id, "urgent_symptom_review", 10.0, now + 4*3600,
+        core._task(c, rid, patient_id, "urgent_symptom_review", 10.0, now + DEFAULT_PROTOCOL["review_sla_hours"]["urgent"]*3600,
                    "Same-day clinician review: " + ", ".join(urgent) +
                    " (independent of screening score; facility escalation protocol applies)")
         c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='urgent_symptom_review'",
@@ -62,18 +73,18 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
         res["state"] = "awaiting_clinician"
         res["urgent_escalation"] = urgent
     # Task 03: reproducible 1-in-20 low-band audit sampling
-    if environment == "clinical" and res["band"] == "low" and int(hashlib.sha256(rid.encode()).hexdigest(), 16) % 20 == 0:
-        core._task(c, rid, patient_id, "low_band_audit", 1.0, now + 14*86400,
+    if environment == "clinical" and res["band"] == "low" and int(hashlib.sha256(rid.encode()).hexdigest(), 16) % DEFAULT_PROTOCOL["low_band_audit_every"] == 0:
+        core._task(c, rid, patient_id, "low_band_audit", 1.0, now + DEFAULT_PROTOCOL["low_band_audit_due_days"]*86400,
                    "Low-band audit sample (1-in-20): clinician review for false-negative measurement")
         c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='low_band_audit'",
                   (tenant_id, rid))
         res["audit_sampled"] = True
     # Task 04: high-risk low result repeat protocol
     if environment == "clinical" and res["band"] == "low" and core.risk_weight(patient) >= 2.0 and not urgent:
-        for d in (2, 4):
+        for d in DEFAULT_PROTOCOL["repeat_days_borderline"]:
             core._task(c, rid, patient_id, "repeat_recording", 2.0, now + d*86400,
                        f"High stroke-risk, low result: repeat ECG day +{d}")
-        res["repeat_protocol"] = [2, 4]
+        res["repeat_protocol"] = list(DEFAULT_PROTOCOL["repeat_days_borderline"])
     c.commit()
     return res
 
@@ -284,7 +295,7 @@ def provenance(recording_id, tenant_id="default"):
     d["hashes_match_current_models"] = (
         d["quality_model_sha256"] == core.MODELS["quality"].digest and
         d["afib_model_sha256"] == core.MODELS["afib"].digest)
-    d["thresholds_locked"] = {"quality": 0.05, "borderline": 0.05, "high": 0.15}
+    d["thresholds_locked"] = dict(DEFAULT_PROTOCOL["thresholds_locked"])
     return d
 
 def unresolved_findings(tenant_id="default", now=None):
@@ -352,7 +363,12 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
                     (recording_id,)).fetchone()
     if not out or out["clinician_label"] != "afib_confirmed":
         raise core.InputError("referral requires clinician-confirmed AFib")
-    if not destination: raise core.InputError("destination required, not invented")
+    if (rec["environment"] or "clinical") != "clinical":
+        raise core.InputError("research/development recordings cannot be referred")
+    if not destination or not str(destination).strip(): raise core.InputError("destination required, not invented")
+    if not (1 <= due_days <= 90): raise core.InputError("due_days must be 1-90")
+    dup = c.execute("SELECT id FROM referrals WHERE recording_id=? AND state IN ('pending','sent')", (recording_id,)).fetchone()
+    if dup: raise core.InputError("active referral already exists for this recording")
     rid = _uuid.uuid4().hex[:12]; now = time.time()
     hist = [{"state": "pending", "at": now}]
     c.execute("INSERT INTO referrals(id,recording_id,patient_id,tenant_id,destination,state,due,created,updated,history) VALUES(?,?,?,?,?,?,?,?,?,?)",

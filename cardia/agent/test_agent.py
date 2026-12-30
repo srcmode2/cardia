@@ -60,7 +60,7 @@ def test_unknown_patient_rejected():
 
 def test_invalid_decision_label(pid):
     r = core.ingest(pid, load("A00004"), 300)
-    with pytest.raises(AssertionError):
+    with pytest.raises(core.InputError):
         core.clinician_decision(r["recording_id"], "maybe")
 
 def test_sweep_escalates_overdue(pid):
