@@ -888,3 +888,36 @@ their trail). Append-only enforcement and external anchoring remain
 production properties not present here, stated honestly.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 3750/3800 + API-key config + streaming body cap; suite 224
+Fresh 3750: Normal 47 low/1 bord/1 high/1 unrd; fresh 3800: Normal
+45 low/0/0/5 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe API guard/config found leaks, fixed:
+(1) CARDIA_API_KEYS parsing silently ignored malformed entries
+(typo'd role vanished, blank actor/invalid tenant surfaced later as
+422/500), a duplicate key silently overwrote the earlier
+role/actor/tenant binding - same credential quietly becoming
+another clinic's role - and legacy CARDIA_API_KEY overwrote a
+scoped entry with admin/default. Now malformed/unknown-role/
+blank-actor/invalid-tenant/duplicate/legacy-collision config raises
+at startup; fields stripped, role whitelist enforced.
+(2) Chunked/no-content-length body cap read the WHOLE body into
+memory (`await request.body()`) before checking the 20MB cap, so a
+chunked sender could grow memory without bound before the 413
+fired. Now bytes are counted as they stream and the request is
+aborted the moment the cap is crossed (tail never consumed,
+asserted); within-cap bodies are buffered and replayed to the
+handler (real normal trace via chunked generator still ingests
+201/low). Auth/role/rate checks now run before body buffering, so
+unauthenticated/wrong-role senders cannot force 20MB reads.
+Regression test added. Suite 224.
+Research check: OWASP API4:2023 Unrestricted Resource Consumption
+(CWE-400/770) - body-size limits must be enforced as bytes are
+read, before buffering/parsing, with 413 at the limit; a check
+after full buffering does not bound memory. Honest limit: 20MB
+per-request buffering remains by design for waveform JSON; no
+reverse-proxy body limit or per-IP limit exists yet, rate limit is
+per API key only.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

@@ -1470,3 +1470,57 @@ def test_audit_tenant_stamp_and_epoch_zero_fail_safe():
             clinical.anticoagulation_decision_record("discussed", bad_clinician)
     ok = clinical.anticoagulation_decision_record("discussed", "dr_amina")
     assert ok["clinician"] == "dr_amina"
+
+def test_api_key_config_and_streaming_body_cap_fail_safe(monkeypatch):
+    """Malformed CARDIA_API_KEYS was silently ignored/overwritten: a
+    typo'd role vanished, a duplicate key quietly rebound the same
+    credential to another role/tenant, legacy key overwrote a scoped
+    entry with admin/default. And the chunked-body cap read the WHOLE
+    body into memory before checking size, so the 413 fired only
+    after unbounded buffering (CWE-400/770)."""
+    import asyncio
+    from agent import api
+    for bad in ("k:superuser:dr", "k:clinician:", "k:clinician:dr:bad\ntenant",
+                "k:clinician", "k:clinician:dr:default:extra", ":clinician:dr",
+                "k:clinician:dr,k:readonly:r:otherclinic"):
+        monkeypatch.setenv("CARDIA_API_KEYS", bad)
+        monkeypatch.delenv("CARDIA_API_KEY", raising=False)
+        with pytest.raises(RuntimeError):
+            api._keys()
+    monkeypatch.setenv("CARDIA_API_KEYS", "k:clinician:dr:clinicA")
+    monkeypatch.setenv("CARDIA_API_KEY", "k")  # would rebind to admin/default
+    with pytest.raises(RuntimeError):
+        api._keys()
+    monkeypatch.delenv("CARDIA_API_KEY")
+    assert api._keys() == {"k": ("clinician", "dr", "clinicA")}
+    # streaming cap aborts at the cap without consuming the tail
+    consumed = []
+    class FakeURL: path = "/patients"
+    class FakeReq:
+        method = "POST"; url = FakeURL(); headers = {}
+        async def stream(self):
+            for i in range(3):
+                consumed.append(i)
+                yield b"x" * (11 * 1024 * 1024)
+            consumed.append("tail")
+            yield b"tail"
+    async def never(req):
+        raise AssertionError("handler must not run for oversize body")
+    monkeypatch.setattr(api, "KEYS", {})
+    resp = asyncio.run(api._guard(FakeReq(), never))
+    assert resp.status_code == 413
+    assert "tail" not in consumed and len(consumed) == 2
+    # within-cap chunked body still reaches handler intact (real trace
+    # ingest through TestClient with a generator body)
+    from fastapi.testclient import TestClient
+    import json as _json
+    pid = _patient()
+    payload = _json.dumps({"patient_id": pid, "samples": NORM,
+                           "fs": 300}).encode()
+    def gen():
+        for i in range(0, len(payload), 4096):
+            yield payload[i:i + 4096]
+    c = TestClient(api.app, raise_server_exceptions=False)
+    r = c.post("/recordings", content=gen(),
+               headers={"Content-Type": "application/json"})
+    assert r.status_code == 201 and r.json()["band"] == "low", r.text[:300]

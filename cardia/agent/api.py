@@ -19,14 +19,40 @@ app = FastAPI(title="Cardia autonomous screening agent", version="2.2.0",
               redoc_url="/redoc" if _docs else None,
               openapi_url="/openapi.json" if _docs else None)
 
+_ROLES = {"ingest", "clinician", "readonly", "admin"}
+
 def _keys():
+    # Malformed key config must fail loudly at startup, never silently:
+    # a typo'd role/tenant/actor previously vanished (user locked out
+    # with no signal) or surfaced later as 422/500s, and a duplicate
+    # key silently overwrote the earlier role/tenant binding - the
+    # same credential quietly becoming a different clinic's admin.
     out = {}
     for part in os.environ.get("CARDIA_API_KEYS", "").split(","):
-        bits = part.strip().split(":")
-        if len(bits) in (3, 4) and bits[0]:
-            out[bits[0]] = (bits[1], bits[2], bits[3] if len(bits) == 4 else "default")
+        if not part.strip():
+            continue
+        bits = [b.strip() for b in part.strip().split(":")]
+        if len(bits) not in (3, 4) or not bits[0]:
+            raise RuntimeError(
+                "CARDIA_API_KEYS entry must be key:role:actor[:tenant]")
+        key, role, actor = bits[0], bits[1], bits[2]
+        tenant = bits[3] if len(bits) == 4 else "default"
+        if role not in _ROLES:
+            raise RuntimeError(f"CARDIA_API_KEYS role must be one of {sorted(_ROLES)}")
+        try:
+            actor = core.require_actor(actor)
+            tenant = core.validate_tenant_id(tenant)
+        except core.InputError as e:
+            raise RuntimeError(f"CARDIA_API_KEYS entry invalid: {e}")
+        if key in out:
+            raise RuntimeError("CARDIA_API_KEYS contains a duplicate key")
+        out[key] = (role, actor, tenant)
     legacy = os.environ.get("CARDIA_API_KEY")
     if legacy:
+        if legacy in out:
+            raise RuntimeError(
+                "CARDIA_API_KEY duplicates a CARDIA_API_KEYS entry; "
+                "refusing to silently rebind it to admin/default")
         out[legacy] = ("admin", "admin", "default")
     return out
 
@@ -85,11 +111,6 @@ async def _guard(request: Request, call_next):
             return JSONResponse(status_code=400, content={"detail": "invalid content-length"})
         if cl_int < 0 or cl_int > 20 * 1024 * 1024:
             return JSONResponse(status_code=413, content={"detail": "body over 20MB cap"})
-    elif request.method in ("POST", "PUT", "PATCH"):
-        # chunked / no content-length: cap actual bytes, never parse unbounded
-        body = await request.body()
-        if len(body) > 20 * 1024 * 1024:
-            return JSONResponse(status_code=413, content={"detail": "body over 20MB cap"})
     if KEYS:
         key = request.headers.get("x-api-key", "")
         if key not in KEYS:
@@ -117,6 +138,22 @@ async def _guard(request: Request, call_next):
             # to every authenticated key by default
             return JSONResponse(status_code=403,
                 content={"detail": "route has no declared roles"})
+    if request.method in ("POST", "PUT", "PATCH"):
+        # Auth/role/rate already passed above.
+        # Cap actual bytes AS THEY ARRIVE, whatever content-length
+        # claims: reading the whole body first and checking after
+        # (previous code) lets a chunked sender grow memory without
+        # bound before the 413 ever fires (CWE-400/770). Abort as
+        # soon as the cap is crossed; buffer only within-cap bodies
+        # and replay them to the handler via the body cache.
+        chunks, total = [], 0
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > 20 * 1024 * 1024:
+                return JSONResponse(status_code=413,
+                                    content={"detail": "body over 20MB cap"})
+            chunks.append(chunk)
+        request._body = b"".join(chunks)
     return await call_next(request)
 
 class Patient(BaseModel):
