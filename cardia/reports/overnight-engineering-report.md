@@ -46,3 +46,18 @@ Clinician-supervised platform framing accepted. Added: protocol engine
 (draft, needs named clinical owner), rhythm-characteristic descriptive
 flags layer, task acknowledgement. Kenya Core FHIR profiles prioritised
 over vendor parsers. Success metric = whole pathway, not detection.
+
+## Clinical Integrity and Model Provenance batches 2026-12-31
+- Provenance registry per inference: model hashes, locked thresholds
+  (0.05/0.05/0.15), input hash; tenant-checked; pre-registry recordings
+  reported as no-provenance, never reconstructed. Commit fb59e83.
+- Unresolved-findings view (age, overdue) + clinician disagreement
+  matrix with denominators. Commit 953f060.
+- Referral lifecycle: creation gated on clinician-confirmed AFib,
+  destination explicit, guarded transitions, overdue view. e31cb63.
+- Facility metrics (coverage by site, denominators) + offline sync
+  states. Commit 486f352.
+- API wiring with RBAC/tenant scope, live-verified. Commit 0a61c82.
+Tests: 55 passed. Thresholds untouched. No diagnosis/treatment autonomy.
+Register statuses unchanged: remaining PARTIAL/BLOCKED need external
+inputs (samples, Postgres/Docker execution, clinical owner, approvals).
