@@ -317,16 +317,17 @@ def anticoagulation_decision_record(state, clinician, note=""):
 
 def retention_sweep(retention_days=3650, legal_hold_ids=(), now=None):
     """Task 18: report-only by default; deletion audited, legal hold respected."""
+    # Cap at 100 years (audit retention is >=20y): 10**400 raised raw
+    # OverflowError in the cutoff arithmetic, 1e308 silently meant
+    # "nothing ever eligible" - both corrupt a retention decision.
     if isinstance(retention_days, bool) or not isinstance(retention_days, (int, float)) \
-            or retention_days != retention_days or retention_days in (float("inf"), float("-inf")) or retention_days < 0:
-        raise core.InputError("retention_days must be a non-negative number")
+            or retention_days != retention_days or not (0 <= retention_days <= 36500):
+        raise core.InputError("retention_days must be a number in [0, 36500]")
     if isinstance(legal_hold_ids, (str, bytes)) or legal_hold_ids is None:
         raise core.InputError("legal_hold_ids must be a collection of ids")
+    now = core.validate_now(now)
     if now is None:
         now = time.time()
-    if isinstance(now, bool) or not isinstance(now, (int, float)) \
-            or now != now or now in (float("inf"), float("-inf")):
-        raise core.InputError("now must be epoch seconds")
     try:
         _holds = set(legal_hold_ids)  # materialise once: generators exhaust
     except TypeError:

@@ -30,5 +30,5 @@ for t in core.queue():
     print(" ", t["kind"], "prio", t["priority"])
 
 print("\nSweep (simulate overdue by sweeping far future):")
-print(core.sweep(now=9999999999))
+print(core.sweep(now=4102444800))
 print("\nStats:", core.stats())

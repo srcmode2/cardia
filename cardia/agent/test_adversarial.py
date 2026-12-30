@@ -529,7 +529,7 @@ def test_concurrent_complete_and_sweep_single_effect():
                               (t["id"],)).fetchone()[0]
         assert n == 1
     with ThreadPoolExecutor(4) as ex:
-        outs = list(ex.map(lambda i: core.sweep(now=9999999999), range(4)))
+        outs = list(ex.map(lambda i: core.sweep(now=4102444800), range(4)))
     ids = [e["task_id"] for o in outs for e in o["escalated"]]
     assert len(ids) == len(set(ids)), "concurrent sweeps double-escalated"
 
@@ -1206,7 +1206,7 @@ def test_referral_v2_bleeding_episode_retention_types():
     with pytest.raises(core.InputError):
         clinical.episode_transition(["CREATED"], "CLOSED")
     # generator legal-hold ids must be honoured, not exhausted on first use
-    out = clinical.retention_sweep(0, (x for x in ["nope"]), now=9999999999)
+    out = clinical.retention_sweep(0, (x for x in ["nope"]), now=4102444800)
     assert out["action"].startswith("none taken")
     with pytest.raises(core.InputError):
         clinical.retention_sweep(0, (), now=float("nan"))
@@ -1646,3 +1646,29 @@ def test_queue_huge_offset_empty_page_not_500():
     assert resp.status_code == 200 and resp.json() == {"queue": []}
     resp = c.get("/queue", params={"limit": 10**30, "offset": -5})
     assert resp.status_code == 200 and resp.json()["queue"]
+
+def test_huge_epoch_and_retention_overflow_fail_safe():
+    """now=10**400 raised raw OverflowError (float/SQLite conversion)
+    in sweep/unresolved/referral/facility/retention, verified live;
+    finite 1e308 would mass-escalate like inf. Epoch range-checked
+    before conversion; retention capped at 100 years. Epoch 0 and
+    the 2100 bound remain valid explicit nows."""
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)  # real AFib trace
+    assert r["band"] == "high"
+    for bad in (10**400, 1e308, -1, 4102444801, float("inf")):
+        for fn in (lambda b=bad: core.sweep(now=b),
+                   lambda b=bad: clinical.unresolved_findings(now=b),
+                   lambda b=bad: clinical.referral_overdue(now=b),
+                   lambda b=bad: clinical.facility_metrics(now=b),
+                   lambda b=bad: clinical.retention_sweep(now=b)):
+            with pytest.raises(core.InputError):
+                fn()
+    for bad_days in (10**400, 1e308, 36501):
+        with pytest.raises(core.InputError):
+            clinical.retention_sweep(retention_days=bad_days)
+    # no mass escalation happened from the rejected nows
+    assert all((t.get("escalated_tier") or 0) == 0 for t in core.queue())
+    assert core.sweep(now=0)["escalated"] == []
+    assert clinical.retention_sweep(retention_days=36500, now=4102444800)[
+        "action"].startswith("none taken")

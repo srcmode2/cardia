@@ -69,7 +69,7 @@ def test_invalid_decision_label(pid):
         core.clinician_decision(r["recording_id"], "maybe")
 
 def test_sweep_escalates_overdue(pid):
-    out = core.sweep(now=9999999999)
+    out = core.sweep(now=4102444800)
     assert isinstance(out["escalated"], list)
 
 def test_stats_shape(pid):

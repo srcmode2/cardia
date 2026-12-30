@@ -259,8 +259,13 @@ def validate_tenant_optional(tenant_id):
 def validate_now(now):
     if now is None:
         return None
-    if type(now) not in (int, float) or now != now or now in (float("inf"), float("-inf")):
-        raise InputError("now must be a finite epoch number")
+    # Range-check BEFORE float()/SQLite binding: 10**400 raised raw
+    # OverflowError, and finite-but-absurd 1e308 would mass-escalate
+    # every task exactly like inf did. Plausible clinical epoch only:
+    # 1970-01-01 .. 2100-01-01 (epoch 0 stays a real, explicit now).
+    if type(now) not in (int, float) or now != now \
+            or not (0 <= now <= 4102444800):
+        raise InputError("now must be an epoch number in [0, 4102444800]")
     return float(now)
 
 RISK_KEYS = ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular")

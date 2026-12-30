@@ -1020,3 +1020,30 @@ rows in SQLite; cursor/keyset pagination is the scale answer if a
 real clinic queue ever grows large, not needed at current size.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 4250/4300 + huge-epoch overflow; suite 229
+Fresh 4250: Normal 46 low/1 bord/0 high/3 unrd; fresh 4300: Normal
+38 low/1 bord/0 high/11 unrd (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe numeric time found overflow, fixed: now=10**400
+raised raw OverflowError (float/SQLite conversion) in sweep,
+unresolved, referral-overdue, facility and retention paths,
+verified live; finite-but-absurd 1e308 would mass-escalate every
+task exactly like the earlier inf bug. validate_now now
+range-checks a plausible clinical epoch [0, 4102444800]
+(1970..2100, epoch 0 preserved) BEFORE float conversion or SQLite
+binding, so every caller inherits it. retention_days capped at
+36500 (100 years; audit retention is >=20y): 10**400 overflowed
+the cutoff arithmetic and 1e308 silently meant nothing ever
+eligible. Internal far-future test nows moved from year 2286 to
+the 2100 bound, intent unchanged. Regression test added.
+Suite 229.
+Research check: CWE-190 integer overflow - validate numeric
+input within its expected range, minimum and maximum, before
+arithmetic/conversion; time values feeding security/clinical
+decisions are a named overflow consequence. Honest limit: the
+2100 bound is a plausibility guard, not clock integrity - a
+wrong-but-plausible host clock still shifts due/escalation times;
+no trusted-time source or clock-drift monitor exists yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
