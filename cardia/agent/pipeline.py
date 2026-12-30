@@ -44,9 +44,17 @@ def parse_csv(text):
     if width == 1:
         return [r[0] for r in rows]
     col0 = np.array([r[0] for r in rows]); col1 = np.array([r[1] for r in rows])
-    if np.all(np.diff(col0) > 0):  # time column first
+    mono0, mono1 = np.all(np.diff(col0) > 0), np.all(np.diff(col1) > 0)
+    if mono0 and mono1:
+        # Both monotonic: cannot tell time from signal, and a real ECG
+        # trace is never monotonic over 100+ samples. Guessing would
+        # score the time column as the waveform.
+        raise InputError(
+            "CSV has two monotonic columns; cannot tell time from signal - "
+            "export a single lead (optionally with time)")
+    if mono0:  # time column first
         return col1.tolist()
-    if np.all(np.diff(col1) > 0):  # time column second
+    if mono1:  # time column second
         return col0.tolist()
     raise InputError(
         "CSV has two non-monotonic columns; cannot tell signal from a "

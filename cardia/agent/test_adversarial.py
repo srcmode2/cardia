@@ -637,6 +637,9 @@ def test_parse_csv_multilead_and_garbage_rows_rejected():
     with pytest.raises(InputError):
         parse_csv("\n".join(["0.1"] * 50 + ["GARBAGE"] + ["0.2"] * 60))
     assert len(parse_csv("time,ecg\n" + "\n".join(f"{i/300},{i%5}" for i in range(200)))) == 200
+    # both columns monotonic: time/signal ambiguous, never guess
+    with pytest.raises(InputError):
+        parse_csv("\n".join(f"{i*0.001},{i*0.01}" for i in range(200)))
 
 def test_control_chars_and_bool_samples_rejected():
     import pytest
