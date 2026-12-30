@@ -509,3 +509,12 @@ Leak fixed: hl7_oru now= non-datetime AttributeError, patient_ref
 non-string coerced. Regression test added. Suite 205.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch 2026-12-31 (suite 206)
+Fresh real-data offsets 2300/2350 (n=100 each, N/O only as A/~ exhausted):
+2300 N 40 low/7 unreadable/1 high/2 borderline, O 33/8/4/5;
+2350 N 37 low/13 unreadable/0 high, O 34 low/9 borderline/5 high/2 unreadable.
+Integrity 0, audit breaks 0. Adversarial: bleeding checklist non-bool
+values, referral_v2 non-dict/non-text, anticoagulation note type,
+retention inf — all now InputError; unknown bleeding stays unknown.
+Locked thresholds untouched.

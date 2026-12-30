@@ -1122,3 +1122,20 @@ def test_hl7_now_and_ref_type_leaks():
         with _pt.raises(interop.InteropError):
             fn()
     assert "ORU^R01" in interop.hl7_oru(s, "p1")
+
+def test_clinical_record_type_leaks_rejected():
+    import pytest
+    from agent import clinical, core
+    assert len(clinical.bleeding_checklist([1])["unknown"]) == 7
+    with pytest.raises(core.InputError):
+        clinical.bleeding_checklist({"prior_bleed": "yes"})
+    assert clinical.bleeding_checklist(None)["unknown"]  # unknown != absent
+    assert clinical.bleeding_checklist({"prior_bleed": True})["prior_bleed"] is True
+    with pytest.raises(core.InputError):
+        clinical.referral_v2([1], {})
+    with pytest.raises(core.InputError):
+        clinical.referral_v2({}, {}, meds=123)
+    with pytest.raises(core.InputError):
+        clinical.anticoagulation_decision_record("discussed", "dr", note=123)
+    with pytest.raises(core.InputError):
+        clinical.retention_sweep(float("inf"))

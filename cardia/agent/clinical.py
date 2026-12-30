@@ -247,6 +247,10 @@ def bleeding_checklist(record):
         record = {}  # unknown != absent: all fields unknown
     fields = ("prior_bleed", "uncontrolled_hypertension", "renal_impairment",
               "liver_impairment", "interacting_meds", "alcohol_excess", "fall_risk")
+    for f in fields:
+        v = record.get(f)
+        if v is not None and not isinstance(v, bool):
+            raise core.InputError(f"{f} must be true, false, or unknown")
     out = {f: record.get(f) for f in fields}
     out["unknown"] = [f for f in fields if record.get(f) is None]
     out["note"] = "clinician assessment required; no autonomous recommendation"
@@ -255,6 +259,12 @@ def bleeding_checklist(record):
 def referral_v2(patient, recording, meds=None, allergies=None, renal=None,
                 contraindications=None):
     """Task 07: missing data explicit, never invented."""
+    if not isinstance(patient, dict) or not isinstance(recording, dict):
+        raise core.InputError("patient and recording must be objects")
+    for _lbl, _v in (("meds", meds), ("allergies", allergies),
+                     ("renal", renal), ("contraindications", contraindications)):
+        if _v is not None:
+            core.clean_text(_v, _lbl, 500)
     def show(label, v): return f"{label}: {v if v else 'UNKNOWN - not recorded'}"
     return "\n".join([
         "CARDIA SCREENING REFERRAL v2 (screening result, not a diagnosis)",
@@ -275,6 +285,7 @@ def anticoagulation_decision_record(state, clinician, note=""):
     core.clean_text(clinician, "clinician", 128)
     if not isinstance(clinician, str) or not clinician:
         raise core.InputError("clinician must be a non-empty string")
+    core.clean_text(note, "note", 1000)
     return {"state": state, "clinician": clinician, "note": note,
             "recorded": time.time(),
             "boundary": "clinician decision only; system does not prescribe"}
@@ -282,7 +293,7 @@ def anticoagulation_decision_record(state, clinician, note=""):
 def retention_sweep(retention_days=3650, legal_hold_ids=(), now=None):
     """Task 18: report-only by default; deletion audited, legal hold respected."""
     if isinstance(retention_days, bool) or not isinstance(retention_days, (int, float)) \
-            or retention_days != retention_days or retention_days < 0:
+            or retention_days != retention_days or retention_days in (float("inf"), float("-inf")) or retention_days < 0:
         raise core.InputError("retention_days must be a non-negative number")
     if isinstance(legal_hold_ids, (str, bytes)) or legal_hold_ids is None:
         raise core.InputError("legal_hold_ids must be a collection of ids")
