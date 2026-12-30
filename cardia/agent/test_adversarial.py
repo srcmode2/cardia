@@ -614,3 +614,16 @@ def test_parse_csv_ragged_and_nonfinite_rejected():
         with pytest.raises(core.InputError):
             parse_csv("\n".join([bad] * 200))
     assert len(parse_csv("\n".join(["0.1"] * 200))) == 200
+
+def test_decision_flip_cancels_booked_referral():
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr")
+    ref = clinical.create_referral(r["recording_id"], "Cardiology")
+    clinical.referral_transition(ref["referral_id"], "sent", "dr")
+    clinical.referral_transition(ref["referral_id"], "acknowledged", "dr")
+    clinical.referral_transition(ref["referral_id"], "appointment_booked", "dr")
+    core.clinician_decision(r["recording_id"], "not_afib", actor="dr")
+    st = core.db().execute("SELECT state FROM referrals WHERE id=?",
+                           (ref["referral_id"],)).fetchone()[0]
+    assert st == "cancelled"

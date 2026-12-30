@@ -622,6 +622,7 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
                          "documented visual-read note (>=10 chars); otherwise inconclusive")
     prev = c.execute("SELECT * FROM outcomes WHERE recording_id=?", (recording_id,)).fetchone()
     if prev and prev["clinician_label"] == label:
+        c.rollback()  # do not leak the BEGIN IMMEDIATE write lock
         return {"recording_id": recording_id, "label": label,
                 "next_task": None, "idempotent_replay": True}
     c.execute("INSERT OR REPLACE INTO outcomes VALUES(?,?,?,?)", (recording_id, label, note, now))
@@ -647,7 +648,7 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
                      AND state='open' AND kind IN ('referral_12lead_echo_labs','treatment_check')""",
                   (now, recording_id))
         try:
-            c.execute("UPDATE referrals SET state='cancelled', updated=? WHERE recording_id=? AND state IN ('pending','sent')", (now, recording_id))
+            c.execute("UPDATE referrals SET state='cancelled', updated=? WHERE recording_id=? AND state IN ('pending','sent','acknowledged','appointment_booked')", (now, recording_id))
         except Exception:
             pass
     c.commit()
