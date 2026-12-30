@@ -504,8 +504,11 @@ def queue_notification(patient_id, template, channel="sms", tenant_id="default",
     c.execute("""CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY,
         patient_id TEXT, tenant_id TEXT, channel TEXT, template TEXT,
         body TEXT, state TEXT, created REAL, updated REAL)""")
-    p = c.execute("SELECT tenant_id FROM patients WHERE id=?", (patient_id,)).fetchone()
+    p = c.execute("SELECT tenant_id, consent_status FROM patients WHERE id=?", (patient_id,)).fetchone()
     if not p: raise ValueError("unknown patient")
+    if (p["consent_status"] or "unknown") != "granted":
+        raise core.InputError("notification requires granted consent; "
+                              f"consent_status={p['consent_status'] or 'unknown'}")
     if (p["tenant_id"] or "default") != tenant_id:
         raise core.InputError("cross-tenant notification denied")
     msg = render_message(template, channel=channel, **vars)
