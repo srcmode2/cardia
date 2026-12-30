@@ -731,10 +731,14 @@ def write_report(R):
     for band, v in t["by_band"].items():
         A(f"- {band}: {v['tasks']} tasks / {v['recordings']} recordings "
           f"{v['by_kind']}")
-    A("- Driver: unknown risk factors raise risk_weight to 2.0 (age-60 shell, 5 unknown factors x0.2; threshold >=2.0), so "
-      "every low-band recording also gets repeat_recording day +2/+4. "
-      "Unknown is treated as not-zero-risk by design; the operational cost "
-      "is visible here and in the scenario comparison below.")
+    A("- FINDING (float boundary): unknown risk should raise risk_weight to "
+      "2.0 (age-60 shell, 5 unknown factors x0.2) and trigger low-band "
+      "repeat +2/+4 at threshold >=2.0, but 1.0+0.2*5 = "
+      "1.9999999999999998 in binary floating point, so NO low-band repeat "
+      "tasks fired (low repeat_recording = 0; all repeats are borderline "
+      "protocol). Unknown-risk and known-no-risk scenarios therefore "
+      "produce near-identical task loads. Fix belongs to the backend lane "
+      "(round/epsilon), not a threshold change; not fixed here.")
     A("")
     A("### Subgroups (in-sample)")
     A("Duration:")
@@ -830,9 +834,10 @@ def write_report(R):
     A("Reading: borderline = clinician + repeat +2/+4 (3 tasks); high = "
       "clinician (1, +urgent if HR extreme); unreadable = rerecord first "
       "time per patient, clinician_confirm on repeats (single-patient "
-      "scenario shows the escalation); low = 0 tasks only when risk is "
-      "known-low and not audit-sampled — unknown risk adds repeat +2/+4, "
-      "audit sampling adds ~1-in-20. Task counts exceeding readable "
+      "scenario shows the escalation); low = 0 tasks unless safety-flagged, "
+      "urgent HR, or audit-sampled (~1-in-20); unknown-risk repeat +2/+4 "
+      "was intended but did not fire (float-boundary finding, section 1). "
+      "Task counts exceeding readable "
       "recordings are therefore expected workflow multiplicity, now "
       "documented per kind/band.")
     A("")
@@ -843,8 +848,10 @@ def write_report(R):
     A("- Coverage loss: ~1 in 7 CinC records unreadable OOF; AFib coverage "
       "loss directly caps detection. Repeat-recording completion in the "
       "field is unmeasured.")
-    A("- Unknown demographics/risk inflate queue load via repeat protocol; "
-      "intake completeness is an operational requirement, not a nicety.")
+    A("- Unknown-risk repeat protocol silently never fires (float boundary, "
+      "section 1): intended safety net for unknown-risk low results is "
+      "currently dead code at exactly the unknown-all-factors weight. "
+      "Intake completeness still matters for priority/CHA completeness.")
     A("- Short crops and resampled fs degrade coverage/AUC (table above); "
       "10s recordings are materially weaker. Native-device fs behaviour "
       "unproven.")

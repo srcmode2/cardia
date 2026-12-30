@@ -39,7 +39,7 @@ Score quantiles by class (scored only):
 - high: 1030 tasks / 958 recordings {'clinician_confirm': 958, 'urgent_symptom_review': 72}
 - low: 603 tasks / 5839 recordings {'low_band_audit': 283, 'clinician_confirm': 275, 'urgent_symptom_review': 45}
 - unreadable: 1296 tasks / 1296 recordings {'rerecord': 1296}
-- Driver: unknown risk factors raise risk_weight to 2.0 (age-60 shell, 5 unknown factors x0.2; threshold >=2.0), so every low-band recording also gets repeat_recording day +2/+4. Unknown is treated as not-zero-risk by design; the operational cost is visible here and in the scenario comparison below.
+- FINDING (float boundary): unknown risk should raise risk_weight to 2.0 (age-60 shell, 5 unknown factors x0.2) and trigger low-band repeat +2/+4 at threshold >=2.0, but 1.0+0.2*5 = 1.9999999999999998 in binary floating point, so NO low-band repeat tasks fired (low repeat_recording = 0; all 870 repeats are borderline protocol). Unknown-risk and known-no-risk scenarios therefore produce near-identical task loads. Fix belongs to the backend lane (round/epsilon), not a threshold change; not fixed here.
 
 ### Subgroups (in-sample)
 Duration:
@@ -153,12 +153,12 @@ Paired flips vs native (AFib high->low/unreadable / non-AFib ->high):
 - pooled_distinct_unknown: 120 tasks, by kind {'rerecord': 58, 'clinician_confirm': 45, 'repeat_recording': 10, 'low_band_audit': 6, 'urgent_symptom_review': 1}, zero-task 51, multiple-task 6, per-recording {'0': 51, '1': 103, '2': 1, '3': 5}
 - governance_hold_unknown: 160 tasks, by kind {'governance_hold': 160}, zero-task 0, multiple-task 0, per-recording {'1': 160}
 
-Reading: borderline = clinician + repeat +2/+4 (3 tasks); high = clinician (1, +urgent if HR extreme); unreadable = rerecord first time per patient, clinician_confirm on repeats (single-patient scenario shows the escalation); low = 0 tasks only when risk is known-low and not audit-sampled — unknown risk adds repeat +2/+4, audit sampling adds ~1-in-20. Task counts exceeding readable recordings are therefore expected workflow multiplicity, now documented per kind/band.
+Reading: borderline = clinician + repeat +2/+4 (3 tasks); high = clinician (1, +urgent if HR extreme); unreadable = rerecord first time per patient, clinician_confirm on repeats (single-patient scenario shows the escalation); low = 0 tasks unless safety-flagged (clinician_confirm), urgent HR, or audit-sampled (~1-in-20); unknown-risk repeat +2/+4 was intended but did not fire due to the float-boundary finding above. Task counts exceeding readable recordings are therefore expected workflow multiplicity, now documented per kind/band.
 
 ## 7. Weaknesses measured (not fixed here; thresholds locked)
 - Other-rhythm false positives remain the dominant error: see OOF Other high rate above; single-lead information ceiling per prior investigation. Do not raise threshold to suppress (Glen instruction).
 - Coverage loss: ~1 in 7 CinC records unreadable OOF; AFib coverage loss directly caps detection. Repeat-recording completion in the field is unmeasured.
-- Unknown demographics/risk inflate queue load via repeat protocol; intake completeness is an operational requirement, not a nicety.
+- Unknown-risk repeat protocol silently never fires (float boundary, section 1): intended safety net for unknown-risk low results is currently dead code at exactly the unknown-all-factors weight. Intake completeness still matters for priority/CHA completeness.
 - Short crops and resampled fs degrade coverage/AUC (table above); 10s recordings are materially weaker. Native-device fs behaviour unproven.
 - Noise arms fail mostly safe (unreadable) but scored survivors are a selected subset; AUC under noise is survivorship-biased.
 - No age/sex/site/device subgroups available in CinC/AFDB headers; fairness and site drift remain unmeasured. Prospective, clinician-supervised evaluation is still required; this is not clinical validation.
