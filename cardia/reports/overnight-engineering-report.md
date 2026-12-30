@@ -68,3 +68,15 @@ acquisition taxonomy (b8a95ac), real-data regression (3d80a40),
 integrity verifier (21e9178), integrity doc. Tests: 59 passed.
 Morning handover due 07:00 Asia/Dubai 2026-12-31 via hourly cron;
 this subagent run reports batches to parent for relay.
+
+## Integrity batches continued (tests 59 -> 70)
+- Model/protocol/preprocessing/threshold/environment stamp on every
+  recording; research vs clinical separation (939a41d); real bug found:
+  research low-band audit/repeat tasks now gated (a9a65db).
+- Active v1 standalone vs backend v2 metrics separated in UI/docs (1659751).
+- Urgent override, incomplete CHA, duplicate, failed-notification tests (d91f972).
+- Clinical integrity report with evidence (7c7da5b).
+- Verifier environment/version checks + SBOM (c94b5e3).
+- Stats clinical-only tenant-scoped (de02102); backup/restore drill (34d7177).
+- Referral wording as clinician considerations (444f137).
+Register counts unchanged 30/17/3 honest; PARTIALs need external inputs.
