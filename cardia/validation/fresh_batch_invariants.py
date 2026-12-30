@@ -14,7 +14,8 @@ for n, lab in sorted(labels.items()):
     by.setdefault(lab, []).append(n)
 picked = []
 for lab in "NAO~":
-    picked += [(n, lab) for n in by[lab][200:250]]  # fresh offset
+    off=int(os.environ.get("FRESH_OFFSET","300"))
+    picked += [(n, lab) for n in by[lab][off:off+50]]  # fresh offset
 pid = core.add_patient("Fresh Batch", 70, consent_status="granted")
 results = {}
 for name, lab in picked:

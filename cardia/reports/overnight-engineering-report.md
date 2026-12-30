@@ -161,3 +161,14 @@ Suite 139+ passed. Locked thresholds untouched.
   Other 6 high/11 borderline/26 low/7 unreadable; Noisy 34/34 unreadable.
   Integrity issues 0, audit chain breaks 0. Locked thresholds.
 Register 30 PASS / 17 PARTIAL / 3 BLOCKED unchanged honestly.
+
+## Adversarial API batch 2026-12-31 (147 tests)
+- Chunked/no-content-length body bypassed 20MB cap (21MB parsed -> 422);
+  guard now caps actual bytes -> 413. Regression test added.
+- X-Request-ID echoed unsanitized (CRLF injection surface); strict
+  [A-Za-z0-9-]{1,64} else regenerated.
+- Consistency sweep: no HR150 / CHA2DS2-VASc / stale repeat text in
+  code/docs/UI; locked thresholds 0.05/0.05/0.15 single source.
+Register 30 PASS / 17 PARTIAL / 3 BLOCKED unchanged honestly;
+PARTIALs need external inputs (clinical owner, Postgres/Docker
+execution, samples, PPB/DHA/DPIA, prospective validation).
