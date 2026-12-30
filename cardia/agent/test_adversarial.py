@@ -662,3 +662,27 @@ def test_timeline_labels_research_environment():
     clinical.ingest_with_safety(pid, AFIB, 300, environment="research")
     ev = clinical.patient_timeline(pid)["events"][0]
     assert ev["environment"] == "research" and "Research" in ev["label"]
+
+def test_tenant_id_and_api_sample_types_validated(monkeypatch):
+    for bad in ("a\nb", "x" * 65, "", 123, None):
+        with pytest.raises(core.InputError):
+            core.add_patient("T", 70, tenant_id=bad)
+    monkeypatch.setenv("CARDIA_API_KEYS", "ik:ingest:w")
+    import importlib
+    from agent import api
+    monkeypatch.setattr(api, "KEYS", api.KEYS)
+    importlib.reload(api)
+    from fastapi.testclient import TestClient
+    cl = TestClient(api.app, raise_server_exceptions=False)
+    pid = cl.post("/patients", json={"name": "S", "age": 70,
+                  "consent_status": "granted"},
+                  headers={"X-API-Key": "ik"}).json()["patient_id"]
+    for bad_samples in ([True, False] * 4500, ["0.1"] * 9000):
+        r = cl.post("/recordings", json={"patient_id": pid,
+                    "samples": bad_samples, "fs": 300},
+                    headers={"X-API-Key": "ik"})
+        assert r.status_code == 422, r.text[:200]
+    # real trace still ingests (ints/floats are legitimate JSON numbers)
+    r = cl.post("/recordings", json={"patient_id": pid, "samples": AFIB,
+                "fs": 300}, headers={"X-API-Key": "ik"})
+    assert r.status_code == 201 and r.json()["band"] == "high"
