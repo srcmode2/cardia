@@ -162,7 +162,7 @@ def referral_v2(patient, recording, meds=None, allergies=None, renal=None,
         show("Band", recording.get("band")),
         show("Medications", meds), show("Allergies", allergies),
         show("Renal function", renal), show("Contraindications", contraindications),
-        "Requested: 12-lead ECG, labs, echo; clinician anticoagulation decision.",
+        "Clinician-review considerations (approved protocol, not automatic instructions): 12-lead ECG, labs, echo; clinician anticoagulation decision.",
         "Waveform available in Cardia for clinician review."])
 
 def anticoagulation_decision_record(state, clinician, note=""):

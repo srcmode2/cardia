@@ -29,3 +29,11 @@ Errors: 401 bad/missing key, 403 role, 404 unknown id, 422 invalid input.
 - Waveform stored compressed + SHA-256; model ONNX hash-verified at startup,
   `model_version` stamped per recording.
 - PHI name/phone Fernet-encrypted at rest when `CARDIA_PHI_KEY` set.
+
+## Integrity fields (2026-12-31)
+- `POST /recordings` accepts `environment`: clinical|research|development.
+  Research/development recordings create no clinical tasks and are
+  excluded from queue/stats.
+- Every recording response stamps `model_version`, `protocol_version`,
+  `preprocessing_version`, `thresholds_locked`, `environment`,
+  `validation_report`.

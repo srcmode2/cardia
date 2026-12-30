@@ -102,9 +102,10 @@ def reason(patient, analysis, rhy):
         out["assessment"] = "Rhythm pattern consistent with AFib screening-positive. Not a diagnosis."
         out["uncertainty"] = ("other rhythms and irregular-normal patients false-flag; "
                               "clinician must visually confirm the trace")
-        out["next_action"] = ("Clinician confirmation now; if confirmed: 12-lead ECG, labs "
-                              "(CBC, metabolic, TSH), echo, stroke-risk score, "
-                              "anticoagulation decision, rate/rhythm plan")
+        out["next_action"] = ("Clinician confirmation now. If confirmed, clinician-review "
+                              "considerations under approved protocol (not automatic "
+                              "instructions): 12-lead ECG, labs, echo, stroke-risk "
+                              "assessment, anticoagulation decision, rate/rhythm plan")
     elif band == "borderline":
         out["assessment"] = "Indeterminate: pattern neither clearly regular nor AFib-like."
         out["uncertainty"] = "high — borderline band is where ectopy and early/paroxysmal AFib overlap"

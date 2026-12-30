@@ -320,7 +320,7 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
     if label == "afib_confirmed":
         c.execute("UPDATE recordings SET state='referral_pending', updated=? WHERE id=?", (now, recording_id))
         nxt = _task(c, recording_id, rec["patient_id"], "referral_12lead_echo_labs", 5.0, now + 7*86400,
-                    "Book 12-lead ECG, echo, labs; stroke-risk score; anticoagulation decision by clinician")
+                    "Clinician-confirmed AFib: arrange referral per protocol; considerations 12-lead ECG, echo, labs, stroke-risk assessment; anticoagulation decision by clinician")
         _task(c, recording_id, rec["patient_id"], "treatment_check", 4.0, now + 30*86400,
               "Verify anticoagulation started / adherence; escalate if not")
     elif label == "inconclusive":
