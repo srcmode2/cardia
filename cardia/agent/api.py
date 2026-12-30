@@ -8,11 +8,15 @@ import os, time, uuid
 from collections import defaultdict, deque
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 from typing import Optional
 from . import core, clinical, integrity, jobs, notify
 
-app = FastAPI(title="Cardia autonomous screening agent", version="2.2.0")
+_docs = os.environ.get("CARDIA_ENABLE_DOCS") == "1"
+app = FastAPI(title="Cardia autonomous screening agent", version="2.2.0",
+              docs_url="/docs" if _docs else None,
+              redoc_url="/redoc" if _docs else None,
+              openapi_url="/openapi.json" if _docs else None)
 
 def _keys():
     out = {}
@@ -98,7 +102,7 @@ async def _guard(request: Request, call_next):
 class Patient(BaseModel):
     model_config = {"extra": "forbid"}
     name: str = Field(min_length=1, max_length=200)
-    age: Optional[int] = Field(default=None, ge=0, le=130)
+    age: Optional[StrictInt] = Field(default=None, ge=0, le=130)
     sex: Optional[str] = Field(default=None, max_length=20)
     phone: Optional[str] = Field(default=None, max_length=32)
     risk: Optional[dict] = None
@@ -111,7 +115,7 @@ class Recording(BaseModel):
     model_config = {"extra": "forbid"}
     patient_id: str = Field(max_length=64)
     samples: list[float] = Field(max_length=300000)  # 10 min at 500 Hz cap
-    fs: int = Field(default=300, ge=1, le=10000)
+    fs: StrictInt = Field(default=300, ge=1, le=10000)
     source: str = Field(default="upload", max_length=64)
     idempotency_key: Optional[str] = Field(default=None, max_length=64)
     symptoms: Optional[dict] = None
@@ -274,7 +278,7 @@ class Referral(BaseModel):
     model_config = {"extra": "forbid"}
     recording_id: str = Field(max_length=64)
     destination: str = Field(min_length=1, max_length=200)
-    due_days: int = Field(default=7, ge=1, le=90)
+    due_days: StrictInt = Field(default=7, ge=1, le=90)
 
 @app.post("/referrals", status_code=201)
 def create_referral(r: Referral, request: Request):

@@ -31,6 +31,10 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
     """Tasks 01/02/11: urgent symptoms and extreme HR create same-day tasks
     regardless of AFib band. Tenant stamped on recording/tasks."""
     symptoms = validate_symptoms(symptoms)
+    if environment != "clinical" and any(symptoms.get(s) for s in URGENT_SYMPTOMS):
+        raise core.InputError(
+            "urgent symptoms require the clinical environment; "
+            "research/development ingest cannot escalate them")
     c = core.db()
     patient = c.execute("SELECT * FROM patients WHERE id=?", (patient_id,)).fetchone()
     if patient is None: raise core.InputError("unknown patient_id")

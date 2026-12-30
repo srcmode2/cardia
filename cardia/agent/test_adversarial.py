@@ -368,3 +368,28 @@ def test_concurrent_same_key_ingest_replays():
     assert len({r["recording_id"] for r in res}) == 1
     c = core.db()
     assert c.execute("SELECT COUNT(*) FROM recordings WHERE patient_id=?", (pid,)).fetchone()[0] == 1
+
+def test_urgent_symptoms_rejected_outside_clinical_env():
+    pid = _patient()
+    for env in ("research", "development"):
+        with pytest.raises(core.InputError):
+            clinical.ingest_with_safety(pid, NORM, 300, environment=env,
+                                        symptoms={"syncope": True})
+    r = clinical.ingest_with_safety(pid, NORM, 300, environment="research")
+    assert r["band"] == "low"  # non-urgent research ingest unaffected
+
+def test_api_docs_disabled_and_bool_ints_rejected():
+    import os as _os
+    _os.environ["CARDIA_API_KEYS"] = "ik2:ingest:ing:default,ck2:clinician:dr:default"
+    import importlib
+    from . import api as _api
+    importlib.reload(_api)
+    from fastapi.testclient import TestClient
+    c = TestClient(_api.app, raise_server_exceptions=False)
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert c.get(path, headers={"X-API-Key": "ik2"}).status_code == 404
+    assert c.post("/patients", headers={"X-API-Key": "ik2"},
+                  json={"name": "B", "age": True}).status_code == 422
+    assert c.post("/referrals", headers={"X-API-Key": "ck2"},
+                  json={"recording_id": "x", "destination": "H",
+                        "due_days": True}).status_code == 422
