@@ -26,3 +26,9 @@ high 0.15 — unchanged.
 - Apple/Kardia/DICOM parsers BLOCKED on real samples.
 - Prospective validation, clinical owner, PPB/DHA/DPIA approvals required
   before any facility pilot. Not clinical validation yet.
+
+## Governing principle (2026-12-31)
+Next breakthrough = consistency, traceability, operational safety.
+Not additional AI features. Three layers: intelligence / clinical
+governance / autonomous coordination, versioned interfaces, agent
+never bypasses governance.

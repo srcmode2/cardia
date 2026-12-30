@@ -8,6 +8,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from engine2 import sqi_features, rhythm_features
 from .reasoning import reason
+from .protocol import PROTOCOL_VERSION, PREPROCESSING_VERSION, ENVIRONMENTS, DEFAULT_PROTOCOL
 
 BASE = os.path.join(os.path.dirname(__file__), "..")
 META = json.load(open(os.path.join(BASE, "data/model_v2_meta.json")))
@@ -71,6 +72,9 @@ def db():
                             ("recordings", "symptoms", "TEXT"),
                             ("recordings", "device", "TEXT"), ("recordings", "site", "TEXT"),
                             ("recordings", "worker", "TEXT"),
+                            ("recordings", "environment", "TEXT DEFAULT 'clinical'"),
+                            ("recordings", "model_version", "TEXT"),
+                            ("recordings", "protocol_version", "TEXT"),
                             ("tasks", "tenant_id", "TEXT DEFAULT 'default'"),
                             ("audit", "tenant_id", "TEXT DEFAULT 'default'")]:
         if col not in cols[table]:
@@ -188,9 +192,11 @@ def analyze(samples, fs=300):
                        "borderline": "clinician review; repeat recording",
                        "low": "routine; re-screen per program schedule"}[band]}
 
-def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None):
+def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None, environment="clinical"):
     """Agent intake: analyze, set state, create the next task autonomously.
     Idempotency: same key returns the original recording, never duplicates."""
+    if environment not in ENVIRONMENTS:
+        raise InputError(f"environment must be one of {ENVIRONMENTS}")
     c = db(); now = time.time()
     patient = c.execute("SELECT * FROM patients WHERE id=?", (patient_id,)).fetchone()
     if patient is None:
@@ -211,6 +217,11 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None):
     res = analyze(samples, fs)
     rhy = res.pop("_rhy", None)
     res["model_version"] = MODEL_VERSION
+    res["protocol_version"] = PROTOCOL_VERSION
+    res["preprocessing_version"] = PREPROCESSING_VERSION
+    res["thresholds_locked"] = dict(DEFAULT_PROTOCOL["thresholds_locked"])
+    res["environment"] = environment
+    res["validation_report"] = "docs/model-card-and-validation-report.md"
     # safety gate: low AFib score never auto-closes a dangerous trace
     hr = res.get("heart_rate_bpm") or 0
     qrs_w = (rhy or {}).get("qrs_width_s", 0)
@@ -224,10 +235,10 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None):
              "borderline": "awaiting_clinician", "high": "awaiting_clinician"}[res["band"]]
     if safety and state == "closed_routine":
         state = "awaiting_clinician"
-    c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (rid, patient_id, source, fs, len(samples), res["quality_score"],
                res.get("afib_score"), res["band"], res.get("heart_rate_bpm"),
-               state, json.dumps(res), now, now))
+               state, json.dumps(res), now, now, environment, MODEL_VERSION, PROTOCOL_VERSION))
     raw = np.asarray(samples, dtype=np.float32).tobytes()
     c.execute("INSERT INTO waveforms VALUES(?,?,?,?)",
               (rid, fs, hashlib.sha256(raw).hexdigest(), zlib.compress(raw, 6)))
@@ -240,7 +251,10 @@ def ingest(patient_id, samples, fs=300, source="upload", idempotency_key=None):
                payload_hash, fs, len(samples), res["band"],
                res["quality_score"], res.get("afib_score"), now))
     audit(c, "agent", "recording_ingested", rid, f"band={res['band']} safety={safety}")
-    # autonomous next step
+    # autonomous next step (clinical environment only; research/dev never enter clinical queue)
+    if environment != "clinical":
+        c.commit()
+        return {"recording_id": rid, "state": state, **res}
     prio = risk_weight(patient) * (3 if res["band"] == "high" else 2 if res["band"] == "borderline" else 1)
     if safety and res["band"] in ("low", "unreadable"):
         state = "awaiting_clinician"

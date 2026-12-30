@@ -91,6 +91,7 @@ class Recording(BaseModel):
     device: Optional[str] = None
     site: Optional[str] = None
     worker: Optional[str] = None
+    environment: str = "clinical"
 
 class Decision(BaseModel):
     label: str
@@ -109,7 +110,7 @@ def ingest(r: Recording, request: Request):
         return clinical.ingest_with_safety(
             r.patient_id, r.samples, r.fs, r.source, r.idempotency_key,
             symptoms=r.symptoms, tenant_id=getattr(request.state, "tenant", "default"),
-            device=r.device, site=r.site, worker=r.worker)
+            device=r.device, site=r.site, worker=r.worker, environment=r.environment)
     except core.InputError as e:
         raise HTTPException(422, str(e))
 

@@ -4,6 +4,10 @@ the agent applies them, never invents them. Rhythm flags are
 descriptive observations, not diagnoses."""
 import json, time
 
+PROTOCOL_VERSION = "0.1-draft"
+PREPROCESSING_VERSION = "engine2-sqi-rhythm-v2"
+ENVIRONMENTS = ("clinical", "research", "development")
+
 DEFAULT_PROTOCOL = {
     "version": "0.1-draft", "approved_by": None, "effective": None,
     "status": "DRAFT - requires named clinical owner approval",

@@ -26,7 +26,7 @@ def eligibility(patient):
 
 def ingest_with_safety(patient_id, samples, fs=300, source="upload",
                        idempotency_key=None, symptoms=None, tenant_id="default",
-                       device=None, site=None, worker=None):
+                       device=None, site=None, worker=None, environment="clinical"):
     """Tasks 01/02/11: urgent symptoms and extreme HR create same-day tasks
     regardless of AFib band. Tenant stamped on recording/tasks."""
     symptoms = validate_symptoms(symptoms)
@@ -40,7 +40,7 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
         raise core.InputError("not eligible for screening: " + elig["reason"])
     if patient["consent_status"] in ("declined", "withdrawn"):
         raise core.InputError("consent declined: screening not authorised")
-    res = core.ingest(patient_id, samples, fs, source, idempotency_key)
+    res = core.ingest(patient_id, samples, fs, source, idempotency_key, environment=environment)
     if res.get("idempotent_replay"):
         return res  # never duplicate urgent/audit/repeat tasks on replay
     rid, now = res["recording_id"], time.time()
@@ -52,7 +52,7 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
     # Task 02: candidate thresholds, configurable, clinical approval required
     if hr and (hr > 130 or hr < 40):
         urgent.append(f"heart_rate_{hr:.0f}bpm_candidate_threshold")
-    if urgent:
+    if urgent and environment == "clinical":
         core._task(c, rid, patient_id, "urgent_symptom_review", 10.0, now + 4*3600,
                    "Same-day clinician review: " + ", ".join(urgent) +
                    " (independent of screening score; facility escalation protocol applies)")
