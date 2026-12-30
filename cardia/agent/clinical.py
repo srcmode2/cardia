@@ -306,8 +306,8 @@ def anticoagulation_decision_record(state, clinician, note=""):
                      "verification_pending", "monitoring_arranged"):
         raise core.InputError("unknown anticoagulation decision state")
     core.clean_text(clinician, "clinician", 128)
-    if not isinstance(clinician, str) or not clinician:
-        raise core.InputError("clinician must be a non-empty string")
+    if not isinstance(clinician, str) or not clinician.strip():
+        raise core.InputError("clinician must be a named (non-blank) string")
     core.clean_text(note, "note", 1000)
     return {"state": state, "clinician": clinician, "note": note,
             "recorded": time.time(),
@@ -501,7 +501,8 @@ def unresolved_findings(tenant_id="default", now=None, limit=500):
     """Findings not yet clinically closed: high/borderline/unreadable
     without clinician decision, plus open referral/treatment tasks.
     Age in days so nothing silently ages out."""
-    now = now or time.time(); c = core.db()
+    now = time.time() if now is None else now  # epoch 0 is a real now
+    c = core.db()
     limit = _int_limit(limit)
     base = """FROM recordings r LEFT JOIN outcomes o ON o.recording_id=r.id
         WHERE r.tenant_id=? AND COALESCE(r.environment,'clinical')='clinical' AND r.state NOT IN ('closed_routine','closed_not_afib','in_care')"""
@@ -623,7 +624,7 @@ def referral_transition(referral_id, nxt, actor, tenant_id="default"):
     return {"referral_id": referral_id, "state": nxt, "history": hist}
 def referral_overdue(tenant_id="default", now=None):
     tenant_id = core.validate_tenant_id(tenant_id); now = core.validate_now(now)
-    now = now or time.time(); c = core.db(); _referrals_ensure(c)
+    now = time.time() if now is None else now; c = core.db(); _referrals_ensure(c)
     rows = c.execute("""SELECT * FROM referrals WHERE tenant_id=? AND due<?
         AND state NOT IN ('completed','cancelled') ORDER BY due""",
         (tenant_id, now)).fetchall()
@@ -632,7 +633,7 @@ def referral_overdue(tenant_id="default", now=None):
 def facility_metrics(tenant_id="default", now=None):
     tenant_id = core.validate_tenant_id(tenant_id); now = core.validate_now(now)
     """Operational truth per facility/site: denominators always shown."""
-    now = now or time.time(); c = core.db()
+    now = time.time() if now is None else now; c = core.db()
     def q(sql, *a): return [dict(r) for r in c.execute(sql, a)]
     sites = q("""SELECT COALESCE(site,'unknown') site, COUNT(*) recordings,
         SUM(band='unreadable') unreadable, SUM(band='high') high,

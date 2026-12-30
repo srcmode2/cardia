@@ -1434,3 +1434,39 @@ def test_governance_release_actor_and_entity_id_fail_safe():
             core.phone_hash(bad_phone)
     assert core.phone_hash(None) is None and core.phone_hash("") is None
     assert core.phone_hash("+254 700 000 000") == core.phone_hash("+254700000000")
+
+def test_audit_tenant_stamp_and_epoch_zero_fail_safe():
+    """audit() accepted forged explicit tenant (123/newline/empty/
+    oversize), filing the row under a clinic that does not own it -
+    leaking into that tenant's export, out of the owner's, with the
+    forged tenant hashed into the tamper-evident chain. Also
+    unresolved/referral/facility treated now=0 as wall-clock now, and
+    anticoagulation record accepted a whitespace-only clinician."""
+    pid = _patient("clinicA")
+    r = clinical.ingest_with_safety(pid, NORM, 300, tenant_id="clinicA")
+    c = core.db()
+    before = c.execute("SELECT COUNT(*) n FROM audit").fetchone()["n"]
+    for bad_tenant in (123, "evil\ntenant", "", "  ", "x" * 65, True):
+        with pytest.raises(core.InputError):
+            core.audit(c, "dr", "note", r["recording_id"], "d",
+                       tenant_id=bad_tenant)
+        c.rollback()
+    assert c.execute("SELECT COUNT(*) n FROM audit").fetchone()["n"] == before
+    # explicit clean tenant + resolved tenant still stamp correctly
+    core.audit(c, "dr", "note", r["recording_id"], "d", tenant_id="clinicA")
+    core.audit(c, "dr", "note2", r["recording_id"], "d")
+    c.commit()
+    stamps = [row["tenant_id"] for row in c.execute(
+        "SELECT tenant_id FROM audit ORDER BY id DESC LIMIT 2")]
+    assert stamps == ["clinicA", "clinicA"]
+    # epoch 0 is a real now: nothing is overdue/unresolved-aged at 1970
+    assert clinical.referral_overdue(now=0) == []
+    u = clinical.unresolved_findings(now=0)
+    assert u["overdue_count"] == 0
+    assert all(x["age_days"] < 0 for x in u["unresolved"])
+    assert clinical.facility_metrics(now=0)["open_tasks"] is not None
+    for bad_clinician in ("", "   ", None, 123):
+        with pytest.raises(core.InputError):
+            clinical.anticoagulation_decision_record("discussed", bad_clinician)
+    ok = clinical.anticoagulation_decision_record("discussed", "dr_amina")
+    assert ok["clinician"] == "dr_amina"

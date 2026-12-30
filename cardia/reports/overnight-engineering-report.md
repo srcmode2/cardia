@@ -860,3 +860,31 @@ clinic identity/SSO system exists yet, stated honestly; Part 11
 compliance is a property of the operated system, not claimed here.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh Normal 3650/3700 + audit tenant-stamp fail-safe; suite 223
+Fresh 3650: Normal 47 low/0 bord/0 high/3 unrd; fresh 3700: Normal
+50 low/0/0/0 (n=50 each; other classes exhausted).
+Integrity 0, audit chain breaks 0 both.
+Adversarial probe audit/accountability choke point found leak, fixed:
+core.audit() accepted a forged explicit tenant_id (123, newline,
+empty, oversize), filing the audit row under a clinic that does not
+own it - leaking into that tenant's audit export, disappearing from
+the owner's, with the forged tenant hashed into the tamper-evident
+chain. Explicit tenant now validate_tenant_id at the choke point
+(resolved-from-DB tenants were validated on write); rejected audit
+writes no row (asserted). Also unresolved_findings/referral_overdue/
+facility_metrics treated now=0 as wall-clock now (`now or time.time()`)
+while validate_now/sweep preserve epoch 0 - now consistent, epoch 0
+is a real now. anticoagulation_decision_record accepted a
+whitespace-only clinician; now named non-blank required. Probed and
+held: non-string entity ids across decision/complete/ack/delete/
+release/reopen/referral/notification/consent/waveform/provenance all
+unknown-entity errors, no coercion. Regression test added. Suite 223.
+Research check: tamper-evident audit practice - hash chain makes
+alteration detectable, not impossible; per-tenant separation means a
+tenant stamp is an isolation boundary, so a forged stamp breaks both
+confidentiality (wrong export) and evidence (owner cannot produce
+their trail). Append-only enforcement and external anchoring remain
+production properties not present here, stated honestly.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

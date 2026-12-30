@@ -154,6 +154,13 @@ def _audit_clean(v, cap):
 def audit(c, actor, action, entity, detail="", tenant_id=None):
     actor = _audit_clean(actor, 64); action = _audit_clean(action, 64)
     entity = _audit_clean(entity, 128)
+    if tenant_id is not None:
+        # Explicit tenant is an isolation stamp: a forged/non-string
+        # tenant (123, newline, empty, oversize) filed the audit row
+        # under a clinic that does not own it, leaking it into that
+        # tenant's export and out of the owner's. Validate at the
+        # choke point; resolved-from-DB tenants were validated on write.
+        tenant_id = validate_tenant_id(tenant_id)
     if tenant_id is None:
         # Entity may be a recording, patient, task, referral or
         # notification; resolving only the first two stamped task/
