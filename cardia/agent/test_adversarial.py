@@ -1110,3 +1110,15 @@ def test_tenant_type_never_silently_empty():
     # valid tenant still works, empty is honest empty
     assert core.stats(tenant_id="clinic-a")["recordings"] == 0
     assert clinical.unresolved_findings(tenant_id="clinic-a")["count"] == 0
+
+def test_hl7_now_and_ref_type_leaks():
+    from agent import interop
+    import pytest as _pt
+    s = {"band": "low", "recording_id": "r1", "afib_score": 0.01}
+    for fn in (lambda: interop.hl7_oru(s, "p1", now="x"),
+               lambda: interop.hl7_oru(s, "p1", now=float("nan")),
+               lambda: interop.hl7_oru(s, 123),
+               lambda: interop.hl7_oru(s, "  ")):
+        with _pt.raises(interop.InteropError):
+            fn()
+    assert "ORU^R01" in interop.hl7_oru(s, "p1")

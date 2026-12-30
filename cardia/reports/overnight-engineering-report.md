@@ -499,3 +499,13 @@ false empty). All now validate via core.validate_tenant_id (optional
 variant where None=all); now= non-numeric/NaN validated too.
 Regression test added. Suite 204. Locked thresholds untouched.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch fresh 2200/2250 + HL7 type leak; suite 205
+Fresh 2200: Normal 42 low/2 bord/1 high/5 unrd, Other 33/4/7 high/6.
+2250: Normal 38/0/1/11, Other 36/3/5 high/6. Integrity 0, breaks 0.
+Reasoning/interop probe mostly held (CHA unknown stays incomplete,
+strict bool risk factors, BP/template/IVR/WFDB clean InteropError).
+Leak fixed: hl7_oru now= non-datetime AttributeError, patient_ref
+non-string coerced. Regression test added. Suite 205.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

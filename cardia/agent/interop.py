@@ -100,6 +100,10 @@ def hl7_oru(screening, patient_ref, control_id=None, now=None):
             raise InteropError(f"screening missing {k}")
     if screening["band"] not in ("high", "borderline", "low", "unreadable"):
         raise InteropError(f"unknown band {screening['band']!r}")
+    if now is not None and not isinstance(now, datetime):
+        raise InteropError("now must be a datetime")
+    if not isinstance(patient_ref, str) or not patient_ref.strip():
+        raise InteropError("patient_ref must be a non-empty string")
     now = now or datetime.now(timezone.utc)
     ts = now.strftime("%Y%m%d%H%M%S")
     cid = control_id or uuid.uuid4().hex[:16]
