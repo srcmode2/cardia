@@ -1,0 +1,69 @@
+"""Notification provider abstraction (Layer 3 coordination).
+
+No provider is bundled or faked. A provider is an object with
+send(channel, destination, body) -> provider_message_id (str), raising
+on failure. Production wires a real SMS/WhatsApp provider via
+register_provider(); until then dispatch is an honest no-op reporting
+queued_no_provider. Delivery success never closes clinical tasks.
+"""
+import os, time
+from . import core
+
+_PROVIDERS = {}
+
+def register_provider(channel, provider):
+    if not callable(getattr(provider, "send", None)):
+        raise core.InputError("provider must expose send(channel, destination, body)")
+    _PROVIDERS[channel] = provider
+
+def configured_channels():
+    return sorted(_PROVIDERS)
+
+def _ensure(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY,
+        patient_id TEXT, tenant_id TEXT, channel TEXT, template TEXT,
+        body TEXT, state TEXT, created REAL, updated REAL)""")
+    cols = {r[1] for r in c.execute("PRAGMA table_info(notifications)")}
+    for col, typ in (("attempts", "INT DEFAULT 0"), ("provider_message_id", "TEXT"),
+                     ("last_error", "TEXT")):
+        if col not in cols:
+            c.execute(f"ALTER TABLE notifications ADD COLUMN {col} {typ}")
+
+def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
+    """Send queued notifications through registered providers only.
+    Destination is the patient's decrypted phone, passed to the provider
+    and never written to audit/logs. Failures retry-bounded via
+    clinical.notification_failed semantics (3 attempts, then escalated)."""
+    from .clinical import notification_failed
+    c = core.db(); _ensure(c); c.commit()
+    rows = c.execute(
+        """SELECT n.*, p.phone FROM notifications n
+           JOIN patients p ON p.id=n.patient_id
+           WHERE n.tenant_id=? AND n.state IN
+             ('queued_no_provider','failed_retry_pending')
+           ORDER BY n.created LIMIT ?""", (tenant_id, limit)).fetchall()
+    sent, failed, skipped = [], [], []
+    for n in rows:
+        provider = _PROVIDERS.get(n["channel"])
+        if provider is None:
+            skipped.append({"notification_id": n["id"], "reason": "no_provider_configured"})
+            continue
+        dest = core._dec(n["phone"])
+        if not dest:
+            failed.append(notification_failed(n["id"], "no destination on record", actor))
+            continue
+        try:
+            mid = provider.send(n["channel"], dest, n["body"])
+            if not mid:
+                raise RuntimeError("provider returned no message id")
+        except Exception as e:  # provider failure: retry-bounded, visible
+            failed.append(notification_failed(n["id"], f"{type(e).__name__}", actor))
+            continue
+        c.execute("""UPDATE notifications SET state='sent', provider_message_id=?,
+                     updated=? WHERE id=?""", (str(mid), time.time(), n["id"]))
+        core.audit(c, actor, "notification_sent", n["id"], n["channel"])
+        c.commit()
+        sent.append({"notification_id": n["id"], "provider_message_id": str(mid)})
+    return {"sent": sent, "failed": failed, "skipped_no_provider": skipped,
+            "configured_channels": configured_channels(),
+            "note": "sent = provider accepted; delivery/clinical closure not implied"}

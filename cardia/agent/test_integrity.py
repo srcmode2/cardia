@@ -166,3 +166,40 @@ def test_delete_patient_data_leaves_no_orphans():
     for tbl in ("waveforms", "tasks", "outcomes", "outcome_history", "inference_provenance"):
         assert c.execute(f"SELECT COUNT(*) n FROM {tbl} WHERE recording_id=?",
                          (r["recording_id"],)).fetchone()["n"] == 0, tbl
+
+def test_notification_dispatch_no_provider_is_honest_noop():
+    from agent import notify
+    p = core.add_patient("Notify Test", phone="+254700000001")
+    n = clinical.queue_notification(p, "appointment_reminder", when="tomorrow", clinic="Clinic", ref="R1")
+    out = notify.dispatch_outbox()
+    assert n["notification_id"] in {s["notification_id"] for s in out["skipped_no_provider"]}
+    row = core.db().execute("SELECT state FROM notifications WHERE id=?",
+                            (n["notification_id"],)).fetchone()
+    assert row["state"] == "queued_no_provider"  # never fake-sent
+
+def test_notification_dispatch_provider_success_and_failure():
+    from agent import notify
+    class StubProvider:  # test double for the provider interface only
+        def __init__(self, fail=False): self.fail = fail; self.calls = []
+        def send(self, channel, destination, body):
+            self.calls.append((channel, destination))
+            if self.fail: raise RuntimeError("provider down")
+            return "msg-123"
+    p = core.add_patient("Notify Two", phone="+254700000002")
+    n = clinical.queue_notification(p, "appointment_reminder", when="tomorrow", clinic="Clinic", ref="R1")
+    notify.register_provider("sms", StubProvider())
+    try:
+        out = notify.dispatch_outbox()
+        assert any(s["notification_id"] == n["notification_id"] for s in out["sent"])
+        row = core.db().execute("SELECT state,provider_message_id FROM notifications WHERE id=?",
+                                (n["notification_id"],)).fetchone()
+        assert tuple(row) == ("sent", "msg-123")
+        n2 = clinical.queue_notification(p, "appointment_reminder", when="friday", clinic="Clinic", ref="R2")
+        notify.register_provider("sms", StubProvider(fail=True))
+        out2 = notify.dispatch_outbox()
+        assert any(f["notification_id"] == n2["notification_id"] for f in out2["failed"])
+        row2 = core.db().execute("SELECT state,attempts FROM notifications WHERE id=?",
+                                 (n2["notification_id"],)).fetchone()
+        assert row2["state"] == "failed_retry_pending" and row2["attempts"] == 1
+    finally:
+        notify._PROVIDERS.pop("sms", None)
