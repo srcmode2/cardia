@@ -379,3 +379,13 @@ Web check: USPSTF Grade I insufficient stands, ESC 2024 targeted
 >=65 opportunistic / >=75 systematic stands, SAFER single-lead RCT
 follow-up finishes 2027 (no outcome verdict yet). Cardia targeted
 clinician-supervised framing remains aligned; no protocol change.
+
+## Batch 2026-12-31 ~02:23 Dubai
+Fresh offsets 1250/1300 clean (N/O only, AFib exhausted at 738):
+1250 N 43 low/1 bord/6 unrd, O 32/6/1 high/11; 1300 N 43/3/4,
+O 31/11/3 high/5. Integrity 0, audit breaks 0.
+Adversarial corners held: path traversal ids 404, DELETE/PUT 403,
+sweep/dispatch role-gated, consent bogus 422, huge note 422,
+unicode label 422, queue param abuse clamped/422, programme
+endpoints 403 for ingest. Consent-by-ingest (point of care) actor+
+version attributed in audit, regression test added. Suite 195.

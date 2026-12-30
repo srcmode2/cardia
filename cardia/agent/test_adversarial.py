@@ -975,3 +975,25 @@ def test_consent_version_and_actor_validated():
             clinical.set_consent(pid, "granted", version, actor)
     out = clinical.set_consent(pid, "granted", "v2", "dr")
     assert out["consent_status"] == "granted"
+
+def test_consent_actor_attributed_and_roles(monkeypatch):
+    """Consent capture by ingest (point of care) must attribute actor+version
+    in audit; programme endpoints stay closed to ingest."""
+    monkeypatch.setenv("CARDIA_API_KEYS", "ka:admin:root,kc:clinician:dr,ki:ingest:ing9")
+    import importlib
+    from agent import api, core
+    monkeypatch.setattr(api, "KEYS", api.KEYS)
+    importlib.reload(api)
+    from fastapi.testclient import TestClient
+    c = TestClient(api.app); H = lambda k: {"X-API-Key": k}
+    pid = c.post("/patients", headers=H("ka"),
+                 json={"name": "P", "age": 70}).json()["patient_id"]
+    assert c.post(f"/patients/{pid}/consent", headers=H("ki"),
+                  json={"status": "granted", "version": "form-v3"}).status_code == 200
+    rows = [dict(r) for r in core.db().execute(
+        "SELECT actor,detail FROM audit WHERE action='consent_granted'")]
+    assert rows and rows[-1]["actor"] == "ing9" and rows[-1]["detail"] == "form-v3"
+    for path in ("/stats", "/programme/unresolved", "/programme/duplicates"):
+        assert c.get(path, headers=H("ki")).status_code == 403
+    assert c.request("DELETE", "/queue", headers=H("ka")).status_code == 403
+    assert c.get("/queue?limit=abc", headers=H("kc")).status_code == 422
