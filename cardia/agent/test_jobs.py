@@ -19,3 +19,10 @@ def test_dead_letter():
     j = jobs.enqueue_ingest("nonexistent", load("A00001"), 300)
     for _ in range(3): out = jobs.run_worker_once()
     assert out["state"] == "dead_letter"
+
+def test_sync_states():
+    from agent import jobs
+    s = jobs.sync_status()
+    assert set(s["sync_states"]) == set(jobs.SYNC_STATES)
+    bad = jobs.accept_offline_tracked({"body": "{}", "checksum": "0"*64, "local_id": "x"})
+    assert bad["sync_state"] == "rejected_checksum"

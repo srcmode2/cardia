@@ -79,3 +79,8 @@ def test_referral_lifecycle(pid):
     for s in ("sent", "acknowledged", "appointment_booked", "attended", "completed"):
         out = clinical.referral_transition(ref["referral_id"], s, "dr_test")
     assert out["state"] == "completed" and len(out["history"]) == 6
+
+def test_facility_metrics(pid):
+    m = clinical.facility_metrics()
+    assert m["by_site"] and all("coverage" in s for s in m["by_site"])
+    assert "unresolved" in m

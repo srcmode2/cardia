@@ -371,3 +371,22 @@ def referral_overdue(tenant_id="default", now=None):
         AND state NOT IN ('completed','cancelled') ORDER BY due""",
         (tenant_id, now)).fetchall()
     return [dict(r) for r in rows]
+
+def facility_metrics(tenant_id="default", now=None):
+    """Operational truth per facility/site: denominators always shown."""
+    now = now or time.time(); c = core.db()
+    def q(sql, *a): return [dict(r) for r in c.execute(sql, a)]
+    sites = q("""SELECT COALESCE(site,'unknown') site, COUNT(*) recordings,
+        SUM(band='unreadable') unreadable, SUM(band='high') high,
+        SUM(band='borderline') borderline, SUM(band='low') low
+        FROM recordings WHERE tenant_id=? GROUP BY site""", tenant_id)
+    for s in sites:
+        s["coverage"] = round(1 - (s["unreadable"] or 0)/s["recordings"], 3) if s["recordings"] else None
+    return {"tenant": tenant_id, "by_site": sites,
+            "open_tasks": q("""SELECT kind, COUNT(*) n, SUM(due<?) overdue FROM tasks
+                WHERE tenant_id=? AND state='open' GROUP BY kind""", now, tenant_id),
+            "decisions": q("""SELECT o.clinician_label, COUNT(*) n FROM outcomes o
+                JOIN recordings r ON r.id=o.recording_id WHERE r.tenant_id=?
+                GROUP BY o.clinician_label""", tenant_id),
+            "unresolved": unresolved_findings(tenant_id, now)["count"],
+            "note": "counts from real records only; no rates without denominators"}

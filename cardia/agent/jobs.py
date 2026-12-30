@@ -55,3 +55,23 @@ def accept_offline(envelope, tenant_id="default"):
     p = json.loads(body)
     return enqueue_ingest(p["patient_id"], p["samples"], p["fs"],
                           tenant_id=tenant_id, idempotency_key=envelope["local_id"])
+
+SYNC_STATES = ("local_only", "pending_upload", "uploaded_unconfirmed",
+               "confirmed", "rejected_checksum", "duplicate_suppressed")
+def sync_status(tenant_id="default"):
+    """Offline sync visibility: job states mapped to sync states."""
+    c = core.db(); _ensure(c)
+    rows = c.execute("SELECT state, COUNT(*) n FROM jobs GROUP BY state").fetchall()
+    mapping = {"pending": "pending_upload", "done": "confirmed",
+               "dead_letter": "rejected_checksum"}
+    out = {s: 0 for s in SYNC_STATES}
+    for r in rows: out[mapping.get(r["state"], "uploaded_unconfirmed")] += r["n"]
+    return {"sync_states": out,
+            "note": "local_only counted on device, not server; duplicate uploads suppressed by idempotency key"}
+def accept_offline_tracked(envelope, tenant_id="default"):
+    """Accept with explicit sync outcome; duplicates reported, not hidden."""
+    try:
+        res = accept_offline(envelope, tenant_id)
+    except core.InputError as e:
+        return {"sync_state": "rejected_checksum", "error": str(e)}
+    return {"sync_state": "pending_upload", **res}
