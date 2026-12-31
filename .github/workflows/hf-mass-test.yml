@@ -2,6 +2,7 @@ name: HF mass test
 on:
   push:
     branches: [hf-mass-test]
+    paths: [cardia/validation/hf_mass_test.py]
 permissions:
   contents: write
 jobs:
