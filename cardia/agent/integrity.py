@@ -243,6 +243,21 @@ def verify(tenant_id="default"):
             issues.append({"check": "corrupt_referral_state_or_due",
                            "count": corrupt_ref,
                            "severity": "live referral cannot be tracked to closure"})
+    # Corrupt task state/kind previously verified 'clean' while the
+    # task vanished from queue/sweep (state filter) or became freely
+    # completable (kind rename bypassing the decision requirement).
+    corrupt_tasks = sum(
+        1 for r in c.execute(
+            "SELECT kind,state FROM tasks WHERE tenant_id=?",
+            (tenant_id,))
+        if r["kind"] not in core.TASK_KINDS
+        or r["state"] not in core.TASK_STATES)
+    if corrupt_tasks:
+        issues.append({"check": "corrupt_task_state_or_kind",
+                       "count": corrupt_tasks,
+                       "severity": "critical: clinical work is invisible "
+                                   "to the queue or closable without "
+                                   "its required decision"})
     # audit hash chain: verify linkage + recompute hashes
     chained = c.execute("SELECT * FROM audit WHERE entry_hash IS NOT NULL ORDER BY id").fetchall()
     unchained = c.execute("SELECT COUNT(*) n FROM audit WHERE entry_hash IS NULL").fetchone()["n"]

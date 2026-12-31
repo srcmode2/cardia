@@ -1,4 +1,4 @@
-"""Combine disjoint Chapman systematic samples (offsets 0/25/50/75/100/125 pre-dedupe + offsets 1/2/3/4 deduped,
+"""Combine disjoint Chapman systematic samples (offsets 0/25/50/75/100/125 pre-dedupe + offsets 1/2/3/4/5 deduped,
 step 151) into one external-results file. Rows must be unique by path;
 overlap is an error, never silently deduplicated. Locked thresholds
 are carried from the source files and must agree. No simulation."""
@@ -16,7 +16,8 @@ FILES = ["external-chapman-results.json", "external-chapman-offset25.json",
          "external-chapman-offset1.json",
          "external-chapman-offset2.json",
          "external-chapman-offset3.json",
-         "external-chapman-offset4.json"]
+         "external-chapman-offset4.json",
+         "external-chapman-offset5.json"]
 
 def main():
     rows, seen, meta = [], set(), None

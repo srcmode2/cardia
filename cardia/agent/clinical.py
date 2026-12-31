@@ -542,12 +542,19 @@ def unresolved_findings(tenant_id="default", now=None, limit=500):
     total = c.execute(f"SELECT COUNT(*) n {base}", (tenant_id,)).fetchone()["n"]
     overdue_total = c.execute(
         f"""SELECT COUNT(*) n {base} AND EXISTS (SELECT 1 FROM tasks t
-            WHERE t.recording_id=r.id AND t.state='open' AND t.due<?)""",
+            WHERE t.recording_id=r.id AND (t.state='open' OR t.state IS NULL
+              OR t.state NOT IN ('open','done','cancelled'))
+              AND typeof(t.due) IN ('integer','real') AND t.due<?)""",
         (tenant_id, now)).fetchone()["n"]
     rows = c.execute("""SELECT r.id recording_id, r.patient_id, r.band,
         r.afib_score, r.state, r.created, r.site,
-        (SELECT COUNT(*) FROM tasks t WHERE t.recording_id=r.id AND t.state='open') open_tasks,
-        (SELECT MIN(t.due) FROM tasks t WHERE t.recording_id=r.id AND t.state='open') earliest_due
+        (SELECT COUNT(*) FROM tasks t WHERE t.recording_id=r.id
+           AND (t.state='open' OR t.state IS NULL
+                OR t.state NOT IN ('open','done','cancelled'))) open_tasks,
+        (SELECT MIN(t.due) FROM tasks t WHERE t.recording_id=r.id
+           AND (t.state='open' OR t.state IS NULL
+                OR t.state NOT IN ('open','done','cancelled'))
+           AND typeof(t.due) IN ('integer','real')) earliest_due
         FROM recordings r LEFT JOIN outcomes o ON o.recording_id=r.id
         WHERE r.tenant_id=? AND COALESCE(r.environment,'clinical')='clinical' AND r.state NOT IN ('closed_routine','closed_not_afib','in_care')
         ORDER BY r.created LIMIT ?""", (tenant_id, limit)).fetchall()

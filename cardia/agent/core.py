@@ -377,6 +377,19 @@ def risk_weight(patient):
 class InputError(ValueError):
     """Caller-supplied recording is invalid; message is safe to show."""
 
+# Every task kind/state the pathway creates. A task whose state is
+# outside TASK_STATES previously vanished from queue/sweep (both
+# filter state='open') and verified 'clean' - open clinician work
+# invisible. A task whose kind is outside TASK_KINDS could be
+# completed freely: renaming clinician_confirm to garbage bypassed
+# the recorded-decision requirement. Unknown state is not done;
+# unknown kind is not completable. Surface, never repair silently.
+TASK_KINDS = ("clinician_confirm", "urgent_symptom_review",
+              "governance_hold", "rerecord", "repeat_recording",
+              "low_band_audit", "referral_12lead_echo_labs",
+              "treatment_check")
+TASK_STATES = ("open", "done", "cancelled")
+
 def clean_text(value, field, max_len):
     """Reject control characters (log/UI injection) in stored free text."""
     if value is None: return None
@@ -820,7 +833,9 @@ def queue(limit=100, offset=0, tenant_id=None):
     rows = c.execute("""SELECT t.*, p.name patient_name, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
-        WHERE t.state='open' AND COALESCE(r.environment,'clinical')='clinical'
+        WHERE (t.state='open' OR t.state IS NULL
+               OR t.state NOT IN ('open','done','cancelled'))
+        AND COALESCE(r.environment,'clinical')='clinical'
         AND (? IS NULL OR COALESCE(t.tenant_id,'default')=?)
         ORDER BY CASE WHEN typeof(t.priority) IN ('integer','real')
                       THEN t.priority ELSE -1e18 END DESC,
@@ -833,6 +848,8 @@ def queue(limit=100, offset=0, tenant_id=None):
     # and is never presented as a real priority/due value.
     out=[dict(r) for r in rows]
     for r in out:
+        r["state_corrupt"] = r.get("state") not in TASK_STATES
+        r["kind_corrupt"] = r.get("kind") not in TASK_KINDS
         r["priority_corrupt"] = finite_number(r.get("priority")) is None
         r["due_corrupt"] = finite_number(r.get("due")) is None
         if r["priority_corrupt"]: r["priority"] = None
@@ -1004,6 +1021,10 @@ def complete_task(task_id, note="", actor="agent"):
         c.rollback(); raise InputError(f"task is {t['state']}; cannot complete")
     if t["state"] != "open":
         c.rollback(); raise InputError(f"task is {t['state']}, cannot complete")
+    if t["kind"] not in TASK_KINDS:
+        c.rollback(); raise InputError(
+            "task kind is corrupt/unknown; cannot complete work whose "
+            "type cannot be verified - integrity review required")
     if t["kind"] == "governance_hold":
         rec = c.execute("SELECT * FROM recordings WHERE id=?", (t["recording_id"],)).fetchone()
         if rec and rec["state"] == "on_hold_governance":
@@ -1026,14 +1047,23 @@ def sweep(now=None, tenant_id=None):
     now = validate_now(now)  # inf escalated EVERY task to tier 3,
     # NaN silently escalated none; both corrupt the danger queue
     now = time.time() if now is None else now
-    c = db(); escalated = []; corrupt = []
+    c = db(); escalated = []; corrupt = []; corrupt_state = []
     c.execute("BEGIN IMMEDIATE")  # concurrent sweeps: one escalates
     try:
-        q = "SELECT * FROM tasks WHERE state='open'"
+        q = ("SELECT * FROM tasks WHERE (state='open' OR state IS NULL "
+             "OR state NOT IN ('open','done','cancelled'))")
         args = []
         if tenant_id is not None:
             q += " AND COALESCE(tenant_id,'default')=?"; args.append(tenant_id)
         for t in c.execute(q, args).fetchall():
+            if t["state"] not in TASK_STATES:
+                # Unknown state is not done and not safely escalatable:
+                # it previously never appeared in queue or sweep at
+                # all. Surface it for integrity review, claim nothing.
+                corrupt_state.append({"task_id": t["id"],
+                                      "kind": t["kind"],
+                                      "state_corrupt": True})
+                continue
             due = finite_number(t["due"])
             if due is None:
                 # Text/NULL due never matched due<now in SQLite, so the
@@ -1071,7 +1101,8 @@ def sweep(now=None, tenant_id=None):
     except Exception:
         c.rollback()  # never leak the write lock on a corrupt row
         raise
-    return {"escalated": escalated, "corrupt_due_tasks": corrupt}
+    return {"escalated": escalated, "corrupt_due_tasks": corrupt,
+            "corrupt_state_tasks": corrupt_state}
 
 def stats(tenant_id=None):
     tenant_id = validate_tenant_optional(tenant_id)

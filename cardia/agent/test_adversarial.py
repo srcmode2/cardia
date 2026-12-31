@@ -2055,3 +2055,55 @@ def test_corrupt_or_forged_outcome_not_decided_or_referable():
               "WHERE recording_id=?", (rid,)); c.commit()
     assert any(i["check"] == "corrupt_outcome_label_or_history"
                for i in integrity.verify()["issues"])
+
+def test_corrupt_task_state_or_kind_not_invisible_or_closable():
+    """Corrupt task state vanished from queue/sweep (both filter
+    state='open') and verified 'clean' - open clinician work
+    invisible. Renaming clinician_confirm to a garbage kind made it
+    freely completable, bypassing the recorded-decision requirement.
+    All verified live on a real AFib trace."""
+    from agent import integrity
+    pid = _patient()
+    r = core.ingest(pid, AFIB, 300)
+    assert r["band"] == "high"
+    c = core.db()
+    tid = c.execute("SELECT id FROM tasks WHERE recording_id=? "
+                    "AND kind='clinician_confirm'",
+                    (r["recording_id"],)).fetchone()["id"]
+    c.execute("UPDATE tasks SET state='weird_state' WHERE id=?", (tid,))
+    c.commit()
+    row = [x for x in core.queue() if x["id"] == tid]
+    assert row and row[0]["state_corrupt"] is True
+    assert row[0]["kind_corrupt"] is False
+    out = core.sweep()
+    assert any(x["task_id"] == tid for x in out["corrupt_state_tasks"])
+    assert not any(e["task_id"] == tid for e in out["escalated"])
+    un = clinical.unresolved_findings()["unresolved"]
+    assert un and un[0]["open_tasks"] == 1  # not zero open work
+    assert any(i["check"] == "corrupt_task_state_or_kind"
+               for i in integrity.verify()["issues"])
+    with pytest.raises(core.InputError):
+        core.complete_task(tid, actor="dr")
+    # garbage kind, open state: visible, flagged, not completable
+    # without (or even with) a decision - type cannot be verified
+    c.execute("UPDATE tasks SET state='open', kind='banana' WHERE id=?",
+              (tid,)); c.commit()
+    row = [x for x in core.queue() if x["id"] == tid][0]
+    assert row["kind_corrupt"] is True and row["state_corrupt"] is False
+    with pytest.raises(core.InputError):
+        core.complete_task(tid, actor="dr")
+    assert any(i["check"] == "corrupt_task_state_or_kind"
+               for i in integrity.verify()["issues"])
+    # NULL state also surfaced, never treated as done
+    c.execute("UPDATE tasks SET state=NULL, kind='clinician_confirm' "
+              "WHERE id=?", (tid,)); c.commit()
+    row = [x for x in core.queue() if x["id"] == tid][0]
+    assert row["state_corrupt"] is True
+    # restored task: clean again, decision pathway intact
+    c.execute("UPDATE tasks SET state='open' WHERE id=?", (tid,)); c.commit()
+    assert not any(i["check"] == "corrupt_task_state_or_kind"
+                   for i in integrity.verify()["issues"])
+    with pytest.raises(core.InputError):
+        core.complete_task(tid, actor="dr")  # still needs a decision
+    core.clinician_decision(r["recording_id"], "not_afib", actor="dr")
+    assert core.complete_task(tid, actor="dr")["state"] == "done"

@@ -1684,3 +1684,54 @@ editing outcome + history + audit consistently is only caught by
 the audit hash chain, not copy agreement.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 5 + corrupt task state/kind; suite 247
+Eleventh disjoint systematic Chapman sample, offset 5 from the
+deduplicated universe (n=299, hash mismatches 0;
+reports/external-chapman-offset5.json): AFIB n=17, 15 high / 1 low /
+1 unreadable (coverage 94.1% this sample) - a fourth missed-low
+AFIB, counted not hidden; SR-only 41 low / 0 high; flutter 73.5% of
+scored high; OTHER_noSR 3.8% high.
+Combined n=3336, 3336 unique, 0 overlap
+(reports/external-chapman-results-combined.json): AFIB n=127,
+98 high / 5 borderline / 4 low / 20 unreadable - coverage 84.2%
+Wilson [0.769,0.896] remains the clear weakness (quality gate
+rejects ~1 in 6 AFIB in this 10s/500Hz domain); scored sensitivity
+high 98/107 Wilson [0.848,0.955], high-or-borderline 103/107
+[0.908,0.985], missed-low 4. SR-only n=443: 421 low /
+6 borderline / 16 unreadable / 0 high, specificity 427/427
+Wilson [0.991,1.0], AUC AFIB vs SR-only scored 0.998 (small-n
+AFIB, not certainty). Flutter n=590: 74.3% of scored high
+(clinically reviewable, false positive for an AFib label).
+OTHER_noSR n=2005: 4.9% high. Subgroups combined: AFIB scored
+>=65 73/79 high, <65 25/28, female 39/43, male 59/64; SR-only
+0 high in every subgroup - still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage or the missed lows. Not clinical
+validation.
+Adversarial probe task copies verified live on a real AFib trace:
+a clinician_confirm task with corrupt state ('weird_state'/NULL)
+vanished from queue and sweep (both filter state='open'), counted
+as zero open tasks in unresolved findings, and verified 'clean' -
+open clinician work invisible. Renaming the kind to garbage made
+it freely completable, bypassing the recorded-decision
+requirement. Fix: core.TASK_KINDS/TASK_STATES whitelists; queue
+surfaces unknown-state tasks flagged state_corrupt/kind_corrupt;
+sweep surfaces them in corrupt_state_tasks without escalating
+(unknown state is not done and not safely escalatable); unresolved
+counts them as open work; complete_task refuses unknown kind;
+integrity flags corrupt_task_state_or_kind. Regression test
+test_corrupt_task_state_or_kind_not_invisible_or_closable added.
+Suite 247. (First sweep patch had an SQL precedence bug leaking
+another tenant's escalation; existing tenant-scope test caught it,
+fixed before commit.)
+Research check: closed-loop work-queue practice - every actionable
+item needs a visible owner, status, due time and escalation path,
+and exceptions must surface rather than vanish from the queue; a
+task whose status or type cannot be read is an exception, not
+completed work. Honest limit: corrupt tasks are surfaced, not
+auto-repaired; no operator repair tooling, named-owner roster, or
+alerting yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
