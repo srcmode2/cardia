@@ -1,9 +1,5 @@
 Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
 records 66951
-[0;93m2026-12-31 07:43:33.969295571 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
-[0;93m2026-12-31 07:43:33.969295428 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
-[0;93m2026-12-31 07:43:33.969552634 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
-[0;93m2026-12-31 07:43:33.969552643 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
 {
  "skipped": {
   "chapman:unexpected_header": 2,
@@ -428,6 +424,108 @@ records 66951
     "locked": 0.9469,
     "candidate": 0.9766
    }
+  }
+ },
+ "transfer_escalation": {
+  "train_chapman_test_ptbxl": {
+   "threshold": 0.5796987797540772,
+   "escalations": {
+    "afib": [
+     48,
+     48,
+     100.0
+    ],
+    "flutter": [
+     6,
+     6,
+     100.0
+    ]
+   },
+   "locked_flagged": {
+    "afib": [
+     1292,
+     1375,
+     93.96
+    ],
+    "flutter": [
+     26,
+     68,
+     38.24
+    ],
+    "false_alarm": [
+     1357,
+     19724,
+     6.88
+    ]
+   },
+   "locked_plus_escalation": {
+    "afib": [
+     1340,
+     1375,
+     97.45
+    ],
+    "flutter": [
+     32,
+     68,
+     47.06
+    ],
+    "false_alarm": [
+     1541,
+     19724,
+     7.81
+    ]
+   },
+   "pass": false
+  },
+  "train_ptbxl_test_chapman": {
+   "threshold": 0.3177009802676148,
+   "escalations": {
+    "afib": [
+     31,
+     31,
+     100.0
+    ],
+    "flutter": [
+     325,
+     325,
+     100.0
+    ]
+   },
+   "locked_flagged": {
+    "afib": [
+     1514,
+     1558,
+     97.18
+    ],
+    "flutter": [
+     5925,
+     6992,
+     84.74
+    ],
+    "false_alarm": [
+     2533,
+     33615,
+     7.54
+    ]
+   },
+   "locked_plus_escalation": {
+    "afib": [
+     1545,
+     1558,
+     99.17
+    ],
+    "flutter": [
+     6250,
+     6992,
+     89.39
+    ],
+    "false_alarm": [
+     2980,
+     33615,
+     8.87
+    ]
+   },
+   "pass": false
   }
  },
  "candidate_model_sha256": "f1d342d8065c9b64a47a539229c223dd2673bbfc4e4a08e33555e15f0b96fd3e"
