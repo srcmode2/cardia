@@ -30,6 +30,9 @@ HIGH_PRIORITY_KINDS = ("clinician_confirm", "urgent_symptom_review")
 # broken sequence for integrity purposes. Engineering candidate, like
 # the ack SLA itself UNAPPROVED pending the clinical owner.
 RECEIPT_WINDOW_S = 15 * 60
+# Provider clocks may skew slightly; a receipt timestamped well
+# before dispatch or well in the future is not delivery evidence.
+RECEIPT_CLOCK_SKEW_S = 300
 
 def ack_sla_config():
     cfg = DEFAULT_PROTOCOL.get("ack_sla") or {}
@@ -91,6 +94,24 @@ def add_clinician(name, phone, channel="sms", escalation_order=1,
     if dup:
         raise core.InputError(
             f"{name.strip()!r} is already on the {tenant_id} roster")
+    # Same contact under a second name is the same human: escalation
+    # to that "backup" would reach nobody new. Refuse duplicate
+    # active contact phone in the tenant (decrypt-compare; an
+    # undecryptable roster contact fails closed, never ignored).
+    for r in c.execute(
+            "SELECT phone FROM clinician_roster WHERE tenant_id=? "
+            "AND COALESCE(active,1)=1", (tenant_id,)):
+        existing = core._dec(r["phone"])
+        if existing == core.UNDECRYPTABLE:
+            raise core.InputError(
+                "existing roster contact is undecryptable; roster "
+                "integrity review required before adding clinicians")
+        if isinstance(existing, str) and \
+                existing.strip() == phone.strip():
+            raise core.InputError(
+                "that contact phone is already on the roster under "
+                "another name; escalation backup must be a "
+                "different reachable human")
     cid = uuid.uuid4().hex[:12]
     c.execute("INSERT INTO clinician_roster(id,tenant_id,name,role,channel,"
               "phone,escalation_order,active,created,created_by) "
@@ -198,7 +219,8 @@ def start_alert(task_id, actor="agent", now=None):
                     "assigned_to": t["assigned_name"],
                     "ack_deadline": t["ack_deadline"],
                     "level": t["ack_escalation_level"]}
-        people = roster(t["tenant_id"] or "default")
+        people = roster(t["tenant_id"] or "default",
+                            include_phone=True)
         core.audit(c, actor, "alert_created", task_id,
                    f"{t['kind']} high-priority case entered "
                    "human-response sequence",
@@ -260,6 +282,23 @@ def record_delivery_receipt(notification_id, receipt_id, status,
                 f"notification is {n['state']}; a delivery receipt "
                 "cannot precede dispatch (sent = provider accepted)")
         now = time.time()
+        if provider_ts is not None:
+            dispatched = core.finite_number(n["dispatched_at"])
+            if dispatched is None:
+                c.rollback()
+                raise core.InputError(
+                    "dispatch timestamp missing/corrupt; receipt "
+                    "chronology cannot be proven, delivery refused")
+            if provider_ts < dispatched - RECEIPT_CLOCK_SKEW_S:
+                c.rollback()
+                raise core.InputError(
+                    "delivery receipt timestamped before dispatch; "
+                    "not delivery evidence, refused")
+            if provider_ts > now + RECEIPT_CLOCK_SKEW_S:
+                c.rollback()
+                raise core.InputError(
+                    "delivery receipt timestamped in the future; "
+                    "not delivery evidence, refused")
         state = "delivered" if status == "delivered" else "delivery_failed"
         c.execute("UPDATE notifications SET state=?, receipt_id=?, "
                   "receipt_at=?, updated=? WHERE id=? AND state='sent'",
@@ -286,6 +325,17 @@ def _escalate(c, task, people, now, actor, reason):
     """Escalate to the NEXT named person, or record escalation to
     nobody as a visible broken sequence (never silent)."""
     level = (task["ack_escalation_level"] or 0) + 1
+    # Escalation must reach a DIFFERENT human: skip roster rows that
+    # are the current assignee or share their contact phone (rows
+    # created before the duplicate-contact refusal, or forged).
+    current = next((p for p in people
+                    if p["clinician_id"] == task["assigned_clinician_id"]),
+                   None)
+    while level < len(people) and current is not None and (
+            people[level]["clinician_id"] == current["clinician_id"]
+            or (people[level].get("phone")
+                and people[level]["phone"] == current.get("phone"))):
+        level += 1
     if level >= len(people):
         # Nobody left: keep a fresh deadline so the monitor re-raises
         # it each candidate-SLA period instead of going quiet.
@@ -331,7 +381,8 @@ def monitor_ack_deadlines(now=None, tenant_id=None, actor="agent"):
         escalated, awaiting, no_roster = [], [], []
         for t in c.execute(q, args).fetchall():
             t = dict(t)
-            people = roster(t["tenant_id"] or "default")
+            people = roster(t["tenant_id"] or "default",
+                            include_phone=True)
             failed = c.execute(
                 "SELECT COUNT(*) n FROM notifications WHERE task_id=? "
                 "AND state='delivery_failed'", (t["id"],)).fetchone()["n"]

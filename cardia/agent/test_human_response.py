@@ -197,3 +197,72 @@ def test_ack_sla_candidate_unapproved_not_operational():
     assert "UNAPPROVED" in cfg["status"]
     assert cfg["silent_mode_evidence_days"] == 30
     assert cfg["candidate_minutes"] == {"urgent": 30, "high": 240}
+
+def test_backdated_or_future_receipt_refused_and_flagged():
+    _roster2()
+    _, tid = _high_task()
+    out = human_response.start_alert(tid)
+    nid = out["notification_id"]
+    provider = ProviderTestDouble()
+    notify.register_provider("sms", provider)
+    try:
+        notify.dispatch_outbox()
+    finally:
+        notify._PROVIDERS.pop("sms", None)
+    row = core.db().execute(
+        "SELECT state,dispatched_at FROM notifications WHERE id=?",
+        (nid,)).fetchone()
+    assert row["state"] == "sent"
+    # Receipt a day BEFORE dispatch is not delivery evidence.
+    with pytest.raises(core.InputError):
+        human_response.record_delivery_receipt(
+            nid, "rcpt-back", "delivered",
+            provider_ts=row["dispatched_at"] - 86400)
+    # Receipt far in the future likewise.
+    with pytest.raises(core.InputError):
+        human_response.record_delivery_receipt(
+            nid, "rcpt-future", "delivered",
+            provider_ts=time.time() + 86400)
+    dispatched_at = row["dispatched_at"]
+    row = core.db().execute(
+        "SELECT state FROM notifications WHERE id=?", (nid,)).fetchone()
+    assert row["state"] == "sent"  # still unproven, never delivered
+    # Forged chronology in the row is flagged by integrity.
+    c = core.db()
+    c.execute("UPDATE notifications SET state='delivered',"
+              "receipt_id='forged',receipt_at=? WHERE id=?",
+              (dispatched_at - 86400, nid))
+    c.commit()
+    checks = {i["check"] for i in integrity.verify()["issues"]}
+    assert "delivery_receipt_chronology_invalid" in checks
+
+def test_same_phone_backup_is_not_a_backup():
+    human_response.add_clinician("Dr Amina First", "+254711111111",
+                                 escalation_order=1, actor="admin")
+    # Same reachable human under a second name: refused at add.
+    with pytest.raises(core.InputError):
+        human_response.add_clinician("Dr Amina Alias", "+254711111111",
+                                     escalation_order=2, actor="admin")
+    human_response.add_clinician("Dr Brian Backup", "+254722222222",
+                                 escalation_order=2, actor="admin")
+    _, tid = _high_task()
+    out = human_response.start_alert(tid)
+    assert out["assigned_to"] == "Dr Amina First"
+    # Pre-existing/forged duplicate-contact row (direct insert,
+    # bypassing add): integrity flags it and escalation skips it,
+    # reaching the genuinely different backup.
+    c = core.db()
+    c.execute("INSERT INTO clinician_roster(id,tenant_id,name,role,"
+              "channel,phone,escalation_order,active,created,"
+              "created_by) VALUES('aliasrow','default',"
+              "'Dr Amina Alias','clinician','sms',?,2,1,?,'forged')",
+              (core._enc("+254711111111"), time.time()))
+    c.execute("UPDATE clinician_roster SET escalation_order=3 "
+              "WHERE name='Dr Brian Backup'")
+    c.commit()
+    checks = {i["check"] for i in integrity.verify()["issues"]}
+    assert "duplicate_or_undecryptable_roster_contact" in checks
+    res = human_response.monitor_ack_deadlines(
+        now=time.time() + 10 * 3600)
+    esc = [e for e in res["escalated"] if e["task_id"] == tid]
+    assert esc and esc[0]["assigned_to"] == "Dr Brian Backup"

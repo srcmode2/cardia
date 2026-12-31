@@ -535,6 +535,8 @@ def verify(tenant_id="default", now=None):
             "recipient_clinician_id"} <= _nc:
         from .human_response import RECEIPT_WINDOW_S
         dispatched_no_receipt = delivered_no_receipt = 0
+        receipt_chronology = 0
+        from .human_response import RECEIPT_CLOCK_SKEW_S
         for r in c.execute(
                 "SELECT state,dispatched_at,receipt_id,receipt_at "
                 "FROM notifications WHERE tenant_id=?", (tenant_id,)):
@@ -548,6 +550,14 @@ def verify(tenant_id="default", now=None):
                     not r["receipt_id"]
                     or core.finite_number(r["receipt_at"]) is None):
                 delivered_no_receipt += 1
+            if r["state"] in ("delivered", "delivery_failed"):
+                _ra = core.finite_number(r["receipt_at"])
+                _da = core.finite_number(r["dispatched_at"])
+                if _ra is not None and (
+                        _da is None
+                        or _ra < _da - RECEIPT_CLOCK_SKEW_S
+                        or _ra > _now + RECEIPT_CLOCK_SKEW_S):
+                    receipt_chronology += 1
         if dispatched_no_receipt:
             issues.append({
                 "check": "dispatched_no_delivery_receipt",
@@ -555,6 +565,13 @@ def verify(tenant_id="default", now=None):
                 "severity": "provider accepted but no delivery "
                             "receipt recorded; reaching a human "
                             "is unproven"})
+        if receipt_chronology:
+            issues.append({
+                "check": "delivery_receipt_chronology_invalid",
+                "count": receipt_chronology,
+                "severity": "critical: delivery receipt timestamped "
+                            "before dispatch or in the future; "
+                            "delivery claim not evidence"})
         if delivered_no_receipt:
             issues.append({
                 "check": "delivery_state_without_receipt_evidence",
@@ -582,6 +599,25 @@ def verify(tenant_id="default", now=None):
         roster_names = {r[0] for r in c.execute(
             "SELECT name FROM clinician_roster WHERE tenant_id=? "
             "AND COALESCE(active,1)=1", (tenant_id,))}
+        _phones = [core._dec(r[0]) for r in c.execute(
+            "SELECT phone FROM clinician_roster WHERE tenant_id=? "
+            "AND COALESCE(active,1)=1", (tenant_id,))]
+        _seen, _dup_contact = set(), 0
+        for _ph in _phones:
+            if not isinstance(_ph, str) or _ph == core.UNDECRYPTABLE:
+                _dup_contact += 1
+            elif _ph.strip() in _seen:
+                _dup_contact += 1
+            else:
+                _seen.add(_ph.strip())
+        if _dup_contact:
+            issues.append({
+                "check": "duplicate_or_undecryptable_roster_contact",
+                "count": _dup_contact,
+                "severity": "roster backup shares a contact phone "
+                            "with another named clinician (or is "
+                            "undecryptable); escalation may reach "
+                            "the same human, not a backup"})
         if roster_names:
             unnamed_ack = sum(
                 1 for r in c.execute(
