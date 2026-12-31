@@ -21,6 +21,18 @@ def _validate_lead(lead_config):
         raise core.InputError(str(e))
 
 STALE_CLAIM_S = 900
+MAX_ATTEMPTS = 3
+
+def _attempt_bound(value):
+    """Stored max_attempts, clamped to the system bound: a corrupt or
+    inflated bound (10**9) must never extend retries beyond 3, and a
+    smaller stored bound is honoured. Corrupt/zero/negative falls
+    back to the standard bound; unknown attempt HISTORY is handled
+    by core.sane_attempts (dead-letter, no fresh retries)."""
+    if isinstance(value, int) and not isinstance(value, bool) \
+            and 1 <= value <= MAX_ATTEMPTS:
+        return value
+    return MAX_ATTEMPTS
 # Same 20MB ceiling as the API body cap: an offline envelope body is
 # hashed and JSON-parsed on accept, so it must be bounded BEFORE
 # either, or a padded/corrupt upload forces unbounded memory/CPU
@@ -142,10 +154,35 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
 def _claim_next(c):
     """Atomically claim the oldest pending job; recover stale claims."""
     now = time.time()
-    # COALESCE: a running row with NULL/corrupt updated (legacy or
-    # tampered) must still recover, never wedge in 'running' forever.
-    c.execute("UPDATE jobs SET state='pending', updated=? WHERE state='running' "
-              "AND COALESCE(updated,0)<?", (now, now - STALE_CLAIM_S))
+    # A running row with NULL/non-numeric updated (legacy or tampered)
+    # must still recover, never wedge in 'running' forever (text
+    # compares greater than any number in SQLite, so updated<? alone
+    # never fires for it). Recovery COUNTS as an attempt: a worker
+    # that crashes mid-ingest (OOM/kill during analysis) previously
+    # recovered to pending with attempts unchanged, so a crash loop
+    # re-ran the same oldest job every 15 min forever, head-of-line
+    # blocking every later recording. At the bound it dead-letters
+    # visibly and clears the waveform payload.
+    stale_where = ("state='running' AND (updated IS NULL OR "
+                   "typeof(updated) NOT IN ('integer','real') OR updated<?)")
+    stale = c.execute(
+        f"SELECT id, attempts, max_attempts FROM jobs WHERE {stale_where}",
+        (now - STALE_CLAIM_S,)).fetchall()
+    for s in stale:
+        bound = _attempt_bound(s["max_attempts"])
+        base = core.sane_attempts(s["attempts"])
+        attempts = bound if base is None else base + 1
+        if attempts >= bound:
+            c.execute(
+                f"""UPDATE jobs SET state='dead_letter', attempts=?,
+                    last_error='stale claim recovered at attempt bound',
+                    payload='{{}}', updated=? WHERE id=? AND {stale_where}""",
+                (attempts, now, s["id"], now - STALE_CLAIM_S))
+        else:
+            c.execute(
+                f"""UPDATE jobs SET state='pending', attempts=?, updated=?
+                    WHERE id=? AND {stale_where}""",
+                (attempts, now, s["id"], now - STALE_CLAIM_S))
     c.commit()
     while True:
         job = c.execute("SELECT * FROM jobs WHERE state='pending' "
@@ -178,20 +215,25 @@ def run_worker_once():
             symptoms=p.get("symptoms"),
             tenant_id=p.get("tenant_id") or job["tenant_id"] or "default",
             lead_config=p.get("lead_config"))
-        c.execute("UPDATE jobs SET state='done', attempts=attempts+1, result=?, "
+        base = core.sane_attempts(job["attempts"])
+        c.execute("UPDATE jobs SET state='done', attempts=?, result=?, "
                   "payload='{}', updated=? WHERE id=?",
-                  (json.dumps({"recording_id": res["recording_id"], "band": res["band"]}),
+                  ((base or 0) + 1,
+                   json.dumps({"recording_id": res["recording_id"], "band": res["band"]}),
                    time.time(), job["id"]))
         c.commit(); return {"ran": True, "job_id": job["id"], "state": "done"}
     except Exception as e:
-        # Corrupt attempts/max_attempts (NULL, text) must not crash the
-        # failure path itself and wedge the job in 'running'.
-        def _int_or(v, default):
-            return v if isinstance(v, int) and not isinstance(v, bool) else default
-        attempts = _int_or(job["attempts"], 0) + 1
-        state = ("dead_letter"
-                 if attempts >= max(1, _int_or(job["max_attempts"], 3))
-                 else "pending")
+        # Corrupt attempts/max_attempts must not crash the failure
+        # path, wedge the job in 'running', or extend retries:
+        # attempts=-100 previously stayed pending for ~103 runs
+        # (head-of-line blocking later jobs, waveform retained) and
+        # max_attempts=10**9 was effectively unbounded (both verified
+        # live). Unknown history dead-letters visibly; the bound is
+        # clamped to MAX_ATTEMPTS.
+        bound = _attempt_bound(job["max_attempts"])
+        base = core.sane_attempts(job["attempts"])
+        attempts = bound if base is None else base + 1
+        state = "dead_letter" if attempts >= bound else "pending"
         if state == "dead_letter":
             # Data minimisation: waveform payload cleared on terminal
             # failure too, not retained indefinitely in the job row.

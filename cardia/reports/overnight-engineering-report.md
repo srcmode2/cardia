@@ -1300,3 +1300,48 @@ weak point here, not scored discrimination; abstention must be
 reported with coverage, never hidden in sensitivity. Locked
 thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 25 + job retry bounds; suite 239
+Chapman third disjoint systematic sample (every 151st .hea from
+offset 25, n=307, hash mismatches 0; reports/external-chapman-
+offset25.json): AFIB n=9, 8 high / 1 unreadable / 0 low; SR-only
+40 low / 1 borderline / 2 unreadable / 0 high; flutter 34 high of
+46 scored (73.9%); OTHER_noSR 6 high of 182 scored (3.3%).
+Combined offsets 0+25+75 (n=920, 920 unique records, 0 overlap;
+reports/external-chapman-results-combined.json): AFIB n=37,
+28 high / 2 borderline / 7 unreadable / 0 low - coverage 81.1%
+Wilson [0.658,0.905] remains the clear weakness (quality gate
+rejects ~1 in 5 AFIB in this 10s/500Hz domain); scored sensitivity
+high 28/30 Wilson [0.787,0.982], high-or-borderline 30/30
+[0.887,1.0], missed-low 0. SR-only n=127: 121 low / 1 borderline /
+5 unreadable / 0 high, specificity 122/122 Wilson [0.970,1.0],
+AUC AFIB vs SR-only scored 1.0 (AFIB n still small, not certainty).
+Flutter n=157: 103 high / 12 borderline / 23 low / 19 unreadable
+(74.6% of scored high - clinically reviewable, false positive for
+an AFib label). OTHER_noSR n=563: 24 high (4.4% of scored).
+Subgroups combined: AFIB scored >=65 21/23 high, <65 7/7,
+female 12/13, male 16/17; SR-only 0 high in every subgroup -
+still too small for fairness claims. Caveats unchanged: 10s below
+>=30s preferred, known label errata, site mix, systematic sample
+not full database. Thresholds NOT changed to chase coverage.
+Not clinical validation.
+Adversarial probe job retry bounds found unbounded retries:
+attempts=-100 stayed pending for ~103 runs as the oldest job
+(head-of-line blocking later recordings, waveform payload
+retained), max_attempts=10**9 was effectively unbounded, and
+stale-claim recovery never counted an attempt so a worker
+crashing mid-ingest re-ran the same job every 15 min forever;
+non-numeric updated also wedged a row in 'running' (text compares
+greater than any number in SQLite). All verified live. Fix:
+attempt bound clamped to 3 (smaller stored bound honoured),
+unknown attempt history dead-letters visibly with payload cleared,
+stale recovery counts the crashed attempt and dead-letters at the
+bound. Regression test added. Suite 239.
+Research check: poison-message/DLQ practice - deterministic
+failures must be bounded by a max receive count and set aside or
+an ordered consumer blocks everything behind the head message;
+crash recovery is a receive and must count toward that bound.
+Honest limit: no DLQ alerting/replay tooling yet, dead-letter
+count is visible via sync_status only. Locked thresholds
+untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

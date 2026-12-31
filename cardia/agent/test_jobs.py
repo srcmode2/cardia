@@ -256,3 +256,39 @@ def test_deleted_patient_not_resurrected_by_queued_job():
     assert jobs.run_worker_once() == {"ran": False}
     assert c.execute("SELECT COUNT(*) n FROM recordings WHERE patient_id=?",
                      (pid,)).fetchone()["n"] == 0
+
+def test_corrupt_job_attempts_and_stale_crash_loop_bounded():
+    # Regression: attempts=-100 stayed pending ~103 runs (oldest job,
+    # head-of-line blocking later recordings, waveform retained),
+    # max_attempts=10**9 was unbounded, and stale-claim recovery
+    # never counted an attempt so a worker crashing mid-ingest
+    # re-ran the same job every 15 min forever. All verified live.
+    import json, time
+    pid = core.add_patient("Bound Job", age=70, consent_status="granted")
+    good = jobs.enqueue_ingest(pid, load("A00001"), 300)
+    c = core.db(); jobs._ensure(c)
+    payload = json.dumps({"patient_id": "nope", "samples": [0.0] * 3000,
+                          "fs": 300, "tenant_id": "default",
+                          "idempotency_key": "k"})
+    rows = [("neg", "pending", -100, 3, time.time() - 50),
+            ("huge", "pending", 0, 10 ** 9, time.time() - 40),
+            ("crashloop", "running", 2, 3, time.time() - 10000),
+            ("textupd", "running", 0, 3, "x")]
+    for jid, state, att, mx, upd in rows:
+        c.execute("INSERT INTO jobs(id,kind,payload,state,attempts,"
+                  "max_attempts,created,updated,tenant_id,"
+                  "idempotency_key,payload_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                  (jid, "ingest", payload, state, att, mx,
+                   time.time() - 100, upd, "default", "k-" + jid, "h-" + jid))
+    c.commit()
+    states = [jobs.run_worker_once().get("state") for _ in range(12)]
+    assert "done" in states  # valid job behind corrupt rows still ran
+    got = {r["id"]: (r["state"], r["attempts"], r["payload"])
+           for r in c.execute("SELECT id,state,attempts,payload FROM jobs")}
+    assert got["neg"][0] == "dead_letter" and got["neg"][2] == "{}"
+    assert got["huge"][0] == "dead_letter" and got["huge"][1] <= 3
+    # stale recovery counted the crashed attempt: 2 -> 3 = bound
+    assert got["crashloop"][0] == "dead_letter" and got["crashloop"][2] == "{}"
+    # non-numeric updated recovered, then bounded like any failure
+    assert got["textupd"][0] == "dead_letter"
+    assert got[good["job_id"]][0] == "done"
