@@ -1,0 +1,11 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Traceback (most recent call last):
+  File "/home/runner/work/cardia/cardia/cardia/validation/hf_experiment.py", line 193, in <module>
+    main()
+  File "/home/runner/work/cardia/cardia/cardia/validation/hf_experiment.py", line 142, in main
+    J = jobs()
+        ^^^^^^
+  File "/home/runner/work/cardia/cardia/cardia/validation/hf_experiment.py", line 117, in jobs
+    for l in z.read(n).decode().splitlines():
+             ^^^^^^^^^^^^^^^^^^
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xa3 in position 45: invalid start byte
