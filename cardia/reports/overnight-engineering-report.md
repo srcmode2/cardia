@@ -2168,3 +2168,41 @@ trusted; no trusted-time source, and editing created+audit
 consistently is only caught by the audit hash chain.
 Suite 256 passed. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Chapman offset16 combined + forged waveform fs / HR (2026-12-31 ~05:35 Dubai)
+Twenty-first disjoint systematic sample, offset 16 (combine
+asserted uniqueness, hash mismatches 0): AFIB n=12 (9 high/
+3 unreadable/0 low, coverage 75.0% this sample), SR-only
+44 low/1 unreadable/0 high, flutter 83.7% of scored high.
+Combined n=6,326 unique, 0 overlap: AFIB n=246, 188 high/
+12 borderline/8 low/38 unreadable, coverage 84.6% Wilson
+[0.795,0.885] remains the clear weakness (quality gate rejects
+~1 in 6-7 AFIB in this 10s/500Hz domain), scored sensitivity
+high 188/208 [0.856,0.937], high-or-borderline 200/208
+[0.926,0.980], missed-low 8. SR-only specificity 818/819
+[0.993,1.000], AUC 0.998. Flutter 75.3% of scored high;
+OTHER_noSR 5.2% high. Subgroups AFIB scored >=65 138/151,
+<65 50/57, female 79/86, male 109/122; SR-only high 1
+(<65 male) - still too small for fairness claims. Caveats
+unchanged: 10s below >=30s preferred, label errata, systematic
+sample not full database. Thresholds NOT changed to chase
+coverage or missed lows. Not clinical validation.
+
+Adversarial: forging waveforms.fs alone (300->150) verified
+clean, queue unflagged, decidable - get_waveform renders the
+clinician trace at that fs, so review would run at half speed
+and every interval would read double. Forging recordings.hr
+alone also verified clean while detail heart_rate_bpm still
+showed the real rate. waveforms.fs must now agree with
+recordings.fs (recording_provenance gate, queue
+provenance_corrupt, integrity corrupt_provenance_identity,
+and get_waveform fails closed); hr copies must agree within
+rounding (absent legacy/held copy is not a disagreement).
+Regression test test_forged_waveform_fs_or_hr_not_clean_or_decidable.
+Research: ECG time scale (paper speed / sampling rate) must be
+verified before interpretation - a wrong time base makes every
+rate and interval measurement wrong by that factor. Honest
+limit: copy agreement cannot prove the device truly sampled at
+the recorded fs; device attestation remains a pilot gate.
+Suite 257 passed. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

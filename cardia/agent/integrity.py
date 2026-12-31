@@ -8,7 +8,7 @@ def verify(tenant_id="default"):
     tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db(); issues = []
     recs = c.execute("SELECT id,band,state,detail,afib_score,quality_score,environment,created,"
-                     "model_version,protocol_version,lead_config,fs,n_samples "
+                     "model_version,protocol_version,lead_config,fs,n_samples,hr "
                      "FROM recordings WHERE tenant_id=?",
                      (tenant_id,)).fetchall()
     # Corrupt band/score/state previously verified 'clean': band='low'
@@ -190,6 +190,8 @@ def verify(tenant_id="default"):
     prov = set(prov_rows)
     _wf_sha = {r["recording_id"]: r["sha256"] for r in c.execute(
         "SELECT recording_id,sha256 FROM waveforms")}
+    _wf_fs = {r["recording_id"]: r["fs"] for r in c.execute(
+        "SELECT recording_id,fs FROM waveforms")}
     _audit_ts = {r["entity"]: r["t"] for r in c.execute(
         "SELECT entity,MIN(ts) t FROM audit GROUP BY entity")}
     # Provenance is the third copy of band/score/thresholds; editing it
@@ -235,6 +237,9 @@ def verify(tenant_id="default"):
                 or _disagree(_wf_sha.get(r["id"]),
                              detail.get("waveform_sha256"),
                              prov["waveform_sha256"] if prov else None)
+                or _disagree(r["fs"], _wf_fs.get(r["id"]))
+                or core.hr_corrupt(r["hr"],
+                                   detail.get("heart_rate_bpm"))
                 or core.created_corrupt(r["created"],
                                         _audit_ts.get(r["id"])))
     corrupt_identity = sum(1 for r in recs if _corrupt_identity(r))

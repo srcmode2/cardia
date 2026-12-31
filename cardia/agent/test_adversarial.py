@@ -2416,3 +2416,43 @@ def test_backdated_recording_not_clean_or_decidable():
     assert integrity.verify()["verdict"] == "clean"
     assert core.clinician_decision(r["recording_id"], "afib_confirmed",
                                    actor="dr")["label"] == "afib_confirmed"
+
+def test_forged_waveform_fs_or_hr_not_clean_or_decidable():
+    # Forging waveforms.fs alone (300->150) verified clean: the
+    # clinician trace would render at half speed. Forging
+    # recordings.hr alone verified clean: a red-flag rate could be
+    # hidden in the column while detail still showed it.
+    from . import integrity
+    pid = _patient()
+    r = core.ingest(pid, AFIB, 300)
+    rid = r["recording_id"]
+    assert integrity.verify()["verdict"] == "clean"
+    assert core.get_waveform(rid)["fs"] == 300
+    c = core.db()
+    orig_hr = c.execute("SELECT hr FROM recordings WHERE id=?",
+                        (rid,)).fetchone()["hr"]
+    for sql, params in (
+            ("UPDATE waveforms SET fs=150 WHERE recording_id=?", (rid,)),
+            ("UPDATE recordings SET hr=55 WHERE id=?", (rid,))):
+        c.execute(sql, params); c.commit()
+        v = integrity.verify()
+        assert v["verdict"] != "clean", sql
+        assert any(i["check"] == "corrupt_provenance_identity"
+                   for i in v["issues"]), sql
+        assert any(t["provenance_corrupt"] for t in core.queue()
+                   if t["recording_id"] == rid), sql
+        with pytest.raises(core.InputError):
+            core.clinician_decision(rid, "afib_confirmed", actor="dr")
+        c.execute("UPDATE waveforms SET fs=300 WHERE recording_id=?", (rid,))
+        c.execute("UPDATE recordings SET hr=? WHERE id=?", (orig_hr, rid))
+        c.commit()
+        assert integrity.verify()["verdict"] == "clean", sql
+    c.execute("UPDATE waveforms SET fs=150 WHERE recording_id=?", (rid,))
+    c.commit(); c.close()
+    with pytest.raises(core.InputError):
+        core.get_waveform(rid)
+    c = core.db()
+    c.execute("UPDATE waveforms SET fs=300 WHERE recording_id=?", (rid,))
+    c.commit(); c.close()
+    assert core.clinician_decision(rid, "afib_confirmed",
+                                   actor="dr")["label"] == "afib_confirmed"

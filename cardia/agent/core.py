@@ -163,6 +163,15 @@ def get_waveform(recording_id):
         raise InputError("waveform integrity failure: stored trace corrupt")
     if hashlib.sha256(raw).hexdigest() != row["sha256"]:
         raise InputError("waveform integrity failure: hash mismatch")
+    # waveforms.fs is what the clinician trace view renders at:
+    # forging it alone (300->150) verified 'clean' and the trace
+    # would be reviewed at half speed, doubling apparent intervals
+    # (verified live 2026-12-31). It must agree with the recording.
+    rec = c.execute("SELECT fs FROM recordings WHERE id=?",
+                    (recording_id,)).fetchone()
+    if rec is not None and rec["fs"] is not None \
+            and row["fs"] != rec["fs"]:
+        raise InputError("waveform integrity failure: fs copies disagree")
     samples = np.frombuffer(raw, dtype=np.float32)
     return {"recording_id": recording_id, "fs": row["fs"],
             "sha256": row["sha256"], "samples": samples.tolist()}
@@ -867,7 +876,7 @@ def queue(limit=100, offset=0, tenant_id=None):
     # beyond any real queue yet inside int64: semantics unchanged.
     limit = min(max(limit, 1), 500); offset = min(max(offset, 0), 10**12)
     c = db()
-    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash, ip.waveform_sha256 prov_wfsha, w.sha256 wf_sha, r.created recording_created, (SELECT MIN(ts) FROM audit WHERE entity=r.id) audit_ts
+    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash, ip.waveform_sha256 prov_wfsha, w.sha256 wf_sha, w.fs wf_fs, r.hr recording_hr, r.created recording_created, (SELECT MIN(ts) FROM audit WHERE entity=r.id) audit_ts
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
         LEFT JOIN inference_provenance ip ON ip.recording_id=r.id
@@ -922,6 +931,7 @@ def queue(limit=100, offset=0, tenant_id=None):
         def _disagree(*vals):
             present = {v for v in vals if v is not None}
             return len(present) > 1
+        _rec_fs = r.get("recording_fs")
         r["provenance_corrupt"] = (
             _disagree(r.get("model_version"), _d.get("model_version"),
                       r.pop("prov_model", None))
@@ -939,6 +949,9 @@ def queue(limit=100, offset=0, tenant_id=None):
             or _disagree(r.pop("wf_sha", None),
                          _d.get("waveform_sha256"),
                          r.pop("prov_wfsha", None))
+            or _disagree(_rec_fs, r.pop("wf_fs", None))
+            or hr_corrupt(r.pop("recording_hr", None),
+                          _d.get("heart_rate_bpm"))
             or created_corrupt(r.pop("recording_created", None),
                                r.pop("audit_ts", None)))
         flags = []
@@ -1089,6 +1102,22 @@ def created_corrupt(created, audit_ts):
     a, b = finite_number(created), finite_number(audit_ts)
     return a is not None and b is not None and abs(a - b) > 600
 
+def hr_corrupt(hr, detail_hr):
+    """Recordings.hr vs detail heart_rate_bpm copies.
+
+    Forging recordings.hr alone verified 'clean' (2026-12-31): the
+    column a clinician/HL7 export reads could hide a red-flag rate
+    the detail copy still showed. An absent copy (held/unreadable
+    envelope, legacy) is not a disagreement, as with the other
+    provenance copies; a present non-finite value, or copies
+    disagreeing beyond rounding, is corrupt."""
+    if hr is None or detail_hr is None:
+        return False
+    a, b = finite_number(hr), finite_number(detail_hr)
+    if a is None or b is None:
+        return True
+    return abs(a - b) > 0.1
+
 def recording_provenance(c, rec):
     """Model/protocol/lead identity only if every copy agrees.
     Forging recordings.model_version/protocol_version/lead_config
@@ -1136,13 +1165,22 @@ def recording_provenance(c, rec):
     # alone verified 'clean' and a clinician decision was accepted
     # on a trace that never produced the high result (verified
     # live 2026-12-31). Detail + provenance copies must agree.
-    _wf = None
+    _wf = _wf_fs = None
     if "waveforms" in tables:
-        _row = c.execute("SELECT sha256 FROM waveforms "
+        _row = c.execute("SELECT sha256,fs FROM waveforms "
                          "WHERE recording_id=?", (rec["id"],)).fetchone()
         _wf = _row["sha256"] if _row else None
+        _wf_fs = _row["fs"] if _row else None
     _agree("waveform_sha256", _wf, detail.get("waveform_sha256"),
            prov["waveform_sha256"] if prov else None)
+    # waveforms.fs renders the clinician trace: forging it alone
+    # (300->150) verified 'clean' and decidable, trace reviewed at
+    # half speed (verified live 2026-12-31).
+    _agree("fs", rec["fs"], _wf_fs)
+    if hr_corrupt(rec["hr"], detail.get("heart_rate_bpm")):
+        raise InputError(
+            "recording heart-rate copies disagree; integrity "
+            "review required before any clinical pathway")
     if "audit" in tables:
         _ats = c.execute("SELECT MIN(ts) t FROM audit WHERE entity=?",
                          (rec["id"],)).fetchone()["t"]
