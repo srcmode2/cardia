@@ -8,7 +8,6 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from engine2 import sqi_features, rhythm_features
 from .reasoning import reason
-from . import second_opinion
 from .protocol import (PROTOCOL_VERSION, PREPROCESSING_VERSION, ENVIRONMENTS,
                        DEFAULT_PROTOCOL, normalize_lead_config, LEAD_REVIEW_STATUSES)
 
@@ -1061,22 +1060,6 @@ def _pathway_tasks(c, rid, patient_id, patient, res, safety, now):
     return state
 
 
-def _second_opinion(samples, fs, res, safety):
-    """Escalate-only: score, band and locked thresholds are never touched."""
-    if res["band"] != "low":
-        return
-    try:
-        p2 = second_opinion.score(samples, fs)
-    except Exception as e:  # never block the primary result
-        res["second_opinion"] = {"status": "failed", "error": type(e).__name__}
-        safety.append("second rhythm check failed to run")
-        return
-    res["second_opinion"] = {"status": "ran", "score": round(p2, 4),
-                             "threshold": second_opinion.THRESHOLD,
-                             "model_sha256": second_opinion.SHA256}
-    if p2 >= second_opinion.THRESHOLD:
-        safety.append("second rhythm check disagrees with low band: possible AF/flutter")
-
 def _analyze_in_envelope(samples, fs):
     """DECISION (2026-12-31, adversarial finding): fs outside the validated
     200-500 Hz envelope is NOT scored. Models were validated at 300 Hz
@@ -1294,7 +1277,6 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
     if qrs_w and qrs_w > DEFAULT_PROTOCOL["wide_qrs_s"]: safety.append(f"wide QRS {qrs_w*1000:.0f} ms")
     if lead_status in LEAD_REVIEW_STATUSES:
         safety.append(f"lead {lead} {lead_status}: {lead_note}")
-    _second_opinion(samples, fs, res, safety)
     res["safety_flags"] = safety
     res["reasoning"] = reason(dict(patient) if patient else None, res, rhy)
     state = {"unreadable": "awaiting_rerecord", "low": "closed_routine",
@@ -1394,7 +1376,6 @@ def release_governance_hold(recording_id, actor="clinician"):
     if qrs_w and qrs_w > DEFAULT_PROTOCOL["wide_qrs_s"]: safety.append(f"wide QRS {qrs_w*1000:.0f} ms")
     if lead_status in LEAD_REVIEW_STATUSES:
         safety.append(f"lead {lead} {lead_status}: {lead_note}")
-    _second_opinion(wf["samples"], wf["fs"], res, safety)
     res["safety_flags"] = safety
     res["reasoning"] = reason(dict(patient), res, rhy)
     res["waveform_sha256"] = wf["sha256"]
