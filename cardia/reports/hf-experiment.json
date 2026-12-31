@@ -1,11 +1,11 @@
 {
  "skipped": {
-  "chapman:UnicodeDecodeError": 45152,
   "chapman:unexpected_header": 2,
   "chapman:hash_mismatch": 5,
   "chapman:InputError": 1
  },
  "used": 66943,
+ "checksum_verified": 66943,
  "thresholds_from_validation": {
   "replacement": 0.20316218860356078,
   "escalate_only": 0.4741990530077404
@@ -337,5 +337,6 @@
     }
    }
   }
- }
+ },
+ "candidate_model_sha256": "f1d342d8065c9b64a47a539229c223dd2673bbfc4e4a08e33555e15f0b96fd3e"
 }
