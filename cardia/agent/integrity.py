@@ -486,6 +486,19 @@ def verify(tenant_id="default"):
                        "severity": "patient demographics disagree with "
                                    "creation audit hash; eligibility/"
                                    "stroke-risk/priority not provable"})
+    # Identity row vs creation-audit hash: forging name/phone alone
+    # verified 'clean' and a notification went to the forged number
+    # (verified live 2026-12-31).
+    corrupt_ident = sum(
+        1 for r in c.execute(
+            "SELECT id FROM patients WHERE tenant_id=?", (tenant_id,))
+        if core.patient_identity_corrupt(c, r["id"]))
+    if corrupt_ident:
+        issues.append({"check": "corrupt_patient_identity",
+                       "count": corrupt_ident,
+                       "severity": "patient name/phone disagree with "
+                                   "creation audit hash; identity and "
+                                   "notification destination not provable"})
     # audit hash chain: verify linkage + recompute hashes
     chained = c.execute("SELECT * FROM audit WHERE entry_hash IS NOT NULL ORDER BY id").fetchall()
     unchained = c.execute("SELECT COUNT(*) n FROM audit WHERE entry_hash IS NULL").fetchone()["n"]

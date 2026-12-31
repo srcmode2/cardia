@@ -77,6 +77,38 @@ def auc(pos, neg):
                        / (len(pos) * len(neg))), 4)
 
 
+def read_lead_i(rec_path):
+    """(signal_mV, fs, comments, header_erratum) for lead I.
+
+    Normal path is wfdb. One published header (JS23074, hash-verified
+    against SHA256SUMS) merges the record line with the lead-I signal
+    line and mistypes the record name, so wfdb refuses it and the
+    whole sample crashed (found offset 24, 2026-12-31). Fallback
+    parses the .mat directly: val/1000 mV is byte-identical to
+    wfdb p_signal on a neighbouring well-formed record (verified),
+    fs/gain/lead are read from the header tokens and asserted, and
+    the row is flagged header_erratum - never silently repaired."""
+    try:
+        rec = wfdb.rdrecord(rec_path)
+        assert rec.sig_name[0] == "I", rec.sig_name
+        comments = {c.split(":")[0].strip().lstrip("#"): c.split(":", 1)[1].strip()
+                    for c in (rec.comments or []) if ":" in c}
+        return list(rec.p_signal[:, 0]), int(rec.fs), comments, False
+    except Exception:
+        from scipy.io import loadmat
+        lines = open(rec_path + ".hea").read().splitlines()
+        head = lines[0].split()
+        # merged line: <name> <nsig> <fs> <nsamp> <file> <fmt> <gain> ... I
+        assert head[-1] == "I" and head[4].endswith(".mat"), lines[0]
+        nsig, fs, nsamp = int(head[1]), int(head[2]), int(head[3])
+        gain = float(head[6].split("/")[0])
+        val = loadmat(rec_path + ".mat")["val"]
+        assert val.shape == (nsig, nsamp), val.shape
+        comments = {ln[1:].split(":")[0].strip(): ln.split(":", 1)[1].strip()
+                    for ln in lines if ln.startswith("#") and ":" in ln}
+        return list(val[0] / gain), fs, comments, True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--step", type=int, default=STEP)
@@ -109,10 +141,7 @@ def main():
             if digest != hashes.get(rel):
                 bad_hash += 1
         rec_path = os.path.join(CACHE, hea[:-4])
-        rec = wfdb.rdrecord(rec_path)
-        assert rec.sig_name[0] == "I", rec.sig_name
-        comments = {c.split(":")[0].strip().lstrip("#"): c.split(":", 1)[1].strip()
-                    for c in (rec.comments or []) if ":" in c}
+        signal, fs, comments, header_erratum = read_lead_i(rec_path)
         dx = [d.strip() for d in comments.get("Dx", "").split(",") if d.strip()]
         if AFIB in dx:
             group = "AFIB"
@@ -128,11 +157,12 @@ def main():
             age = int(comments.get("Age", ""))
         except ValueError:
             age = None
-        res = analyze(list(rec.p_signal[:, 0]), int(rec.fs))
+        res = analyze(signal, fs)
         rows.append({"record": os.path.basename(hea)[:-4], "path": hea,
                      "dx": dx, "group": group, "age": age,
-                     "sex": comments.get("Sex"), "fs": int(rec.fs),
-                     "duration_s": round(len(rec.p_signal) / rec.fs, 1),
+                     "sex": comments.get("Sex"), "fs": fs,
+                     "header_erratum": header_erratum,
+                     "duration_s": round(len(signal) / fs, 1),
                      "band": res["band"], "afib_score": res.get("afib_score"),
                      "quality_score": res.get("quality_score"),
                      "hr": res.get("heart_rate_bpm")})

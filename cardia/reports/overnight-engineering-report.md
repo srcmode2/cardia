@@ -2504,3 +2504,64 @@ named audited correction workflow for a genuine demographics
 error - that workflow is a pilot gate, not a silent edit.
 Suite 263 passed. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+External Chapman offset24 (twenty-eighth disjoint systematic
+sample, combine asserted uniqueness, hash mismatches 0):
+AFIB n=7 (7 high/0 unreadable/0 low, coverage 100% this sample);
+SR-only 31 low/1 borderline/2 unreadable/0 high; flutter 76.2%
+of scored high; OTHER_noSR 2.8% high. This sample hit a genuine
+published header erratum: JS23074 (hash-verified) merges the
+record line with the lead-I signal line and mistypes the record
+name, so wfdb refused it and the whole sample crashed. Eval now
+falls back to direct .mat parsing (val/gain, byte-identical to
+wfdb p_signal on a neighbouring well-formed record, fs/gain/lead
+asserted from header tokens) and flags the row header_erratum;
+combined file lists header_errata paths. Never silently repaired.
+Combined n=8,419 unique, 0 overlap: AFIB n=325, 254 high/
+19 borderline/9 low/43 unreadable, coverage 86.8% Wilson
+[0.827,0.900] remains the clear weakness (quality gate rejects
+~1 in 7-8 AFIB in this 10s/500Hz domain), scored sensitivity high
+254/282 [0.860,0.930], high-or-borderline 273/282 [0.941,0.983],
+missed-low 9. SR-only specificity 1063/1064 [0.995,1.000], AUC
+0.9986. Flutter 75.7% of scored high; OTHER_noSR 4.9% high.
+Subgroups AFIB scored >=65 187/207, <65 67/75, female 107/118,
+male 147/164; SR-only high 1 (<65 male) - still too small for
+fairness claims. Caveats unchanged: 10s below >=30s preferred,
+label errata, systematic sample not full database. Thresholds
+NOT changed to chase coverage or missed lows. Not clinical
+validation.
+
+Adversarial: forging patient name+phone in the row alone
+verified 'clean', queue showed the forged name, a result
+notification dispatched to the forged number, and a clinician
+afib_confirmed decision was accepted (verified live on a real
+AFib trace): patient identification and notification destination
+rested on one editable row, and no legitimate identity-update
+path exists. Name+phone are now two copies from creation: row +
+keyed hash (no PHI values) in the patient_added audit detail;
+phone_hash must also agree with the stored phone, undecryptable
+identity is corrupt. core.patient_identity_corrupt enforces
+agreement in the governance hold (new screening held), the
+recording_provenance gate (decision/reopen/referral/task paths
+refuse), queue identity_corrupt flag, notification queueing
+(refused), dispatch (never sent to a forged destination, left
+queued and visible), and integrity corrupt_patient_identity.
+Governed deletion tombstone must stay scrubbed and verifies
+clean. One existing concurrency test that set phone by silent
+row edit now creates the patient with the phone honestly.
+Regression test
+test_forged_patient_identity_not_clean_notified_or_decidable.
+Research: Joint Commission NPSG.01.01.01 - at least two patient
+identifiers (name, telephone number among acceptable identifiers)
+to reliably identify the individual and match the service to
+that individual; wrong-patient errors occur at virtually all
+stages. Kenya DPA 2019: health data is sensitive personal data
+(ss.44-47), processed only on a permitted ground by/under a
+health-care provider or professional secrecy (s.46) - disclosure
+to a wrong recipient is unlawful processing, not a clerical
+detail. Honest limit: hash agreement cannot prove identity was
+correct at creation or that the named person holds the phone;
+point-of-care two-identifier verification and a named audited
+identity-correction workflow remain pilot gates, not silent edits.
+Suite 264 passed. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

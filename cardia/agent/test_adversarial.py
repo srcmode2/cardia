@@ -536,9 +536,10 @@ def test_concurrent_complete_and_sweep_single_effect():
 def test_concurrent_dispatch_no_double_send():
     from concurrent.futures import ThreadPoolExecutor
     from agent import notify
-    pid = _patient()
-    c = core.db()
-    c.execute("UPDATE patients SET phone=? WHERE id=?", ("+254700000000", pid)); c.commit()
+    # phone set at creation: a silent row edit is now (correctly)
+    # identity corruption, not a setup shortcut
+    pid = core.add_patient("Adv", 70, phone="+254700000000",
+                           consent_status="granted")
     clinical.queue_notification(pid, "appointment_reminder", clinic="Clinic", when="tomorrow")
     sent = []
     class P:
@@ -2708,5 +2709,63 @@ def test_forged_patient_demographics_not_clean_scored_or_decidable():
                             actor="dr1")
     assert integrity.verify()["verdict"] == "clean"
     # governed deletion tombstone stays clean (scrubbed, not forged)
+    clinical.delete_patient_data(pid, actor="privacy1")
+    assert integrity.verify()["verdict"] == "clean"
+
+def test_forged_patient_identity_not_clean_notified_or_decidable():
+    """Name+phone lived only in the patient row: forging both
+    verified 'clean', queue showed the forged name, a result
+    notification dispatched to the forged number and a decision
+    was accepted (verified live). Creation-audit identity hash
+    must agree; phone_hash must agree with stored phone."""
+    from agent import integrity, notify
+    pid = core.add_patient("Real Name", 70, phone="+254700000001",
+                           consent_status="granted",
+                           consent_version="v1")
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    assert r["band"] == "high"
+    n = clinical.queue_notification(pid, "result_ready",
+                                    clinic="Clinic", ref="R1")
+    assert integrity.verify()["verdict"] == "clean"
+    c = core.db()
+    orig = dict(c.execute("SELECT name,phone,phone_hash FROM patients "
+                          "WHERE id=?", (pid,)).fetchone())
+    c.execute("UPDATE patients SET name=?, phone=? WHERE id=?",
+              (core._enc("Forged Name"), core._enc("+254799999999"),
+               pid)); c.commit()
+    v = integrity.verify()
+    assert v["verdict"] != "clean"
+    assert any(i["check"] == "corrupt_patient_identity"
+               for i in v["issues"])
+    q = core.queue()
+    assert q and q[0]["identity_corrupt"]
+    with pytest.raises(core.InputError):
+        core.clinician_decision(r["recording_id"], "afib_confirmed",
+                                actor="dr1")
+    with pytest.raises(core.InputError):
+        clinical.queue_notification(pid, "result_ready",
+                                    clinic="Clinic", ref="R2")
+    sent = []
+    class _P:
+        def send(self, channel, dest, body):
+            sent.append(dest); return "mid1"
+    notify.register_provider("sms", _P())
+    out = notify.dispatch_outbox()
+    assert sent == []  # never to the forged destination
+    assert any(s["reason"] == "patient_identity_corrupt"
+               for s in out["skipped_no_provider"])
+    held = clinical.ingest_with_safety(pid, NORM, 300)
+    assert held["band"] == "held"
+    # restored row verifies clean; genuine pathway + dispatch work
+    c.execute("UPDATE patients SET name=?, phone=?, phone_hash=? "
+              "WHERE id=?", (orig["name"], orig["phone"],
+                             orig["phone_hash"], pid)); c.commit()
+    assert integrity.verify()["verdict"] == "clean"
+    assert not core.queue()[0]["identity_corrupt"]
+    core.clinician_decision(r["recording_id"], "afib_confirmed",
+                            actor="dr1")
+    out = notify.dispatch_outbox()
+    assert sent == ["+254700000001"]
+    assert integrity.verify()["verdict"] == "clean"
     clinical.delete_patient_data(pid, actor="privacy1")
     assert integrity.verify()["verdict"] == "clean"

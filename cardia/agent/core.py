@@ -373,6 +373,68 @@ def patient_demographics_corrupt(c, patient_id):
                              row["known_afib"],
                              row["pacemaker"]) != m.group(1)
 
+def identity_hash(name, phone):
+    """Keyed hash (never values) of name+phone, the two identifiers
+    shown in the queue and used as the notification destination.
+    Stored in the patient_added audit detail as a second copy."""
+    import hmac as _hmac
+    canon = json.dumps({"name": name, "phone": phone},
+                       sort_keys=True).encode()
+    key = os.environ.get("CARDIA_PHONE_HASH_KEY") or _PHI_KEY
+    if key:
+        return _hmac.new(key.encode(), canon, hashlib.sha256).hexdigest()
+    return hashlib.sha256(canon).hexdigest()
+
+def patient_identity_corrupt(c, patient_id):
+    """Patient row name/phone vs creation-audit identity hash.
+
+    Forging name+phone in the row alone verified 'clean', the queue
+    showed the forged name, a result notification was dispatched to
+    the forged number and a clinician decision was accepted
+    (verified live 2026-12-31): wrong-patient identification and
+    wrong-recipient disclosure rested on one editable row, and no
+    legitimate identity-update path exists. phone_hash must also
+    agree with the stored phone. Absent audit copy (legacy row) is
+    not a disagreement. Deletion tombstone must stay scrubbed.
+    Genuine correction needs a named audited workflow (pilot gate),
+    never a silent edit."""
+    tables = {r[0] for r in c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "audit" not in tables or "patients" not in tables:
+        return False
+    cols = {r[1] for r in c.execute("PRAGMA table_info(patients)")}
+    if not {"name", "phone"} <= cols:
+        return False
+    ph = "phone_hash" if "phone_hash" in cols else "NULL AS phone_hash"
+    row = c.execute(f"SELECT name,phone,{ph} FROM patients WHERE id=?",
+                    (patient_id,)).fetchone()
+    if row is None:
+        return False
+    deleted = c.execute(
+        "SELECT 1 FROM audit WHERE entity=? AND "
+        "action='patient_data_deleted' LIMIT 1",
+        (patient_id,)).fetchone()
+    name, phone = _dec(row["name"]), _dec(row["phone"])
+    if deleted:
+        return not (name == "[deleted]" and phone is None
+                    and row["phone_hash"] is None)
+    if name == UNDECRYPTABLE or phone == UNDECRYPTABLE:
+        return True  # identity unreadable: never provable, never send
+    try:
+        if phone_hash(phone) != row["phone_hash"]:
+            return True
+    except InputError:
+        return True
+    added = c.execute(
+        "SELECT detail FROM audit WHERE entity=? AND "
+        "action='patient_added' ORDER BY rowid LIMIT 1",
+        (patient_id,)).fetchone()
+    detail = (added["detail"] or "") if added else ""
+    m = re.search(r"ident_sha256=([0-9a-f]{64})", detail)
+    if not m:
+        return False
+    return identity_hash(name, phone) != m.group(1)
+
 def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='default', consent_status='unknown', consent_version=None, known_afib=None, pacemaker=None):
     validate_tenant_id(tenant_id)
     clean_text(name, "name", 200)
@@ -409,7 +471,8 @@ def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='defa
                None if pacemaker is None else int(pacemaker)))
     audit(c, "agent", "patient_added", pid,
           "demo_sha256=" + demographics_hash(
-              age, sex, risk, known_afib, pacemaker))  # hash, no PHI values
+              age, sex, risk, known_afib, pacemaker)
+          + " ident_sha256=" + identity_hash(name, phone))  # hashes, no PHI
     # Consent is two copies from birth: patient row + audit trail.
     # Forging consent_status withdrawn->granted in the row alone
     # previously verified 'clean' and scored a real AFib trace
@@ -818,6 +881,10 @@ def governance_hold_reasons(patient, environment, c=None):
         reasons.append("patient demographics copies disagree (row vs "
                        "creation audit hash); integrity review required, "
                        "eligibility/risk not provable")
+    if c is not None and patient_identity_corrupt(c, patient["id"]):
+        reasons.append("patient identity copies disagree (row vs "
+                       "creation audit hash); integrity review required, "
+                       "identity/destination not provable")
     _age = patient["age"]
     if _age is None or isinstance(_age, bool) or not isinstance(_age, (int, float)) \
             or _age != _age or _age in (float("inf"), float("-inf")) or not (0 <= _age <= 130):
@@ -1252,6 +1319,8 @@ def queue(limit=100, offset=0, tenant_id=None):
         if r["due_corrupt"]: r["due"] = None
         r["demographics_corrupt"] = patient_demographics_corrupt(
             c, r.get("patient_id"))
+        r["identity_corrupt"] = patient_identity_corrupt(
+            c, r.get("patient_id"))
         r["patient_name"]=_dec(r.get("patient_name"))
         detail = r.pop("recording_detail", None)
         # Model/protocol/lead identity is three copies (recording
@@ -1554,6 +1623,10 @@ def recording_provenance(c, rec):
     if patient_demographics_corrupt(c, rec["patient_id"]):
         raise InputError(
             "patient demographics copies disagree; integrity review "
+            "required before any clinical pathway")
+    if patient_identity_corrupt(c, rec["patient_id"]):
+        raise InputError(
+            "patient identity copies disagree; integrity review "
             "required before any clinical pathway")
     if symptoms_corrupt(rec["symptoms"] if "symptoms" in rec.keys()
                         else None, detail):
