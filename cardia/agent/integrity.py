@@ -21,8 +21,35 @@ def verify(tenant_id="default"):
     _states = ("awaiting_clinician", "awaiting_rerecord", "closed_routine",
                "closed_not_afib", "in_care", "referral_pending",
                "on_hold_governance")
+    def _same_score(a, b):
+        if a is None or b is None:
+            return a is None and b is None
+        fa, fb = core.finite_number(a), core.finite_number(b)
+        return fa is not None and fb is not None and abs(fa - fb) <= 1e-9
     def _corrupt_recording(r):
         if r["band"] not in _bands or r["state"] not in _states:
+            return True
+        # Detail JSON is a second copy of band/score/thresholds and is
+        # what idempotent replay and the patient timeline actually
+        # read. Tampering detail alone (high->low, score->0.01,
+        # thresholds raised) verified 'clean' and replay returned the
+        # forged low result; corrupt detail JSON also verified clean
+        # and crashed replay. The copies must agree, or it is corrupt.
+        try:
+            detail = json.loads(r["detail"] or "{}")
+        except Exception:
+            return True
+        if not isinstance(detail, dict):
+            return True
+        if detail.get("band") != r["band"]:
+            return True
+        if not _same_score(detail.get("afib_score"), r["afib_score"]):
+            return True
+        if not _same_score(detail.get("quality_score"),
+                           r["quality_score"]):
+            return True
+        thr = detail.get("thresholds_locked")
+        if thr is not None and thr != _thr:
             return True
         if r["band"] in ("unreadable", "held"):
             if r["state"] == "closed_routine":
@@ -48,8 +75,31 @@ def verify(tenant_id="default"):
                        "severity": "critical: stored band is not the locked-"
                                    "threshold function of the stored score, "
                                    "or state hides an open finding"})
-    prov = {r["recording_id"] for r in c.execute(
-        "SELECT recording_id FROM inference_provenance")}
+    prov_rows = {r["recording_id"]: r for r in c.execute(
+        "SELECT recording_id,band,afib_score,quality_score,"
+        "quality_threshold,borderline_threshold,high_threshold "
+        "FROM inference_provenance")}
+    prov = set(prov_rows)
+    # Provenance is the third copy of band/score/thresholds; editing it
+    # alone (band high->low) verified 'clean', so the registry that
+    # exists to prove what ran could be rewritten undetected.
+    def _corrupt_provenance(r):
+        p = prov_rows.get(r["id"])
+        if p is None:
+            return False
+        return (p["band"] != r["band"]
+                or not _same_score(p["afib_score"], r["afib_score"])
+                or not _same_score(p["quality_score"], r["quality_score"])
+                or not _same_score(p["quality_threshold"], _thr["quality"])
+                or not _same_score(p["borderline_threshold"],
+                                   _thr["borderline"])
+                or not _same_score(p["high_threshold"], _thr["high"]))
+    corrupt_prov = sum(1 for r in recs if _corrupt_provenance(r))
+    if corrupt_prov:
+        issues.append({"check": "corrupt_provenance_band_score_thresholds",
+                       "count": corrupt_prov,
+                       "severity": "critical: provenance registry disagrees "
+                                   "with the recording it proves"})
     def _no_inference(r):
         # held (governance) and out-of-envelope unreadable never ran inference:
         # absent provenance is correct, not a gap

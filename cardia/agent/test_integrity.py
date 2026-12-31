@@ -359,6 +359,49 @@ def test_corrupt_recording_band_score_state_not_verified_clean(pid):
                 "UPDATE recordings SET state='weird_state'"):
         c.execute(sql); c.commit()
         assert "corrupt_recording_band_score_state" in checks(), sql
-        c.execute("UPDATE recordings SET band='high', afib_score=0.79, "
-                  "state='awaiting_clinician'"); c.commit()
+        # restore exact score: detail/provenance copies must agree
+        c.execute("UPDATE recordings SET band='high', afib_score=?, "
+                  "state='awaiting_clinician'", (r["afib_score"],)); c.commit()
     assert "corrupt_recording_band_score_state" not in checks()
+
+def test_detail_and_provenance_tamper_not_verified_clean(pid):
+    # Detail JSON and provenance are second/third copies of
+    # band/score/thresholds; detail is what idempotent replay reads.
+    # Tampering either alone verified 'clean' and replay returned the
+    # forged low result (verified live on real A00004).
+    import json as _json
+    from . import integrity
+    r = clinical.ingest_with_safety(pid, load("A00004"), 300,
+                                    idempotency_key="detail-k")
+    assert r["band"] == "high"
+    checks = lambda: {i["check"] for i in integrity.verify()["issues"]}
+    assert "corrupt_recording_band_score_state" not in checks()
+    assert "corrupt_provenance_band_score_thresholds" not in checks()
+    c = core.db()
+    orig_detail = c.execute("SELECT detail FROM recordings WHERE id=?",
+                            (r["recording_id"],)).fetchone()[0]
+    d = _json.loads(orig_detail)
+    for mutate in (
+            lambda d: d.update(band="low"),
+            lambda d: d.update(afib_score=0.01),
+            lambda d: d.update(quality_score=0.99),
+            lambda d: d["thresholds_locked"].update(high=0.99)):
+        dd = _json.loads(orig_detail); mutate(dd)
+        c.execute("UPDATE recordings SET detail=? WHERE id=?",
+                  (_json.dumps(dd), r["recording_id"])); c.commit()
+        assert "corrupt_recording_band_score_state" in checks(), dd
+    c.execute("UPDATE recordings SET detail='not json' WHERE id=?",
+              (r["recording_id"],)); c.commit()
+    assert "corrupt_recording_band_score_state" in checks()
+    c.execute("UPDATE recordings SET detail=? WHERE id=?",
+              (orig_detail, r["recording_id"])); c.commit()
+    assert "corrupt_recording_band_score_state" not in checks()
+    for sql in ("UPDATE inference_provenance SET band='low'",
+                "UPDATE inference_provenance SET afib_score=0.01",
+                "UPDATE inference_provenance SET high_threshold=0.99"):
+        c.execute(sql); c.commit()
+        assert "corrupt_provenance_band_score_thresholds" in checks(), sql
+        c.execute("UPDATE inference_provenance SET band='high', "
+                  "afib_score=?, high_threshold=0.15", (r["afib_score"],))
+        c.commit()
+    assert "corrupt_provenance_band_score_thresholds" not in checks()

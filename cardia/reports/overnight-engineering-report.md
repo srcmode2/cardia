@@ -1533,3 +1533,56 @@ tooling or alerting yet, and detail-JSON band/score are not yet
 cross-checked against the columns.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 2 + detail/provenance tamper; suite 244
+Eighth disjoint systematic Chapman sample, offset 2 from the
+deduplicated universe (n=300, hash mismatches 0;
+reports/external-chapman-offset2.json): AFIB n=6, 4 high / 1 low /
+1 unreadable - a second missed-low AFIB, counted not hidden;
+SR-only 40 low / 2 unreadable / 0 high; flutter 72.9% of scored
+high; OTHER_noSR 3.6% high.
+Combined n=2439, 2439 unique, 0 overlap
+(reports/external-chapman-results-combined.json): AFIB n=84,
+64 high / 5 borderline / 2 low / 13 unreadable - coverage 84.5%
+Wilson [0.753,0.907] remains the clear weakness (quality gate
+rejects ~1 in 6 AFIB in this 10s/500Hz domain); scored sensitivity
+high 64/71 Wilson [0.810,0.951], high-or-borderline 69/71
+[0.903,0.992], missed-low 2. SR-only n=323: 306 low /
+4 borderline / 13 unreadable / 0 high, specificity 310/310
+Wilson [0.988,1.0], AUC AFIB vs SR-only scored 0.9996 (small-n
+AFIB, not certainty). Flutter n=427: 75.0% of scored high
+(clinically reviewable, false positive for an AFib label).
+OTHER_noSR n=1489: 4.8% high. Subgroups combined: AFIB scored
+>=65 48/53 high, <65 16/18, female 25/29, male 39/42; SR-only
+0 high in every subgroup - still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage or the missed lows. Not clinical
+validation.
+Adversarial probe detail/provenance copies verified live on a real
+AFib trace (A00004, high 0.792): detail JSON is a second copy of
+band/score/thresholds and is what idempotent replay reads -
+tampering detail alone (band high->low, afib_score->0.01,
+thresholds_locked high->0.99) verified 'clean' and replay returned
+the forged low/0.01 result; corrupt detail JSON also verified
+clean and crashed replay with JSONDecodeError; editing
+inference_provenance alone (band->low) verified clean, so the
+registry that proves what ran could be rewritten undetected.
+Fix: verifier cross-checks detail band/afib_score/quality_score
+against the columns and thresholds_locked against the locked
+protocol (unparseable/non-dict detail is corrupt), and provenance
+band/scores/thresholds against the recording and protocol
+(corrupt_provenance_band_score_thresholds). Regression test
+test_detail_and_provenance_tamper_not_verified_clean added; the
+prior corrupt-recording test now restores the exact score, since
+approximate restores no longer verify clean. Suite 244.
+Research check: FDA data-integrity guidance (ALCOA, Dec 2018) -
+data must be complete, consistent and accurate, copies must be
+true copies preserving content and meaning; redundant copies of
+the same result that disagree are a data-integrity failure, not a
+display detail. Honest limit: disagreement is surfaced, not
+auto-repaired; no operator repair tooling or alerting yet, and an
+attacker editing all copies consistently is only caught by the
+audit chain / waveform hash, not by copy agreement.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
