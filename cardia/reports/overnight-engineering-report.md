@@ -1996,3 +1996,61 @@ from the named patient in the first place. Point-of-care identity
 verification remains a pilot gate.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 12 + forged model/lead identity; suite 253
+Seventeenth disjoint systematic Chapman sample, offset 12 (n=299,
+hash mismatches 0; reports/external-chapman-offset12.json, verified
+disjoint against all prior samples before scoring): AFIB n=13,
+7 high / 0 borderline / 1 low / 5 unreadable (coverage 61.5% this
+sample, a seventh missed-low); SR-only 38 low / 1 unreadable /
+1 high - the first SR-only high in Chapman, counted not hidden;
+flutter 83.3% of scored high; OTHER_noSR 4.2% high.
+Combined n=5130, 5130 unique, 0 overlap
+(reports/external-chapman-results-combined.json): AFIB n=199,
+148 high / 12 borderline / 7 low / 32 unreadable - coverage 83.9%
+Wilson [0.782,0.884] remains the clear weakness (quality gate
+rejects ~1 in 6 AFIB in this 10s/500Hz domain); scored sensitivity
+high 148/167 Wilson [0.829,0.926], high-or-borderline 160/167
+[0.916,0.980], missed-low 7. SR-only n=682: 649 low / 8 borderline
+/ 24 unreadable / 1 high, specificity 657/658 Wilson [0.991,1.000]
+(no longer perfect), AUC AFIB vs SR-only scored 0.998 (small-n
+AFIB, not certainty). Flutter n=903: 75.0% of scored high
+(clinically reviewable, false positive for an AFib label).
+OTHER_noSR n=3074: 5.0% high.
+Subgroups combined: AFIB scored >=65 106/119 high, <65 42/48,
+female 64/70, male 84/97; SR-only high 1 (<65, male), 0 in
+>=65/female subgroups - still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage, missed lows, or the SR-only high.
+Not clinical validation.
+Adversarial probe provenance-identity copies verified live on a
+real AFib trace (lead V5): forging recordings.model_version/
+protocol_version/lead_config alone (detail JSON + provenance
+registry still naming the real model and lead v5) verified
+'clean', the danger queue displayed lead_i/forged-v9/9.9, and a
+clinician afib_confirmed decision was accepted. Which model and
+lead produced a screening result rested on one editable label.
+Fix: core.recording_provenance requires column/detail/registry
+agreement on model, protocol, lead, fs and n_samples (absent
+legacy copy is not a disagreement); clinician decision, reopen,
+governance-hold release, referral creation/transition and task
+completion all gate on it with rollback. Queue rows carry a
+provenance_corrupt flag. Integrity flags
+corrupt_provenance_identity. Regression test
+test_forged_model_lead_identity_not_clean_or_decidable added.
+Suite 253.
+Research check: FDA PCCP final guidance (Dec 2024) - model
+changes are device modifications needing a pre-authorized change
+protocol with traceability mapping each change to its methods,
+or a new submission; a result whose model/protocol version
+cannot be proved cannot be tied to any authorized version.
+Single-lead AF screening literature likewise reports specificity
+below 100% with false positives in sinus rhythm, consistent
+with the first SR-only high here rather than the earlier
+perfect run. Honest limit: agreement of stored copies cannot
+prove the named model actually ran; editing every copy
+consistently is only caught by audit chain/model hashes, and
+signed releases/verified deployment remain a pilot gate.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

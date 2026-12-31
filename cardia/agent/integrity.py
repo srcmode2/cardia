@@ -7,7 +7,8 @@ from . import core
 def verify(tenant_id="default"):
     tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db(); issues = []
-    recs = c.execute("SELECT id,band,state,detail,afib_score,quality_score,environment "
+    recs = c.execute("SELECT id,band,state,detail,afib_score,quality_score,environment,"
+                     "model_version,protocol_version,lead_config,fs,n_samples "
                      "FROM recordings WHERE tenant_id=?",
                      (tenant_id,)).fetchall()
     # Corrupt band/score/state previously verified 'clean': band='low'
@@ -182,7 +183,8 @@ def verify(tenant_id="default"):
                                    "attribution cannot be excluded"})
     prov_rows = {r["recording_id"]: r for r in c.execute(
         "SELECT recording_id,band,afib_score,quality_score,"
-        "quality_threshold,borderline_threshold,high_threshold "
+        "quality_threshold,borderline_threshold,high_threshold,"
+        "model_version,lead_config,fs,n_samples "
         "FROM inference_provenance")}
     prov = set(prov_rows)
     # Provenance is the third copy of band/score/thresholds; editing it
@@ -199,6 +201,37 @@ def verify(tenant_id="default"):
                 or not _same_score(p["borderline_threshold"],
                                    _thr["borderline"])
                 or not _same_score(p["high_threshold"], _thr["high"]))
+    # Model/protocol/lead identity is also three copies: forging
+    # the recording columns alone (lead v5->lead_i, model->forged)
+    # verified 'clean' while detail + registry named the real
+    # model/lead, and the queue displayed the forged identity.
+    def _corrupt_identity(r):
+        try:
+            detail = json.loads(r["detail"] or "{}")
+        except Exception:
+            return False  # already counted corrupt_recording above
+        if not isinstance(detail, dict):
+            return False
+        prov = prov_rows.get(r["id"])
+        def _disagree(*vals):
+            return len({v for v in vals if v is not None}) > 1
+        return (_disagree(r["model_version"], detail.get("model_version"),
+                          prov["model_version"] if prov else None)
+                or _disagree(r["protocol_version"],
+                             detail.get("protocol_version"))
+                or _disagree(r["lead_config"], detail.get("lead_config"),
+                             prov["lead_config"] if prov else None)
+                or (prov is not None and _disagree(r["fs"], prov["fs"]))
+                or (prov is not None
+                    and _disagree(r["n_samples"], prov["n_samples"])))
+    corrupt_identity = sum(1 for r in recs if _corrupt_identity(r))
+    if corrupt_identity:
+        issues.append({"check": "corrupt_provenance_identity",
+                       "count": corrupt_identity,
+                       "severity": "critical: model/protocol/lead/fs "
+                                   "copies disagree; which model and "
+                                   "lead produced the result cannot "
+                                   "be proved"})
     corrupt_prov = sum(1 for r in recs if _corrupt_provenance(r))
     if corrupt_prov:
         issues.append({"check": "corrupt_provenance_band_score_thresholds",

@@ -644,6 +644,7 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
             raise core.InputError("cross-tenant referral denied")
         core.recording_tenant(c, rec)  # patient stamp must agree too
         core.recording_patient(c, rec)  # linked patient copies must agree
+        core.recording_provenance(c, rec)  # model/lead copies must agree
         if core.attributable_outcome(c, recording_id) != "afib_confirmed":
             raise core.InputError("referral requires clinician-confirmed AFib")
         if core.recording_environment(rec) != "clinical":
@@ -688,6 +689,7 @@ def referral_transition(referral_id, nxt, actor, tenant_id="default"):
             # A referral whose patient link disagrees with its
             # recording must not be sent/booked for the wrong patient.
             core.recording_patient(c, _rec)
+            core.recording_provenance(c, _rec)
         if nxt not in REFERRAL_TRANSITIONS.get(r["state"], []):
             raise core.InputError(f"illegal referral transition {r['state']} -> {nxt}")
         try:

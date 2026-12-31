@@ -2278,3 +2278,53 @@ def test_relabelled_recording_patient_not_clean_or_decidable():
                                      actor="dr")
     assert c.execute("SELECT state FROM referrals WHERE id=?",
                      (ref["referral_id"],)).fetchone()[0] == "pending"
+
+def test_forged_model_lead_identity_not_clean_or_decidable():
+    from . import integrity
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300, lead_config="V5")
+    rid = r["recording_id"]
+    assert r["band"] == "high" and r["lead_config"] == "v5"
+    assert integrity.verify()["verdict"] == "clean"
+    c = core.db()
+    orig = tuple(c.execute(
+        "SELECT model_version,protocol_version,lead_config "
+        "FROM recordings WHERE id=?", (rid,)).fetchone())
+    # Forging the recording columns alone (detail + provenance
+    # registry still naming the real model and lead v5) previously
+    # verified 'clean', the queue displayed lead_i/forged-v9, and a
+    # clinician decision was accepted.
+    c.execute("UPDATE recordings SET lead_config='lead_i',"
+              "model_version='forged-v9',protocol_version='9.9' "
+              "WHERE id=?", (rid,)); c.commit()
+    assert any(i["check"] == "corrupt_provenance_identity"
+               for i in integrity.verify()["issues"])
+    q = core.queue()
+    assert q and all(t["provenance_corrupt"] for t in q)
+    with pytest.raises(core.InputError):
+        core.clinician_decision(rid, "afib_confirmed", actor="dr")
+    with pytest.raises(core.InputError):
+        clinical.create_referral(rid, "Hospital")
+    with pytest.raises(core.InputError):
+        core.complete_task(q[0]["id"], actor="dr")
+    assert c.execute("SELECT COUNT(*) FROM outcomes WHERE recording_id=?",
+                     (rid,)).fetchone()[0] == 0
+    # registry copy forged alone is equally corrupt
+    c.execute("UPDATE recordings SET model_version=?,protocol_version=?,"
+              "lead_config=? WHERE id=?", (*orig, rid))
+    c.execute("UPDATE inference_provenance SET lead_config='lead_i' "
+              "WHERE recording_id=?", (rid,)); c.commit()
+    assert any(i["check"] == "corrupt_provenance_identity"
+               for i in integrity.verify()["issues"])
+    with pytest.raises(core.InputError):
+        core.clinician_decision(rid, "afib_confirmed", actor="dr")
+    # restored copies: clean, queue unflagged, genuine pathway works
+    # (no write lock leaked by the refused decisions above)
+    c.execute("UPDATE inference_provenance SET lead_config='v5' "
+              "WHERE recording_id=?", (rid,)); c.commit()
+    assert integrity.verify()["verdict"] == "clean"
+    assert not any(t["provenance_corrupt"] for t in core.queue())
+    assert core.clinician_decision(
+        rid, "afib_confirmed", actor="dr")["label"] == "afib_confirmed"
+    assert clinical.create_referral(
+        rid, "Hospital")["state"] == "pending"

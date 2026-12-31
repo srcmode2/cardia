@@ -774,6 +774,7 @@ def release_governance_hold(recording_id, actor="clinician"):
         _env = recording_environment(rec)
         recording_tenant(c, rec)
         recording_patient(c, rec)
+        recording_provenance(c, rec)
     except InputError:
         c.rollback(); raise
     hold = governance_hold_reasons(patient, _env)
@@ -860,9 +861,10 @@ def queue(limit=100, offset=0, tenant_id=None):
     # beyond any real queue yet inside int64: semantics unchanged.
     limit = min(max(limit, 1), 500); offset = min(max(offset, 0), 10**12)
     c = db()
-    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail
+    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
+        LEFT JOIN inference_provenance ip ON ip.recording_id=r.id
         WHERE (t.state='open' OR t.state IS NULL
                OR t.state NOT IN ('open','done','cancelled'))
         AND COALESCE(r.environment,'clinical')='clinical'
@@ -899,6 +901,31 @@ def queue(limit=100, offset=0, tenant_id=None):
         if r["due_corrupt"]: r["due"] = None
         r["patient_name"]=_dec(r.get("patient_name"))
         detail = r.pop("recording_detail", None)
+        # Model/protocol/lead identity is three copies (recording
+        # columns, detail JSON, provenance registry). Forging the
+        # columns alone (lead v5->lead_i, model->forged-v9) verified
+        # 'clean', this queue displayed the forged validated lead /
+        # model, and a decision was accepted (verified live
+        # 2026-12-31). Disagreement is flagged, never hidden.
+        try:
+            _d = json.loads(detail or "{}")
+            if not isinstance(_d, dict): _d = {}
+        except (ValueError, TypeError):
+            _d = {}
+        def _disagree(*vals):
+            present = {v for v in vals if v is not None}
+            return len(present) > 1
+        r["provenance_corrupt"] = (
+            _disagree(r.get("model_version"), _d.get("model_version"),
+                      r.pop("prov_model", None))
+            or _disagree(r.get("protocol_version"),
+                         _d.get("protocol_version"))
+            or _disagree(r.get("lead_config"), _d.get("lead_config"),
+                         r.pop("prov_lead", None))
+            or _disagree(r.pop("recording_fs", None),
+                         r.pop("prov_fs", None))
+            or _disagree(r.pop("recording_n", None),
+                         r.pop("prov_n", None)))
         flags = []
         try:
             flags = (json.loads(detail or "{}").get("reasoning") or {}).get("rhythm_flags") or []
@@ -1017,6 +1044,52 @@ def recording_patient(c, rec):
                 "review required before any clinical pathway")
     return pid
 
+def recording_provenance(c, rec):
+    """Model/protocol/lead identity only if every copy agrees.
+    Forging recordings.model_version/protocol_version/lead_config
+    alone (detail + provenance registry still naming the real
+    model and lead v5) verified 'clean', the danger queue
+    displayed the forged lead_i/forged-v9, and a clinician
+    decision was accepted (verified live 2026-12-31): which model
+    and lead produced a screening result rested on one editable
+    label. Column, detail JSON and provenance registry must
+    agree (a copy absent on legacy rows is not a disagreement;
+    fs/n_samples must match the registry when present).
+    Raises InputError."""
+    try:
+        detail = json.loads(rec["detail"] or "{}")
+    except Exception:
+        raise InputError("recording detail is corrupt; integrity "
+                         "review required before any clinical pathway")
+    if not isinstance(detail, dict):
+        raise InputError("recording detail is corrupt; integrity "
+                         "review required before any clinical pathway")
+    prov = None
+    tables = {r[0] for r in c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "inference_provenance" in tables:
+        prov = c.execute(
+            "SELECT model_version,lead_config,fs,n_samples "
+            "FROM inference_provenance WHERE recording_id=?",
+            (rec["id"],)).fetchone()
+    def _agree(name, *vals):
+        present = {v for v in vals if v is not None}
+        if len(present) > 1:
+            raise InputError(
+                f"recording {name} copies disagree {sorted(map(str, present))}; "
+                "integrity review required before any clinical pathway")
+    _agree("model_version", rec["model_version"],
+           detail.get("model_version"),
+           prov["model_version"] if prov else None)
+    _agree("protocol_version", rec["protocol_version"],
+           detail.get("protocol_version"))
+    _agree("lead_config", rec["lead_config"], detail.get("lead_config"),
+           prov["lead_config"] if prov else None)
+    if prov is not None:
+        _agree("fs", rec["fs"], prov["fs"])
+        _agree("n_samples", rec["n_samples"], prov["n_samples"])
+    return rec["model_version"] or detail.get("model_version")
+
 def clinician_decision(recording_id, label, note="", actor="clinician"):
     """Human owns diagnosis. Append-only outcomes; guarded transitions."""
     require_actor(actor); clean_text(note, "note", 2000)
@@ -1033,6 +1106,7 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
         _env = recording_environment(rec)
         recording_tenant(c, rec)
         recording_patient(c, rec)
+        recording_provenance(c, rec)
     except InputError:
         c.rollback(); raise
     if _env != "clinical":
@@ -1111,6 +1185,7 @@ def reopen_decision(recording_id, reason, actor="clinician"):
         _env = recording_environment(rec)
         recording_tenant(c, rec)
         recording_patient(c, rec)
+        recording_provenance(c, rec)
     except InputError:
         c.rollback(); raise
     if _env != "clinical":
@@ -1167,6 +1242,7 @@ def complete_task(task_id, note="", actor="agent"):
     if _rec is not None:
         try:
             recording_patient(c, _rec)
+            recording_provenance(c, _rec)
         except InputError:
             c.rollback(); raise
     if t["kind"] == "governance_hold":
