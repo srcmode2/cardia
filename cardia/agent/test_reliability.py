@@ -258,3 +258,27 @@ def test_verify_restore_rejects_tampered_backup_content(tmp_path):
     c.commit(); c.close()
     v = backup.verify_restore(wav)
     assert v["restorable"] is False and v["waveform_hash_mismatches"] >= 1
+
+def test_verify_restore_rejects_downgraded_recording_in_backup(tmp_path):
+    """Editing recordings.band/state in the backup alone (high->low,
+    closed_routine) left audit chain and waveform hashes intact and
+    verified restorable=True; restoring would resurrect a downgraded
+    screening-positive. Column/detail/locked-threshold/provenance
+    copies must agree."""
+    import shutil, sqlite3
+    from agent import backup
+    pid = patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300, idempotency_key="bk3")
+    assert r["band"] == "high"
+    real = backup.backup(str(tmp_path / "real3.db"))
+    v = backup.verify_restore(real["path"])
+    assert v["restorable"] is True and v["content_mismatches"] == 0
+    downgraded = str(tmp_path / "downgraded.db")
+    shutil.copy(real["path"], downgraded)
+    c = sqlite3.connect(downgraded)
+    c.execute("UPDATE recordings SET band='low', state='closed_routine'")
+    c.execute("UPDATE tasks SET state='done'")
+    c.commit(); c.close()
+    v = backup.verify_restore(downgraded)
+    assert v["restorable"] is False and v["content_mismatches"] >= 1
+    assert v["audit_chain_breaks"] == 0  # chain alone did not catch it

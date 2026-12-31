@@ -2788,3 +2788,8 @@ test-double provider only; production remains `queued_no_provider` /
 Postgres schema: roster + receipt columns, delivered-requires-receipt
 CHECK, RLS forced; gate 37 checks PASS. Suite 312 passed. Locked
 thresholds untouched. Readiness item 7 remains NOT PROVEN.
+
+## Batch 2026-12-31 (Chapman offset30 + backup downgrade fix)
+- Chapman offset 30 (299, hash mismatches 0, verified disjoint): AFIB n=11, 7 high/1 low/3 unreadable, coverage 72.7% this sample, missed-low +1 counted. Combined n=9,914 unique 0 overlap: AFIB n=373, 288 high/23 borderline/10 low/52 unreadable, coverage 86.1% [0.822,0.892] clear weakness, scored high sens 288/321 [0.859,0.926], high-or-borderline 311/321, ITD high 288/373=77.2%, SR-only specificity 1267/1268, AUC 0.9985, flutter 75.2% scored high, OTHER_noSR 5.1% high. 10s below >=30s preferred, label errata, record-level not patient-level. Thresholds unchanged.
+- Reliability fix: backup.verify_restore accepted a backup with recordings.band/state edited high->low/closed_routine (audit chain + waveform hashes intact) as restorable. Now cross-copy agreement (column/detail JSON/locked-threshold band function/provenance/waveform sha) required, content_mismatches reported. Regression test added.
+- Suite 312 passed. /tmp tmpfs filled during parallel lanes (database or disk is full flakes); suite rerun with workspace TMPDIR. Register unchanged 30/17/3. Not clinical validation, not pilot-ready.

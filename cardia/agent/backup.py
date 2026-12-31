@@ -1,6 +1,6 @@
 """Backup/restore drill: sqlite online backup + integrity check on copy.
 Restore is verified on a copy, never over the live DB."""
-import hashlib, os, sqlite3, zlib
+import hashlib, json, os, sqlite3, zlib
 from . import core
 
 def backup(dest):
@@ -41,6 +41,7 @@ def backup(dest):
 _REQUIRED = {
     "patients": {"id", "name", "tenant_id", "consent_status", "phone_hash"},
     "recordings": {"id", "patient_id", "band", "state", "detail",
+                   "afib_score", "quality_score",
                    "tenant_id", "environment", "model_version",
                    "protocol_version", "lead_config"},
     "tasks": {"id", "recording_id", "patient_id", "kind", "state",
@@ -74,6 +75,7 @@ def verify_restore(path):
                     "schema_ok": False, "missing": {}, "orphans": {},
                     "audit_chain_breaks": None, "audit_unchained": None,
                     "waveform_hash_mismatches": None,
+                    "content_mismatches": None,
                     "restorable": False}
         tables = {r[0] for r in c.execute(
             "SELECT name FROM sqlite_master WHERE type='table'")}
@@ -89,7 +91,7 @@ def verify_restore(path):
                 if cols - have:
                     missing[t] = sorted(cols - have)
         orphans = {}
-        chain_breaks = unchained = waveform_bad = None
+        chain_breaks = unchained = waveform_bad = content_bad = None
         if not missing:
             # Content integrity, not just schema: a backup whose audit
             # detail or waveform bytes were edited after backup passed
@@ -123,6 +125,61 @@ def verify_restore(path):
                     waveform_bad += 1; continue
                 if hashlib.sha256(raw).hexdigest() != r["sha256"]:
                     waveform_bad += 1
+            # Cross-copy agreement: editing recordings.band/state in
+            # the backup alone (high->low, closed_routine, task done)
+            # left audit chain + waveform hashes intact and verified
+            # restorable=True (2026-12-31 probe) -- restoring would
+            # resurrect a downgraded screening-positive. Column,
+            # detail JSON, locked-threshold band function, waveform
+            # and provenance copies must all agree.
+            content_bad = 0
+            thr = core.DEFAULT_PROTOCOL["thresholds_locked"]
+            prov = {r["recording_id"]: r for r in c.execute(
+                "SELECT recording_id, model_version, waveform_sha256,"
+                " lead_config FROM inference_provenance")}
+            waves = {r["recording_id"]: r["sha256"] for r in c.execute(
+                "SELECT recording_id, sha256 FROM waveforms")}
+            for r in c.execute(
+                    "SELECT id, band, state, detail, afib_score,"
+                    " model_version, lead_config FROM recordings"):
+                try:
+                    detail = json.loads(r["detail"] or "{}")
+                except Exception:
+                    detail = None
+                score = core.finite_number(r["afib_score"]) \
+                    if r["afib_score"] is not None else None
+                if r["afib_score"] is not None and score is None:
+                    content_bad += 1; continue
+                if r["band"] in ("low", "borderline", "high"):
+                    expect = ("high" if score is not None
+                              and score >= thr["high"] else
+                              "borderline" if score is not None
+                              and score >= thr["borderline"] else
+                              "low" if score is not None else None)
+                    if expect != r["band"]:
+                        content_bad += 1; continue
+                elif r["band"] in ("unreadable", "held"):
+                    if score is not None:
+                        content_bad += 1; continue
+                else:
+                    content_bad += 1; continue
+                if not isinstance(detail, dict) \
+                        or detail.get("band") != r["band"]:
+                    content_bad += 1; continue
+                dscore = detail.get("afib_score")
+                if (dscore is None) != (score is None) or (
+                        score is not None and (
+                            core.finite_number(dscore) is None
+                            or abs(core.finite_number(dscore) - score)
+                            > 1e-9)):
+                    content_bad += 1; continue
+                p = prov.get(r["id"])
+                if p is not None and (
+                        p["model_version"] != r["model_version"]
+                        or p["lead_config"] != r["lead_config"]
+                        or (r["id"] in waves
+                            and p["waveform_sha256"] != waves[r["id"]])):
+                    content_bad += 1
             for t, col, ref in _ORPHANS:
                 n = c.execute(
                     f"SELECT COUNT(*) FROM {t} WHERE {col} IS NOT NULL "
@@ -134,10 +191,12 @@ def verify_restore(path):
     schema_ok = not missing
     restorable = ok == "ok" and schema_ok and not orphans \
         and chain_breaks == 0 and unchained == 0 and waveform_bad == 0 \
+        and content_bad == 0 \
         and all(v is not None for v in counts.values())
     return {"integrity_check": ok, "counts": counts,
             "schema_ok": schema_ok, "missing": missing,
             "orphans": orphans, "audit_chain_breaks": chain_breaks,
             "audit_unchained": unchained,
             "waveform_hash_mismatches": waveform_bad,
+            "content_mismatches": content_bad,
             "restorable": restorable}
