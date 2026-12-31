@@ -297,6 +297,15 @@ def sane_attempts(value):
         return value
     return None
 
+def finite_number(value):
+    """Stored epoch/measure as float, or None when corrupt (text, NULL,
+    bool, NaN/inf). Reporting views must surface unknown, never crash
+    on one corrupt row or fabricate an age/order from it."""
+    if type(value) in (int, float) and value == value \
+            and abs(value) != float("inf"):
+        return float(value)
+    return None
+
 RISK_KEYS = ("hypertension", "diabetes", "prior_stroke", "heart_failure", "vascular")
 def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='default', consent_status='unknown', consent_version=None, known_afib=None, pacemaker=None):
     validate_tenant_id(tenant_id)
@@ -1068,8 +1077,14 @@ def _summarise_alerts(rows):
         "open_tasks": sum(r["open_tasks"] for r in rows),
         "leads": {lead: sum((r["lead_config"] or "unknown") == lead for r in rows)
                   for lead in sorted({(r["lead_config"] or "unknown") for r in rows})},
-        "first_window": min((r["created"] for r in rows), default=None),
-        "last_window": max((r["created"] for r in rows), default=None),
+        # Corrupt created (text/NULL mixed with floats) crashed min/max;
+        # window bounds come from readable timestamps only.
+        "first_window": min((t for r in rows
+                             if (t := finite_number(r["created"])) is not None),
+                            default=None),
+        "last_window": max((t for r in rows
+                            if (t := finite_number(r["created"])) is not None),
+                           default=None),
     }
 
 def patient_alert_summary(patient_id, tenant_id=None):

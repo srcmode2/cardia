@@ -115,8 +115,16 @@ def verify(tenant_id="default"):
                        "note": "pre-chain rows; not backfilled"})
     prev_hash, chain_breaks = "GENESIS", 0
     for r in chained:
+        # Corrupt ts (text/NULL) previously crashed the verifier itself
+        # (ValueError/TypeError on format) - a verifier that dies on
+        # corrupt data reports nothing. It is a chain break, counted.
+        ts = core.finite_number(r["ts"])
+        if ts is None:
+            chain_breaks += 1
+            prev_hash = r["entry_hash"]
+            continue
         expect = hashlib.sha256(
-            f"{r['prev_hash']}|{r['ts']:.6f}|{r['actor']}|{r['action']}|"
+            f"{r['prev_hash']}|{ts:.6f}|{r['actor']}|{r['action']}|"
             f"{r['entity']}|{r['detail']}|{r['tenant_id'] or 'default'}".encode()).hexdigest()
         if r["prev_hash"] != prev_hash or expect != r["entry_hash"]:
             chain_breaks += 1

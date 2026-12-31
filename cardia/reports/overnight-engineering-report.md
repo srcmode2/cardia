@@ -1345,3 +1345,46 @@ Honest limit: no DLQ alerting/replay tooling yet, dead-letter
 count is visible via sync_status only. Locked thresholds
 untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 50 + corrupt-timestamp views; suite 240
+Chapman fourth disjoint systematic sample (every 151st .hea from
+offset 50, n=307, hash mismatches 0; reports/external-chapman-
+offset50.json): AFIB n=12, 9 high / 1 low / 2 unreadable - first
+missed-low AFIB in Chapman (JS03691, score 0.0416, HR 74.3, age 69
+male, quality clean); SR-only 37 low / 2 borderline / 2 unreadable /
+0 high; flutter 72.3% of scored high; OTHER_noSR 7.5% high.
+Combined offsets 0+25+50+75 (n=1227, 1227 unique, 0 overlap;
+reports/external-chapman-results-combined.json): AFIB n=49,
+37 high / 2 borderline / 1 low / 9 unreadable - coverage 81.6%
+Wilson [0.686,0.900] remains the clear weakness (quality gate
+rejects ~1 in 5 AFIB in this 10s/500Hz domain); scored sensitivity
+high 37/40 Wilson [0.801,0.974], high-or-borderline 39/40
+[0.871,0.996], missed-low 1 (no longer 0 - stated, not hidden).
+SR-only n=168: 158 low / 3 borderline / 7 unreadable / 0 high,
+specificity 161/161 Wilson [0.977,1.0], AUC AFIB vs SR-only scored
+0.9995 (small-n AFIB, not certainty). Flutter n=209: 74.1% of
+scored high (clinically reviewable, false positive for an AFib
+label). OTHER_noSR n=748: 5.2% high. Subgroups combined: AFIB
+scored >=65 28/31 high, <65 9/9, female 16/17, male 21/23;
+SR-only 0 high in every subgroup - still too small for fairness
+claims. Caveats unchanged: 10s below >=30s preferred, known label
+errata, site mix, systematic sample not full database. Thresholds
+NOT changed to chase coverage or the missed low. Not clinical
+validation.
+Adversarial probe corrupt timestamps found verifier/view crashes:
+integrity.verify itself died formatting a corrupt audit ts
+(text/NULL), unresolved_findings and facility_metrics died on
+corrupt recording created, timeline sort and alert window bounds
+died on mixed-type timestamps - all verified live on a real AFib
+trace. Fix: core.finite_number guard; verifier counts corrupt ts
+as an audit chain break, unresolved lists the finding with
+age_days None + created_corrupt flag (corrupt due never claims
+overdue), timeline/alert bounds use readable timestamps only.
+Regression test added. Suite 240.
+Research check: selective-prediction practice - abstention is a
+designed pathway; report coverage with selective risk and the
+deferred-case burden by subgroup, never accuracy on answered cases
+alone. Consistent with Chapman reporting here (coverage 81.6%
+beside scored sensitivity, missed-low counted). Locked thresholds
+untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

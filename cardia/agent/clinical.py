@@ -493,7 +493,9 @@ def patient_timeline(patient_id, limit=1000):
                            "actor": r["actor"], "note": "clinician conclusion, separate from AI output"})
     except Exception:
         pass
-    events.sort(key=lambda e: e["at"] or 0)
+    # Corrupt at (text) vs float comparison crashed the sort; unknown
+    # time sorts first and stays visible as-is, never invented.
+    events.sort(key=lambda e: core.finite_number(e["at"]) or 0)
     limit = _int_limit(limit)
     total = len(events)
     if total > limit:
@@ -551,8 +553,16 @@ def unresolved_findings(tenant_id="default", now=None, limit=500):
         ORDER BY r.created LIMIT ?""", (tenant_id, limit)).fetchall()
     out = []
     for r in rows:
-        d = dict(r); d["age_days"] = round((now - d["created"]) / 86400, 2)
-        d["overdue"] = bool(d["earliest_due"] and d["earliest_due"] < now)
+        d = dict(r)
+        # Corrupt created (text/NULL) previously crashed this view and
+        # facility_metrics with it; age is unknown (None, flagged),
+        # never fabricated, and the finding stays listed.
+        created = core.finite_number(d["created"])
+        d["age_days"] = round((now - created) / 86400, 2) \
+            if created is not None else None
+        d["created_corrupt"] = created is None
+        due = core.finite_number(d["earliest_due"])
+        d["overdue"] = bool(due is not None and due < now)
         out.append(d)
     return {"tenant": tenant_id, "unresolved": out, "count": total,
             "returned": len(out), "truncated": total > len(out),

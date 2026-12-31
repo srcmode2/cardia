@@ -1905,3 +1905,38 @@ def test_corrupt_notification_attempts_escalate_not_block_outbox():
         assert out5["sent"] == []
     finally:
         notify._PROVIDERS.pop("sms", None)
+
+def test_corrupt_timestamps_do_not_crash_verifier_or_views():
+    """Corrupt audit ts crashed integrity.verify itself (format error);
+    corrupt recording created crashed unresolved/facility and mixed
+    types crashed timeline sort + alert window bounds. Verifier counts
+    a chain break; views list the finding with age unknown."""
+    from agent import integrity
+    pid = _patient()
+    r = core.ingest(pid, AFIB, 300)
+    assert r["band"] == "high"
+    c = core.db()
+    c.execute("UPDATE audit SET ts='not-a-time' "
+              "WHERE id=(SELECT MIN(id) FROM audit)")
+    c.execute("UPDATE recordings SET created=NULL WHERE id=?",
+              (r["recording_id"],))
+    c.execute("UPDATE tasks SET due='junk' WHERE recording_id=?",
+              (r["recording_id"],))
+    c.commit()
+    v = integrity.verify()
+    assert v["audit_chain_breaks"] >= 1
+    assert any(i["check"] == "audit_chain_break" for i in v["issues"])
+    un = clinical.unresolved_findings()
+    row = [x for x in un["unresolved"]
+           if x["recording_id"] == r["recording_id"]][0]
+    assert row["age_days"] is None and row["created_corrupt"] is True
+    assert row["overdue"] is False  # corrupt due never claims overdue
+    assert clinical.facility_metrics()["unresolved"] >= 1
+    tl = clinical.patient_timeline(pid)
+    assert tl["events"] and tl["events"][0]["at"] is None
+    agg = core.patient_alert_summary(pid)
+    assert agg["windows"] == 1 and agg["first_window"] is None
+    # NULL audit ts also a counted break, not a crash
+    c.execute("UPDATE audit SET ts=NULL "
+              "WHERE id=(SELECT MIN(id) FROM audit)"); c.commit()
+    assert integrity.verify()["audit_chain_breaks"] >= 1
