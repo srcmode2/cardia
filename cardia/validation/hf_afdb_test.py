@@ -106,6 +106,12 @@ def main():
     n_af_recs = sum(1 for rr in recs if ((rec == rr) & ok & (y == 1)).any())
     res["record_level_afib_caught"] = {"locked": [int(sum(rec_hit(y == 1, locked_hit))), int(n_af_recs)],
                                        "candidate": [int(sum(rec_hit(y == 1, cand_hit))), int(n_af_recs)]}
+    # POST-HOC (not the pass rule): every window, with locked-unreadable windows counted as misses.
+    # The candidate has no quality gate, so it also scores windows the locked model refused.
+    af_all, fl_all, neg_all = (y == 1), (y == 2), (y == 0)
+    res["post_hoc_all_windows_unreadable_counts_as_miss"] = {
+        "locked_high": {"af": rate(locked_hit, af_all), "flutter": rate(locked_hit, fl_all), "other_false_alarm": rate(locked_hit, neg_all)},
+        "candidate_high": {"af": rate(cand_hit, af_all), "flutter": rate(cand_hit, fl_all), "other_false_alarm": rate(cand_hit, neg_all)}}
     print(json.dumps(res, indent=1))
     json.dump(res, open(os.path.join(REP, "hf-afdb-test.json"), "w"), indent=1)
 
