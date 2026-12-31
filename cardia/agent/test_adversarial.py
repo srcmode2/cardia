@@ -2929,3 +2929,74 @@ def test_phi_key_rotation_old_records_survive(monkeypatch):
     names = [core._dec(r[0]) for r in core.db().execute(
         "SELECT name FROM patients WHERE id IN (?,?)", (pid, pid2))]
     assert sorted(names) == ["New Key Patient", "Rotate Me"]
+
+def test_replay_cannot_erase_reported_urgent_symptom():
+    # Hostile A 2026-12-31: replay with chest_pain=False erased the
+    # recorded True in both copies, integrity clean.
+    import json as _json
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, NORM, 300, idempotency_key="hs1",
+                                    symptoms={"chest_pain": True},
+                                    lead_config="lead_i")
+    clinical.ingest_with_safety(pid, NORM, 300, idempotency_key="hs1",
+                                symptoms={"chest_pain": False},
+                                lead_config="lead_i")
+    c = core.db()
+    row = c.execute("SELECT symptoms,detail,state FROM recordings WHERE id=?",
+                    (r["recording_id"],)).fetchone()
+    assert _json.loads(row["symptoms"])["chest_pain"] is True
+    assert _json.loads(row["detail"])["symptoms"]["chest_pain"] is True
+    assert row["state"] == "awaiting_clinician"
+    assert c.execute("SELECT COUNT(*) FROM tasks WHERE recording_id=? "
+                     "AND kind='urgent_symptom_review' AND state='open'",
+                     (r["recording_id"],)).fetchone()[0] == 1
+
+def test_urgent_review_cannot_close_silently_after_inconclusive():
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300,
+                                    symptoms={"syncope": True},
+                                    lead_config="lead_i")
+    core.clinician_decision(r["recording_id"], "inconclusive", actor="dr-x")
+    c = core.db()
+    t = c.execute("SELECT id FROM tasks WHERE recording_id=? "
+                  "AND kind='urgent_symptom_review' AND state='open'",
+                  (r["recording_id"],)).fetchone()
+    assert t is not None
+    with pytest.raises(core.InputError):
+        core.complete_task(t["id"], actor="agent")  # no disposition
+    out = core.complete_task(
+        t["id"], actor="dr-x",
+        note="syncope assessed in clinic, same-day referral made")
+    assert out["state"] == "done"
+
+def test_referral_and_treatment_tasks_need_closure_evidence():
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300, lead_config="lead_i")
+    core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr-x")
+    c = core.db()
+    for kind in ("referral_12lead_echo_labs", "treatment_check"):
+        t = c.execute("SELECT id FROM tasks WHERE recording_id=? AND kind=?",
+                      (r["recording_id"], kind)).fetchone()
+        with pytest.raises(core.InputError):
+            core.complete_task(t["id"], actor="agent")
+    # in_care not reached with no referral
+    assert c.execute("SELECT state FROM recordings WHERE id=?",
+                     (r["recording_id"],)).fetchone()[0] == "referral_pending"
+    t = c.execute("SELECT id FROM tasks WHERE recording_id=? "
+                  "AND kind='referral_12lead_echo_labs'",
+                  (r["recording_id"],)).fetchone()
+    core.complete_task(t["id"], actor="dr-x",
+                       note="referral sent to district hospital cardiology")
+    assert c.execute("SELECT state FROM recordings WHERE id=?",
+                     (r["recording_id"],)).fetchone()[0] == "in_care"
+
+def test_non_human_actor_cannot_record_clinician_decision():
+    for actor in ("agent", "system", "Everest", "admin", "auto"):
+        pid = _patient()
+        r = clinical.ingest_with_safety(pid, AFIB, 300, lead_config="lead_i")
+        with pytest.raises(core.InputError):
+            core.clinician_decision(r["recording_id"], "afib_confirmed",
+                                    actor=actor)
+        c = core.db()
+        assert c.execute("SELECT COUNT(*) FROM outcomes WHERE recording_id=?",
+                         (r["recording_id"],)).fetchone()[0] == 0

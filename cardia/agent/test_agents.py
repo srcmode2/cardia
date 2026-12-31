@@ -69,7 +69,7 @@ def pathway_agent():
     check("pathway", "confirmed -> referral + treatment check",
           "referral_12lead_echo_labs" in kinds and "treatment_check" in kinds)
     ref = [t for t in core.queue() if t["kind"] == "referral_12lead_echo_labs"][0]
-    core.complete_task(ref["id"])
+    core.complete_task(ref["id"], note="referral arranged with district hospital")
     check("pathway", "referral completion moves to in_care",
           core.stats()["by_state"].get("in_care", 0) >= 1)
     # double decision must not duplicate pathway tasks

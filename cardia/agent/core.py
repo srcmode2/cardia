@@ -855,6 +855,25 @@ def require_actor(actor):
         raise InputError("actor required (named clinician/system actor)")
     return actor
 
+_NON_HUMAN_ACTORS = {"", "admin", "administrator", "agent", "ai",
+                     "anonymous", "auto", "automation", "bot", "everest",
+                     "model", "muse", "none", "null", "root", "system",
+                     "tbd", "unknown"}
+
+def require_clinician_actor(actor):
+    """Diagnosis/reopen are human clinical acts. Reserved non-human
+    actor names (agent/system/Everest/admin/...) previously recorded
+    afib_confirmed decisions in core (hostile test 2026-12-31): the
+    API role gate is the primary control, this is defence in depth so
+    no caller path can attribute a diagnosis to the agent itself.
+    Actor strings remain caller-asserted; SSO is a pilot gate."""
+    require_actor(actor)
+    if actor.strip().lower() in _NON_HUMAN_ACTORS:
+        raise InputError(
+            f"actor {actor!r} is not a named clinician; clinical "
+            "decisions cannot be attributed to the agent/system")
+    return actor
+
 def validate_recording(samples, fs):
     if isinstance(fs, (bool, np.bool_)) \
             or not isinstance(fs, (int, float, np.integer, np.floating)) \
@@ -1876,7 +1895,7 @@ def recording_provenance(c, rec):
 
 def clinician_decision(recording_id, label, note="", actor="clinician"):
     """Human owns diagnosis. Append-only outcomes; guarded transitions."""
-    require_actor(actor); clean_text(note, "note", 2000)
+    require_clinician_actor(actor); clean_text(note, "note", 2000)
     if label not in ("afib_confirmed", "not_afib", "inconclusive"):
         raise InputError("label must be afib_confirmed, not_afib or inconclusive")
     c = db(); now = time.time()
@@ -1950,7 +1969,7 @@ def reopen_decision(recording_id, reason, actor="clinician"):
     in append-only outcome_history and audit, current outcome cleared so
     a fresh decision is required, downstream referral work cancelled,
     recording returns to awaiting_clinician with a confirm task."""
-    require_actor(actor); clean_text(reason, "reason", 2000)
+    require_clinician_actor(actor); clean_text(reason, "reason", 2000)
     if not isinstance(reason, str) or len(reason.strip()) < 10:
         raise InputError("reopen requires a documented reason (min 10 chars)")
     reason = reason.strip()
@@ -2037,6 +2056,31 @@ def complete_task(task_id, note="", actor="agent"):
     if t["kind"] in ("urgent_symptom_review", "clinician_confirm"):
         if attributable_outcome(c, t["recording_id"]) is None:
             c.rollback(); raise InputError("clinical review task cannot close without a recorded clinician decision")
+    # Closure evidence (hostile test 2026-12-31): an urgent review
+    # closed with no note after an INCONCLUSIVE AFib decision -
+    # syncope unresolved, task done; referral/treatment tasks closed
+    # by 'agent' with no referral ever created, recording moved to
+    # in_care. These kinds now require a documented disposition note
+    # (referral also satisfied by a sent-or-later referral record).
+    if t["kind"] in ("urgent_symptom_review", "treatment_check") \
+            and len((note or "").strip()) < 10:
+        c.rollback(); raise InputError(
+            f"{t['kind']} cannot close without a documented "
+            "disposition note (>=10 chars)")
+    if t["kind"] == "referral_12lead_echo_labs" \
+            and len((note or "").strip()) < 10:
+        _sent = False
+        if c.execute("SELECT name FROM sqlite_master WHERE type='table' "
+                     "AND name='referrals'").fetchone():
+            _sent = c.execute(
+                "SELECT 1 FROM referrals WHERE recording_id=? AND state IN "
+                "('sent','acknowledged','booked','completed')",
+                (t["recording_id"],)).fetchone() is not None
+        if not _sent:
+            c.rollback(); raise InputError(
+                "referral task cannot close without a sent referral "
+                "record or a documented disposition note (>=10 chars); "
+                "in_care must not be reachable with no referral")
     c.execute("UPDATE tasks SET state='done', done=? WHERE id=? AND state='open'", (now, task_id))
     audit(c, actor, "task_completed", task_id, note)
     if t["kind"] == "referral_12lead_echo_labs":
