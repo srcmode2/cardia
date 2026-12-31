@@ -1044,6 +1044,48 @@ def _analyze_in_envelope(samples, fs):
     device. analyze() remains available for offline validation research,
     but the clinical ingest path never scores out-of-envelope."""
     fs_lo, fs_hi = DEFAULT_PROTOCOL["supported_fs_hz"]
+    # Hostile robustness 2026-12-31 (real traces, labelled transforms):
+    # protocol min_duration_s=10 was unenforced -- a 5 s Normal crop
+    # scored low/closed_routine; and an exact-flat tail up to 75% of
+    # a 30 s trace still scored (quality gate blind to dropout), low
+    # auto-closing on 7.5 s of live signal. Both are acquisition
+    # failures, not screening results: unreadable, no score, safety
+    # flag routes to clinician + rerecord. Real CinC traces' longest
+    # exact-constant run is 12 samples (40 ms); >=1 s exact-constant
+    # is dropout/flatline, never physiology to auto-close.
+    if not (fs_lo <= fs <= fs_hi):
+        validate_recording(samples, fs)
+        return ({"band": "unreadable", "afib_score": None, "quality_score": None,
+                 "action": f"re-record on supported device: fs {fs} Hz outside validated {fs_lo}-{fs_hi} Hz envelope",
+                 "_no_inference": True,
+                 "fs_envelope": {"fs": fs, "validated_hz": [fs_lo, fs_hi], "scored": False}},
+                None, [f"fs {fs} outside validated {fs_lo}-{fs_hi} Hz envelope"])
+    _x = validate_recording(samples, fs)
+    _dur = len(_x) / fs
+    _min_dur = DEFAULT_PROTOCOL["min_duration_s"]
+    if _dur < _min_dur:
+        return ({"band": "unreadable", "afib_score": None,
+                 "quality_score": None,
+                 "action": f"re-record: {_dur:.1f}s below protocol minimum {_min_dur}s, not scored",
+                 "_no_inference": True,
+                 "duration_envelope": {"duration_s": round(_dur, 2),
+                                       "min_duration_s": _min_dur,
+                                       "scored": False}},
+                None, [f"duration {_dur:.1f}s below protocol minimum {_min_dur}s"])
+    _d = (np.diff(_x) == 0).view(np.int8)
+    _idx = np.flatnonzero(np.diff(np.concatenate(([0], _d, [0]))))
+    _longest_flat = int((_idx[1::2] - _idx[::2]).max()) + 1 if len(_idx) else 1
+    if _longest_flat >= fs:  # >=1 s exact-constant segment
+        return ({"band": "unreadable", "afib_score": None,
+                 "quality_score": None,
+                 "action": "re-record: flat/dropout segment "
+                           f"{_longest_flat / fs:.1f}s in trace, not scored; "
+                           "check electrodes and patient",
+                 "_no_inference": True,
+                 "flat_segment": {"longest_flat_s": round(_longest_flat / fs, 2),
+                                  "scored": False}},
+                None, [f"flat/dropout segment {_longest_flat / fs:.1f}s: "
+                       "clinician/operator review, not a screening result"])
     if not (fs_lo <= fs <= fs_hi):
         validate_recording(samples, fs)
         return ({"band": "unreadable", "afib_score": None, "quality_score": None,
@@ -1053,6 +1095,31 @@ def _analyze_in_envelope(samples, fs):
                 None, [f"fs {fs} outside validated {fs_lo}-{fs_hi} Hz envelope"])
     res = analyze(samples, fs)
     return res, res.pop("_rhy", None), []
+
+
+def _recheck_patient_for_write(c, patient_id, environment, scored):
+    """Chaos race (verified live 2026-12-31): analysis takes time;
+    a deletion/consent-withdrawal landing during analysis was
+    invisible to the pre-analysis patient read, so ingest then
+    inserted a recording + open clinician task for a deleted,
+    withdrawn patient and integrity verified clean (20/20 races).
+    Take the write lock and re-read the patient immediately before
+    inserting; deletion holds BEGIN IMMEDIATE, so either deletion
+    commits first (we refuse) or we commit first (deletion then
+    removes our rows). No interleaving resurrects erased data."""
+    c.rollback()  # end read snapshot; upgrade would BUSY_SNAPSHOT
+    c.execute("BEGIN IMMEDIATE")
+    patient = c.execute("SELECT * FROM patients WHERE id=?",
+                        (patient_id,)).fetchone()
+    if patient is None or patient["name"] == "[deleted]":
+        c.rollback()
+        raise InputError("patient data deleted: ingest not authorised")
+    if scored and governance_hold_reasons(patient, environment, c):
+        c.rollback()
+        raise InputError(
+            "consent/governance state changed during ingest; "
+            "recording not scored or stored, retry to apply the hold")
+    return patient
 
 
 def _ingest_once(patient_id, samples, fs=300, source="upload", idempotency_key=None, environment="clinical", lead_config=None):

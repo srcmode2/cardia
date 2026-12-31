@@ -2799,3 +2799,25 @@ thresholds untouched. Readiness item 7 remains NOT PROVEN.
 - Adversarial fix (verified live on real AFib trace): (1) a provider delivery receipt timestamped a day BEFORE dispatch was accepted as `delivered` and integrity verified clean - receipt chronology now enforced (provider_ts must be within 300s skew of [dispatched_at, now], missing dispatch stamp refuses), integrity flags `delivery_receipt_chronology_invalid` for forged rows. (2) Same contact phone could be rostered under a second name, so missed-ack escalation "to another named person" reached the same human/phone - add_clinician now refuses duplicate active contact (undecryptable roster contact fails closed), escalation skips same-id/same-phone rows, integrity flags `duplicate_or_undecryptable_roster_contact`. Regression tests test_backdated_or_future_receipt_refused_and_flagged, test_same_phone_backup_is_not_a_backup.
 - Honest limits: chronology/contact agreement cannot prove the named clinician personally holds the phone or read the alert; point-of-care identity, real provider, named roster and clinical-owner-approved SLA remain gates. Production still queued_no_provider/no_roster. Register unchanged 30 PASS / 17 PARTIAL / 3 BLOCKED. Not clinical validation, not pilot-ready.
 - Suite 314 passed (312 + 2 new regression tests), workspace TMPDIR.
+
+## Hostile tester E — model/input robustness (2026-12-31)
+Real CinC traces A00001/A00004/A00008, labelled deterministic transforms
+(stress probes, not clinical evidence). Locked thresholds untouched.
+- Invariant (correct band): polarity invert, gain x0.01/x100, DC offset,
+  8-bit quantize, spikes, mains 50Hz, baseline wander, time-reverse.
+- Fail-safe unreadable: noise 2sd, hard clip 0.2sd, rail clip p45-55,
+  declared fs 150/600 (envelope), AFib crop 5s (quality gate).
+- HR safety caught: 2x fs lies, 1s dropout gaps, declared 500 on 300 data.
+- SILENT WRONG found+fixed: (1) exact-flat tail up to 75% scored, Normal
+  low/closed_routine on 7.5s live signal -> >=1s exact-constant segment
+  now unreadable/no-score/clinician safety (real traces max flat run 12
+  samples). (2) protocol min_duration_s=10 unenforced, 5s Normal closed
+  routine -> <10s unreadable/no-score. (3) unknown/missing lead low
+  auto-closed while declared unvalidated lead routed to review ->
+  not_recorded added to LEAD_REVIEW_STATUSES.
+- Residual honest limits: fs lie ratio ~1.5 inside envelope can pass HR
+  gate (declared 200 on 300 Normal: HR 52.7, low closed) -- fs is
+  caller-asserted, device attestation is pilot gate; near-flat dithered
+  dropout and looped single-beat (regularised) traces can score low;
+  shuffled-chunk Normal scores high (FP, clinician-reviewed, fail-safe
+  direction). Transforms prove fail-safe behaviour, not field performance.

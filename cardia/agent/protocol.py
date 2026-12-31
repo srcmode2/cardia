@@ -68,7 +68,12 @@ _LEAD_ALIASES = {
     "": "unknown", "none": "unknown", "not_recorded": "unknown",
 }
 # Leads whose score may be shown but must not auto-close / pass silently.
-LEAD_REVIEW_STATUSES = ("external_evaluated_coverage_warning", "known_unvalidated")
+# not_recorded included (hostile robustness 2026-12-31): a missing
+# lead auto-closed low/closed_routine while a declared unvalidated
+# lead routed to clinician review -- less information must never
+# be treated as more validated. Unknown is never assumed lead_i.
+LEAD_REVIEW_STATUSES = ("external_evaluated_coverage_warning",
+                        "known_unvalidated", "not_recorded")
 
 def normalize_lead_config(value):
     """Validate a caller-supplied lead configuration.

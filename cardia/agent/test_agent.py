@@ -16,7 +16,7 @@ def pid():
     return core.add_patient("Suite Patient", age=72, risk={"hypertension": True}, consent_status="granted")
 
 def test_normal_record_low(pid):
-    r = core.ingest(pid, load("A00001"), 300, source="CinC2017/A00001")
+    r = core.ingest(pid, load("A00001"), 300, source="CinC2017/A00001", lead_config="lead_i")
     assert r["band"] == "low" and r["state"] == "closed_routine"
 
 def test_afib_record_high_and_pathway(pid):
