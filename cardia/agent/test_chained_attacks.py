@@ -161,3 +161,52 @@ def test_gate_long_validity_and_single_approver_no_go(tmp_path):
                                today=tpg.TODAY)
     assert out2["verdict"] == "NO-GO"
     assert any("distinct approver" in r for r in out2["reasons"])
+
+def test_backup_ack_and_forged_rows_do_not_prove_sequence():
+    # round-3 chained: backup acks (never alerted), delivery to
+    # assignee, sequence read proven; forged rows alone also proven.
+    from agent import human_response, notify
+    from scipy.io import loadmat
+    AFIB = loadmat("data/training2017/A00004.mat")["val"][0] \
+        .astype(float).tolist()
+    human_response.add_clinician("Dr Amina First", "+254711111111",
+                                 escalation_order=1, actor="admin")
+    human_response.add_clinician("Dr Brian Backup", "+254722222222",
+                                 escalation_order=2, actor="admin")
+    pid = core.add_patient("Chain Patient", age=72,
+                           phone="+254700000001",
+                           consent_status="granted",
+                           consent_version="v1")
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    assert r["band"] == "high"
+    tid = [t for t in core.queue(limit=50)
+           if t["kind"] == "clinician_confirm"][0]["id"]
+    # ack before assignment refused (roster exists)
+    with pytest.raises(core.InputError):
+        clinical.acknowledge_task(tid, "Dr Amina First")
+    out = human_response.start_alert(tid)
+    nid = out["notification_id"]
+    # backup ack refused: not the assignee, never alerted
+    with pytest.raises(core.InputError):
+        clinical.acknowledge_task(tid, "Dr Brian Backup")
+    class _P:
+        def send(self, ch, dest, body):
+            return "test-double-1"
+    notify.register_provider("sms", _P())
+    try:
+        notify.dispatch_outbox()
+    finally:
+        notify._PROVIDERS.pop("sms", None)
+    human_response.record_delivery_receipt(nid, "rcpt-1", "delivered")
+    # assignee ack after receipt: proven
+    clinical.acknowledge_task(tid, "Dr Amina First")
+    seq = human_response.sequence_status(tid)
+    assert seq["proven"] is True, seq["missing_steps"]
+    # forged identity rows break proof (audit/same-person disagree)
+    c = core.db()
+    c.execute("UPDATE tasks SET assigned_name='Forged Dr',"
+              "acknowledged_by='Forged Dr' WHERE id=?", (tid,))
+    c.commit()
+    seq = human_response.sequence_status(tid)
+    assert seq["proven"] is False
+    assert "ack_by_assignee_delivered_to" in seq["missing_steps"]

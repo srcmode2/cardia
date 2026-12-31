@@ -124,3 +124,67 @@ def test_longitudinal_corrupt_ignored_counted():
                              {"type": "clinician_decision"}])
     assert tr["recordings"] == 1 and tr["clinician_decisions"] == 1
     assert tr["ignored_corrupt_values"] >= 2
+
+def test_missing_features_invent_nothing():
+    # round-3: empty features invented "heart rate 0 bpm bradycardic"
+    d = differential({}, "low")
+    assert d[0]["condition"] == "insufficient measured features"
+    assert not any("0 bpm" in e for x in d for e in x["evidence_for"])
+    d = differential({"rr_cv": 0.3}, "high")
+    assert d[0]["condition"] == "insufficient measured features"
+
+def test_unreadable_and_held_no_differential():
+    rhy = {"rr_cv": 0.3, "rr_entropy": 2.5, "heart_rate_bpm": 80,
+           "rr_autocorr1": 0.0, "short_long_frac": 0.0}
+    for band in ("unreadable", "held"):
+        out = reason(None, {"band": band, "quality_score": 0.9}, rhy)
+        assert out["differential"] == [] and out["rhythm_flags"] == []
+        assert "no differential" in out["differential_note_no_inference"]
+
+def test_score_band_quality_inconsistency_flagged():
+    rhy = {"rr_cv": 0.02, "rr_entropy": 0.5, "heart_rate_bpm": 70,
+           "rr_autocorr1": 0.5, "short_long_frac": 0.0}
+    out = reason(None, {"band": "low", "afib_score": 0.95}, rhy)
+    assert out["result_inconsistencies"]
+    assert out["assessment"].startswith("INCONSISTENT RESULT")
+    out = reason(None, {"band": "high", "afib_score": 0.8,
+                        "quality_score": 0.9}, rhy)
+    assert any("quality" in i for i in out["result_inconsistencies"])
+
+def test_red_flag_overrides_low_band_routine():
+    rhy = {"rr_cv": 0.02, "rr_entropy": 0.5, "heart_rate_bpm": 180,
+           "rr_autocorr1": 0.5, "short_long_frac": 0.0}
+    out = reason(None, {"band": "low", "afib_score": 0.01}, rhy)
+    assert out["red_flags_present"]
+    assert "Same-day clinician escalation" in out["next_action"]
+    assert "Routine" not in out["next_action"]
+
+def test_af_flutter_indistinguishable_and_wide_qrs_and_beats():
+    rhy = {"rr_cv": 0.3, "rr_entropy": 2.5, "heart_rate_bpm": 90,
+           "rr_autocorr1": 0.0, "short_long_frac": 0.0, "beats": 4}
+    d = differential(rhy, "high")
+    af = [x for x in d if x["condition"] == "atrial fibrillation"][0]
+    assert af["indistinguishable_from"] == ["atrial flutter"]
+    assert "77/88" in af["ranking_note"]
+    assert af["low_beat_count"] == 4
+    assert "not a probability" in af["evidence_strength_note"]
+    wide = differential({"rr_cv": 0.02, "rr_entropy": 0.5,
+                         "heart_rate_bpm": 70, "rr_autocorr1": 0.5,
+                         "short_long_frac": 0.0, "qrs_width_s": 0.18},
+                        "low")
+    assert any("wide-complex" in x["condition"] for x in wide)
+
+def test_sinus_arrhythmia_not_labelled_on_normal_variation():
+    # Chapman SR-only: smooth autocorr + tiny CV is normal sinus
+    d = differential({"rr_cv": 0.02, "rr_entropy": 0.5,
+                      "heart_rate_bpm": 70, "rr_autocorr1": 0.6,
+                      "short_long_frac": 0.0}, "low")
+    assert not any(x["condition"] == "sinus arrhythmia"
+                   and x["evidence_strength"] > 0 for x in d)
+
+def test_longitudinal_out_of_range_ignored():
+    tr = longitudinal_trend([{"band": "low", "score": 5.0, "hr": 9999},
+                             {"band": "low", "score": 0.1, "hr": 70},
+                             {"band": "high", "score": 0.9, "hr": 90}])
+    assert tr["ignored_corrupt_values"] >= 2
+    assert tr["score_first"] == 0.1 and tr["hr_first_bpm"] == 70

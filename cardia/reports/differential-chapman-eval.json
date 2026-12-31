@@ -1,0 +1,71 @@
+{
+ "AFIB": {
+  "n": 28,
+  "bands": {
+   "unreadable": 4,
+   "high": 23,
+   "low": 1
+  },
+  "scored": 24,
+  "top": {
+   "atrial fibrillation": 23,
+   "ectopy (premature beats)": 1
+  },
+  "AF_in_differential": 23,
+  "flutter_in_differential": 23
+ },
+ "FLUTTER": {
+  "n": 102,
+  "bands": {
+   "unreadable": 14,
+   "high": 67,
+   "low": 11,
+   "borderline": 10
+  },
+  "scored": 88,
+  "top": {
+   "atrial fibrillation": 77,
+   "regular rate abnormality": 2,
+   "ectopy (premature beats)": 4,
+   "sinus tachycardia": 5
+  },
+  "AF_in_differential": 78,
+  "flutter_in_differential": 83
+ },
+ "SRonly": {
+  "n": 81,
+  "bands": {
+   "low": 78,
+   "unreadable": 3
+  },
+  "scored": 78,
+  "top": {
+   "sinus arrhythmia": 46,
+   "no rhythm abnormality pattern": 23,
+   "ectopy (premature beats)": 8,
+   "sinus tachycardia": 1
+  },
+  "AF_in_differential": 0,
+  "flutter_in_differential": 1
+ },
+ "OTHER": {
+  "n": 388,
+  "bands": {
+   "low": 332,
+   "borderline": 20,
+   "high": 17,
+   "unreadable": 19
+  },
+  "scored": 369,
+  "top": {
+   "sinus arrhythmia": 87,
+   "no rhythm abnormality pattern": 78,
+   "ectopy (premature beats)": 68,
+   "sinus tachycardia": 70,
+   "atrial fibrillation": 45,
+   "regular rate abnormality": 21
+  },
+  "AF_in_differential": 52,
+  "flutter_in_differential": 66
+ }
+}

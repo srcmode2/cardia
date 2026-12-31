@@ -570,6 +570,29 @@ def acknowledge_task(task_id, actor):
             f"acknowledgement by {actor!r} refused: not a named "
             "clinician on this tenant's roster "
             f"({', '.join(roster_names)})")
+    # Chained round-3: the BACKUP acknowledged before any alert was
+    # sent to them, delivery went to the assignee, and the sequence
+    # still read "proven". Acknowledgement is bound to the assignee;
+    # a backup acknowledges only after escalation assigns them.
+    _assigned = None
+    try:
+        _assigned = t["assigned_name"]
+    except Exception:
+        _assigned = None
+    if roster_names and t["kind"] in ("clinician_confirm",
+                                      "urgent_symptom_review"):
+        if not _assigned:
+            c.rollback()
+            raise core.InputError(
+                "high-priority task is not assigned to a named "
+                "clinician yet; start the alert sequence before "
+                "acknowledgement so accountability is attributable")
+        if actor != _assigned:
+            c.rollback()
+            raise core.InputError(
+                f"acknowledgement by {actor!r} refused: case is "
+                f"assigned to {_assigned!r}; only the assignee "
+                "acknowledges (escalation reassigns on missed ack)")
     now = time.time()
     cur = c.execute("UPDATE tasks SET acknowledged_by=?, acknowledged_at=? WHERE id=? AND acknowledged_by IS NULL",
               (actor, now, task_id))

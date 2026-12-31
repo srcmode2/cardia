@@ -462,15 +462,35 @@ def sequence_status(task_id):
             "SELECT ts,actor,action,detail FROM audit WHERE entity=? "
             "ORDER BY id", (n["id"],))]
     audits.sort(key=lambda a: a["ts"] or 0)
+    # Proven means the SAME named person was assigned, delivered to,
+    # and acknowledged, after the receipt, with audit agreement.
+    # Round-3 chained probe: backup ack + assignee delivery, and
+    # purely forged rows, both read proven under row-only checks.
+    _actions = {a["action"] for a in audits}
+    _delivered = [n for n in notifs
+                  if n["state"] == "delivered" and n["receipt_id"]]
+    _ack_by = t["acknowledged_by"]
+    _same_person = bool(_ack_by) and _ack_by == t["assigned_name"] \
+        and any(n["recipient_name"] == _ack_by for n in _delivered)
+    _ack_after_receipt = bool(
+        _same_person and t["acknowledged_at"] is not None and any(
+            n["receipt_at"] is not None
+            and t["acknowledged_at"] >= n["receipt_at"]
+            for n in _delivered if n["recipient_name"] == _ack_by))
     steps = {
         "case_created": True,
-        "assigned_named_clinician": bool(t["assigned_name"]),
+        "assigned_named_clinician": bool(t["assigned_name"])
+            and "alert_assigned_named_clinician" in _actions,
         "notification_dispatched": any(
             n["state"] in ("sent", "delivered", "delivery_failed")
-            for n in notifs),
-        "delivery_receipt_recorded": any(
-            n["state"] == "delivered" and n["receipt_id"] for n in notifs),
-        "named_clinician_acknowledged": bool(t["acknowledged_by"]),
+            for n in notifs)
+            and "notification_dispatched" in _actions,
+        "delivery_receipt_recorded": bool(_delivered)
+            and "delivery_receipt_recorded" in _actions,
+        "named_clinician_acknowledged": bool(_ack_by)
+            and "task_acknowledged" in _actions,
+        "ack_by_assignee_delivered_to": _same_person,
+        "ack_after_delivery_receipt": _ack_after_receipt,
         "ack_deadline_set": t["ack_deadline"] is not None,
     }
     missing = [k for k, v in steps.items() if not v]

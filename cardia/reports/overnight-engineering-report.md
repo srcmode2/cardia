@@ -2939,3 +2939,31 @@ unreadable total uncertainty) + labelled unit pattern logic.
 Full suite 347 passed, 2 failed (parallel-lane adversarial notify/
 decision edits; 1 of 2 passes isolated, other is notify skip-reason
 mid-edit, unrelated). Locked thresholds untouched.
+
+## Round 3 hostile: doctor-reasoning + chained attacks (2026-12-31)
+
+Differential evaluated on real Chapman labelled traces (systematic
+every-20th cached, n=599): AFIB scored 24, AF top 23; FLUTTER scored
+88, AF top 77 (87.5%) - RR features cannot separate AF from flutter
+with variable conduction, ranking now states indistinguishable_from
++ ranking_note with that number; SR-only scored 78, sinus arrhythmia
+top 46 (overlabelled normal sinus; now requires RR CV >=0.05);
+OTHER scored 369, AF top 45. File: reports/differential-chapman-eval.json.
+Caveats: 10s/500Hz, label errata, heuristic ranking not calibrated,
+evidence_strength is not a probability.
+
+Overclaims found live and fixed: missing features defaulted to 0 and
+invented "heart rate 0 bpm bradycardic" differential; unreadable and
+governance-held traces still received an AF differential
+(strength 6) contradicting no-inference; score/band/quality
+inconsistency read as coherent (low band + score 0.95 = "regular,
+routine"); red flag HR 180 beside low band still advised routine
+re-screen; wide QRS vanished at normal rate; few-beat RR statistics
+unflagged; longitudinal out-of-range score/HR trended as real.
+
+Chained: backup clinician acknowledged before any alert to them,
+delivery went to assignee, sequence read proven; purely forged
+assigned/ack rows also read proven. Ack now bound to assignee
+(unassigned high-priority ack refused when roster exists); proven
+requires same person assigned+delivered+acknowledged, ack after
+receipt, and audit agreement for assignment/dispatch/receipt/ack.
