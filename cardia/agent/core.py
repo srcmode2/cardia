@@ -408,38 +408,80 @@ TASK_KINDS = ("clinician_confirm", "urgent_symptom_review",
               "treatment_check")
 TASK_STATES = ("open", "done", "cancelled")
 
-def task_creation_corrupt(detail, kind, due):
-    """Task row vs its task_created audit copy (kind + due).
+def task_creation_corrupt(detail, kind, due, priority=None,
+                          escalation_total=0, tier=None, max_tier=None):
+    """Task row vs its task_created audit copy (kind + due + priority).
 
     Renaming clinician_confirm to another VALID kind (rerecord)
     and pushing due a year out verified 'clean', never escalated
     in sweep, and completed with no clinician decision (verified
     live 2026-12-31): the whitelist only caught garbage kinds,
-    and due had no second copy at all. The creation audit already
-    recorded kind; it now records due too, and neither may change
-    afterwards (no code path legitimately updates kind or due).
-    Legacy audit detail without due, or no audit copy at all, is
-    not a disagreement."""
-    kind_bad, due_bad = task_creation_mismatch(detail, kind, due)
-    return kind_bad or due_bad
+    and due had no second copy at all. Forging priority alone
+    (-100) likewise buried urgent/clinician tasks at the queue
+    tail and verified 'clean' (verified live 2026-12-31), and
+    forging escalated_tier=3 would block escalation entirely.
+    The creation audit records kind, due and priority; priority
+    may afterwards change ONLY by the tier bumps recorded in
+    escalated_overdue audits, and escalated_tier must equal the
+    highest recorded tier. Legacy audit detail without due/prio,
+    or no audit copy at all, is not a disagreement."""
+    kind_bad, due_bad, prio_bad = task_creation_mismatch(
+        detail, kind, due, priority, escalation_total)
+    tier_bad = (max_tier is not None and tier != max_tier)
+    return kind_bad or due_bad or prio_bad or tier_bad
 
-def task_creation_mismatch(detail, kind, due):
+def task_creation_mismatch(detail, kind, due, priority=None,
+                           escalation_total=0):
     if detail is None:
-        return False, False
+        return False, False, False
     parts = str(detail).split()
     if not parts:
-        return True, False
+        return True, False, False
     kind_bad = parts[0] != kind
+    due_bad = prio_bad = False
     for part in parts[1:]:
         if part.startswith("due="):
             try:
                 recorded = float(part[4:])
             except ValueError:
-                return kind_bad, True
-            current = finite_number(due)
-            return kind_bad, (current is None
-                              or abs(current - recorded) > 1.0)
-    return kind_bad, False
+                due_bad = True
+            else:
+                current = finite_number(due)
+                due_bad = (current is None
+                           or abs(current - recorded) > 1.0)
+        elif part.startswith("prio=") and priority is not _UNSET:
+            try:
+                recorded = float(part[5:])
+            except ValueError:
+                prio_bad = True
+            else:
+                current = finite_number(priority)
+                expected = recorded + (escalation_total or 0)
+                prio_bad = (current is None
+                            or abs(current - expected) > 0.001)
+    return kind_bad, due_bad, prio_bad
+
+_UNSET = object()
+
+def task_escalation(c, task_id):
+    """(total tier bumps, highest tier) from escalated_overdue audits.
+
+    Sweep adds the tier value to priority on each escalation and
+    audits it, so the audit trail alone determines both the
+    legitimate priority and escalated_tier."""
+    tables = {r[0] for r in c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "audit" not in tables:
+        return 0, 0
+    total = highest = 0
+    for r in c.execute(
+            "SELECT detail FROM audit WHERE entity=? AND "
+            "action='escalated_overdue' ORDER BY rowid", (task_id,)):
+        m = re.search(r"\btier (\d+)\s*$", str(r[0] or ""))
+        if m:
+            total += int(m.group(1))
+            highest = max(highest, int(m.group(1)))
+    return total, highest
 
 def task_creation_detail(c, task_id):
     tables = {r[0] for r in c.execute(
@@ -950,11 +992,12 @@ def _task(c, rid, pid, kind, prio, due, detail):
     tenant = (row["tenant_id"] if row and row["tenant_id"] else "default")
     c.execute("INSERT INTO tasks(id,recording_id,patient_id,kind,priority,due,state,detail,created,done,tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
               (tid, rid, pid, kind, prio, due, "open", detail, time.time(), None, tenant))
-    # Creation copy of kind + due: neither is ever legitimately
+    # Creation copy of kind + due + priority: kind/due never
     # updated, so the audit trail can prove both (see
     # task_creation_corrupt - a valid-kind rename + due push
     # previously bypassed decision + escalation, verified live).
-    audit(c, "agent", "task_created", tid, f"{kind} due={due:.3f}",
+    audit(c, "agent", "task_created", tid,
+          f"{kind} due={due:.3f} prio={float(prio):.3f}",
           tenant_id=tenant)
     return tid
 
@@ -969,7 +1012,7 @@ def queue(limit=100, offset=0, tenant_id=None):
     # beyond any real queue yet inside int64: semantics unchanged.
     limit = min(max(limit, 1), 500); offset = min(max(offset, 0), 10**12)
     c = db()
-    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash, ip.waveform_sha256 prov_wfsha, w.sha256 wf_sha, w.fs wf_fs, r.hr recording_hr, r.created recording_created, r.symptoms recording_symptoms, (SELECT MIN(ts) FROM audit WHERE entity=r.id) audit_ts, (SELECT detail FROM audit WHERE entity=t.id AND action='task_created' ORDER BY rowid LIMIT 1) task_created_detail
+    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash, ip.waveform_sha256 prov_wfsha, w.sha256 wf_sha, w.fs wf_fs, r.hr recording_hr, r.created recording_created, r.symptoms recording_symptoms, (SELECT MIN(ts) FROM audit WHERE entity=r.id) audit_ts, (SELECT detail FROM audit WHERE entity=t.id AND action='task_created' ORDER BY rowid LIMIT 1) task_created_detail, (SELECT GROUP_CONCAT(detail,'|') FROM audit WHERE entity=t.id AND action='escalated_overdue') task_escalations
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
         LEFT JOIN inference_provenance ip ON ip.recording_id=r.id
@@ -978,8 +1021,18 @@ def queue(limit=100, offset=0, tenant_id=None):
                OR t.state NOT IN ('open','done','cancelled'))
         AND COALESCE(r.environment,'clinical')='clinical'
         AND (? IS NULL OR COALESCE(t.tenant_id,'default')=?)
-        ORDER BY CASE WHEN typeof(t.priority) IN ('integer','real')
-                      THEN t.priority ELSE -1e18 END DESC,
+        ORDER BY COALESCE(
+                      (SELECT CAST(substr(detail, instr(detail,'prio=')+5)
+                                   AS REAL) FROM audit
+                       WHERE entity=t.id AND action='task_created'
+                         AND instr(detail,'prio=')>0
+                       ORDER BY rowid LIMIT 1)
+                      + COALESCE((SELECT SUM(CAST(substr(detail,
+                                   instr(detail,'tier ')+5) AS REAL))
+                                  FROM audit WHERE entity=t.id
+                                    AND action='escalated_overdue'),0),
+                      CASE WHEN typeof(t.priority) IN ('integer','real')
+                           THEN t.priority ELSE -1e18 END) DESC,
                  CASE WHEN typeof(t.due) IN ('integer','real')
                       THEN t.due ELSE 1e18 END ASC
         LIMIT ? OFFSET ?""", (tenant_id, tenant_id, limit, offset)).fetchall()
@@ -1004,13 +1057,27 @@ def queue(limit=100, offset=0, tenant_id=None):
         # label. Disagreement is flagged, never hidden.
         r["patient_corrupt"] = (
             r.pop("recording_patient", None) != r.get("patient_id"))
+        _esc_total = _esc_max = 0
+        for _d in (r.pop("task_escalations", None) or "").split("|"):
+            _m = re.search(r"\btier (\d+)\s*$", _d)
+            if _m:
+                _esc_total += int(_m.group(1))
+                _esc_max = max(_esc_max, int(_m.group(1)))
+        r["_esc"] = (_esc_total, _esc_max)
         r["priority_corrupt"] = finite_number(r.get("priority")) is None
         # Kind/due vs the task_created audit copy: a valid-kind
         # rename + due push verified clean and unflagged here
         # (verified live). Disagreement flags both, never hidden.
-        _kind_bad, _due_bad = task_creation_mismatch(
+        _kind_bad, _due_bad, _prio_bad = task_creation_mismatch(
             r.pop("task_created_detail", None), r.get("kind"),
-            r.get("due"))
+            r.get("due"), r.get("priority"), r["_esc"][0])
+        if _prio_bad or r.get("escalated_tier") != r["_esc"][1]:
+            # Forged priority buried urgent work at the queue tail
+            # unflagged (verified live); ordering above uses the
+            # creation+escalation expected priority, so a forged
+            # value can neither bury nor jump the danger queue.
+            r["priority_corrupt"] = True
+        r.pop("_esc", None)
         if _kind_bad:
             r["kind_corrupt"] = True
         r["due_corrupt"] = (finite_number(r.get("due")) is None
@@ -1493,14 +1560,17 @@ def complete_task(task_id, note="", actor="agent"):
         c.rollback(); raise InputError(
             "task kind is corrupt/unknown; cannot complete work whose "
             "type cannot be verified - integrity review required")
+    _esc_total, _esc_max = task_escalation(c, task_id)
     if task_creation_corrupt(task_creation_detail(c, task_id),
-                             t["kind"], t["due"]):
+                             t["kind"], t["due"], t["priority"],
+                             _esc_total, t["escalated_tier"], _esc_max):
         # Valid-kind rename (clinician_confirm -> rerecord) + due
-        # push completed with no decision (verified live): the
-        # row disagrees with its creation audit copy.
+        # push completed with no decision, and forged priority
+        # buried urgent work (both verified live): the row
+        # disagrees with its creation/escalation audit copies.
         c.rollback(); raise InputError(
-            "task kind/due disagrees with its creation record; "
-            "cannot complete - integrity review required")
+            "task kind/due/priority disagrees with its creation "
+            "record; cannot complete - integrity review required")
     _rec = c.execute("SELECT * FROM recordings WHERE id=?",
                      (t["recording_id"],)).fetchone()
     if _rec is not None:
@@ -1548,8 +1618,12 @@ def sweep(now=None, tenant_id=None):
                                       "kind": t["kind"],
                                       "state_corrupt": True})
                 continue
-            if task_creation_corrupt(task_creation_detail(c, t["id"]),
-                                     t["kind"], t["due"]):
+            _detail = task_creation_detail(c, t["id"])
+            _esc_total, _esc_max = task_escalation(c, t["id"])
+            _kind_bad, _due_bad, _prio_bad = task_creation_mismatch(
+                _detail, t["kind"], t["due"], t["priority"], _esc_total)
+            _tier_bad = t["escalated_tier"] != _esc_max
+            if _kind_bad or _due_bad:
                 # Forged kind/due (due pushed a year out) never
                 # escalated and verified clean (verified live).
                 # Surface it; claim no overdue age from a forged due.
@@ -1573,23 +1647,28 @@ def sweep(now=None, tenant_id=None):
             # and leaked the BEGIN IMMEDIATE write lock (database locked
             # for every later writer). Unknown tier = never escalated;
             # out-of-range clamps to the 0..3 tier scale.
-            prev = t["escalated_tier"]
-            prev = prev if type(prev) is int else 0
-            prev = min(max(prev, 0), 3)
+            # Audit trail is the tier truth: a forged tier=3 column
+            # must not block escalation, corrupt 'x' must not crash.
+            prev = min(max(_esc_max, 0), 3)
             # Escalate once per tier: repeated sweeps must not spam
             # audit or inflate priority. Original due preserved.
             if tier <= prev:
                 continue
             prio = finite_number(t["priority"])
+            if _prio_bad or prio is None:
+                # Restore the creation+escalation expected base
+                # (audited below), never build on a forged value.
+                _m = re.search(r"\bprio=([0-9.]+)", _detail or "")
+                prio = (float(_m.group(1)) + _esc_total) if _m else 0.0
             c.execute("UPDATE tasks SET escalated_tier=?, priority=? WHERE id=?",
-                      (tier, (prio if prio is not None else 0.0) + tier,
-                       t["id"]))
+                      (tier, prio + tier, t["id"]))
             audit(c, "agent", "escalated_overdue", t["id"],
                   f"{t['kind']} overdue {overdue_days:.1f}d tier {tier}")
             escalated.append({"task_id": t["id"], "kind": t["kind"],
                               "overdue_days": round(overdue_days, 1),
                               "tier": tier,
-                              "priority_corrupt": prio is None})
+                              "priority_corrupt": bool(_prio_bad or _tier_bad
+                                             or finite_number(t["priority"]) is None)})
         c.commit()
     except Exception:
         c.rollback()  # never leak the write lock on a corrupt row

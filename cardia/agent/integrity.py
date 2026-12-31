@@ -405,7 +405,7 @@ def verify(tenant_id="default"):
     # completable (kind rename bypassing the decision requirement).
     corrupt_tasks = sum(
         1 for r in c.execute(
-            "SELECT id,kind,state,due FROM tasks WHERE tenant_id=?",
+            "SELECT id,kind,state,due,priority,escalated_tier FROM tasks WHERE tenant_id=?",
             (tenant_id,))
         if r["kind"] not in core.TASK_KINDS
         or r["state"] not in core.TASK_STATES
@@ -413,7 +413,9 @@ def verify(tenant_id="default"):
         # bypassing decision + escalation (verified live): the
         # row must agree with its task_created audit copy.
         or core.task_creation_corrupt(
-            core.task_creation_detail(c, r["id"]), r["kind"], r["due"]))
+            core.task_creation_detail(c, r["id"]), r["kind"], r["due"],
+            r["priority"], core.task_escalation(c, r["id"])[0],
+            r["escalated_tier"], core.task_escalation(c, r["id"])[1]))
     if corrupt_tasks:
         issues.append({"check": "corrupt_task_state_or_kind",
                        "count": corrupt_tasks,

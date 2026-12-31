@@ -2579,3 +2579,43 @@ def test_forged_task_kind_and_due_not_clean_escalated_or_completable():
     core.clinician_decision(r["recording_id"], "afib_confirmed",
                             actor="dr1")
     assert integrity.verify()["verdict"] == "clean"
+
+def test_forged_task_priority_and_tier_not_clean_buried_or_blocking():
+    # Forging priority=-100 buried urgent/clinician tasks at the
+    # danger-queue tail and verified 'clean'; forging
+    # escalated_tier=3 would block escalation (2026-12-31).
+    # Priority may change only by audited tier bumps.
+    import time
+    from . import integrity
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300,
+                                    symptoms={"syncope": True})
+    assert r["band"] == "high"
+    c = core.db()
+    t = c.execute("SELECT id,priority FROM tasks WHERE recording_id=? "
+                  "AND kind='urgent_symptom_review'",
+                  (r["recording_id"],)).fetchone()
+    tid, orig = t["id"], t["priority"]
+    c.execute("UPDATE tasks SET priority=-100, escalated_tier=3 "
+              "WHERE id=?", (tid,)); c.commit()
+    v = integrity.verify()
+    assert v["verdict"] != "clean"
+    assert any(i["check"] == "corrupt_task_state_or_kind"
+               for i in v["issues"])
+    q = core.queue()
+    assert q[0]["id"] == tid  # expected priority orders, not forged
+    assert q[0]["priority"] is None and q[0]["priority_corrupt"]
+    with pytest.raises(core.InputError):
+        core.complete_task(tid)
+    # overdue sweep escalates despite forged tier, restores base
+    out = core.sweep(now=time.time() + 30 * 86400)
+    esc = [e for e in out["escalated"] if e["task_id"] == tid]
+    assert esc and esc[0]["tier"] == 3 and esc[0]["priority_corrupt"]
+    row = c.execute("SELECT priority,escalated_tier FROM tasks "
+                    "WHERE id=?", (tid,)).fetchone()
+    assert row["priority"] == orig + 3 and row["escalated_tier"] == 3
+    assert integrity.verify()["verdict"] == "clean"
+    # genuine pathway still works
+    core.clinician_decision(r["recording_id"], "afib_confirmed",
+                            actor="dr1")
+    assert integrity.verify()["verdict"] == "clean"

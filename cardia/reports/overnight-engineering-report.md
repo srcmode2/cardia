@@ -2352,3 +2352,53 @@ consistently is only caught by the audit hash chain, and no
 named-owner roster or operator repair tooling exists yet.
 Suite 260 passed. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch: Chapman offset21 + forged task priority/tier (suite 261)
+
+External Chapman expansion (PhysioNet ecg-arrhythmia 1.0.0,
+lead I, 500 Hz, 10 s): twenty-fifth disjoint systematic sample,
+offset 21 (verified disjoint before scoring, overlap 0), n=299,
+hash mismatches 0: AFIB n=13 (9 high/2 borderline/2 unreadable/
+0 low, coverage 84.6% this sample); SR-only 37 low/1 borderline/
+1 unreadable/0 high; flutter 81.8% of scored high; OTHER_noSR
+6.2% high.
+Combined n=7,522 unique, 0 overlap: AFIB n=293, 228 high/
+15 borderline/9 low/41 unreadable, coverage 86.0% Wilson
+[0.816,0.895] remains the clear weakness (quality gate rejects
+~1 in 7 AFIB in this 10s/500Hz domain), scored sensitivity high
+228/252 [0.862,0.935], high-or-borderline 243/252
+[0.934,0.981], missed-low 9. SR-only specificity 960/961
+[0.994,1.000], AUC 0.9985. Flutter 75.3% of scored high;
+OTHER_noSR 5.1% high. Subgroups AFIB scored >=65 166/182,
+<65 62/70, female 95/103, male 133/149; SR-only high 1
+(<65 male) - still too small for fairness claims. Caveats
+unchanged: 10s below >=30s preferred, label errata, systematic
+sample not full database. Thresholds NOT changed to chase
+coverage or missed lows. Not clinical validation.
+
+Adversarial: forging task priority=-100 buried urgent/clinician
+tasks at the danger-queue tail and verified 'clean', and
+forging escalated_tier=3 would block escalation entirely
+(verified live on a real AFib trace with syncope): priority and
+tier had no second copy. The task_created audit now records
+priority; priority may afterwards change only by the tier bumps
+recorded in escalated_overdue audits, and escalated_tier must
+equal the highest recorded tier (core.task_escalation).
+Queue ordering uses creation+escalation expected priority, so a
+forged value can neither bury nor jump the queue, and the row
+is flagged priority_corrupt with priority None. complete_task
+refuses; integrity flags corrupt_task_state_or_kind; overdue
+sweep escalates on audit-truth tier and restores the expected
+base (audited), never building on a forged value. Legacy audit
+detail without prio is not a disagreement. Regression test
+test_forged_task_priority_and_tier_not_clean_buried_or_blocking.
+Research: EHR/FHIR task practice - tasks are prioritised by
+urgency/clinical rules with owner, due point, escalation on
+ageing and recorded final disposition; a priority that can be
+quietly rewritten defeats the danger ordering it exists for.
+Honest limit: copy agreement cannot prove the original priority
+was clinically right; editing row and audits consistently is
+only caught by the audit hash chain; no named-owner roster or
+operator repair tooling yet.
+Suite 261 passed. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
