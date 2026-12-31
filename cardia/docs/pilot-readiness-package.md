@@ -246,3 +246,52 @@ Owner: Glen (provider contract, site rosters), clinical owner (SLA), Everest
 Multi-site pilot starts when all seven acceptance criteria are met and signed.
 Until then: silent-mode only, no patient-facing use, no autonomous diagnosis or
 treatment — clinician confirmation mandatory on every flag.
+
+---
+
+## Pilot entry-control release gate — implemented, current verdict NO-GO
+
+Enforced in code (`agent/pilot_gate.py`, tests
+`agent/test_pilot_gate.py`), not a document promise:
+
+- Pilot/production clinical activation (`CARDIA_PILOT_MODE` set, or
+  `CARDIA_ENV=pilot|production|prod`) refuses API startup and refuses
+  every clinical ingest unless the gate is GO. Re-checked per ingest,
+  so an approval expiring mid-run stops clinical intake.
+  Research/development/silent-mode are not pilot activation.
+- GO requires signed evidence for **all seven** areas above, in
+  order, each record carrying: named approver + qualification,
+  evidence reference + evidence SHA-256, approval date, software +
+  model + protocol version (must equal the running versions),
+  expiry/review date, and outstanding conditions (**must be empty**).
+- Each record is Ed25519-signed by its approver and hash-chained to
+  the previous area. Editing, deleting, reordering, backdating or
+  re-dating any record breaks chain/signature → NO-GO.
+- Signatures verify only against approver public keys **pinned in a
+  separate trust file** deployed out-of-band. Self-signed or
+  unpinned approvals are NO-GO: an agent or administrator cannot
+  self-approve by generating a keypair, and no environment variable
+  or config flag grants GO (`CARDIA_PILOT_GO`/`_BYPASS`/`_FORCE`/
+  `_OVERRIDE` are never read; env vars only locate the gate/trust
+  files and request pilot mode).
+- Unsigned, incomplete, expired, future-dated, version-mismatched
+  or conditions-open → **NO-GO**, with named reasons; `/ready`
+  reports the verdict.
+- Adversarial tests cover forged approver, backdating, expiry
+  extension, evidence-ref edit, wrong model/software/protocol
+  version, deleted/duplicated/reordered area, self-signed unpinned
+  key, non-human approver (`admin`/`Everest`), open conditions and
+  config-bypass attempts — all NO-GO. A complete genuine gate
+  (test-only fixtures, clearly labelled) is GO for that exact
+  software/model/protocol version until expiry.
+- Honest limits: whoever controls deployment can replace the trust
+  file or the code — pinning the trust anchor in a signed release
+  artefact is a deployment-governance requirement, not provable
+  in-process. A genuine approver signing a false statement is made
+  attributable by the signature, not impossible.
+
+**Current real state: NO-GO.** No gate file, no trust file, no
+pinned approvers, clinical owner unnamed (`clinical_owner: null`),
+protocol 0.1-draft unapproved. The gate will stay NO-GO until seven
+real named approvers sign real evidence for the exact versions to
+be piloted.

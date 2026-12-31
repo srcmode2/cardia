@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, FileResponse
 from pydantic import BaseModel, Field, StrictInt, BeforeValidator
 from typing import Annotated
 from typing import Optional
-from . import core, clinical, integrity, jobs, notify
+from . import core, clinical, human_response, integrity, jobs, notify
 
 _docs = os.environ.get("CARDIA_ENABLE_DOCS") == "1"
 app = FastAPI(title="Cardia autonomous screening agent", version="2.2.0",
@@ -100,6 +100,18 @@ def _check_startup_config(keys=None):
 
 ENVIRONMENT = _check_startup_config()
 
+def _check_pilot_gate_startup():
+    # Pilot/production activation refuses to start on NO-GO: signed
+    # evidence for all 7 readiness areas, pinned approvers, current
+    # software/model/protocol versions, unexpired, no open
+    # conditions. No env/config flag grants GO (agent/pilot_gate.py).
+    from . import pilot_gate
+    if pilot_gate.pilot_requested():
+        pilot_gate.require_go(core.MODEL_VERSION, core.PROTOCOL_VERSION)
+    return pilot_gate.pilot_requested()
+
+PILOT_REQUESTED = _check_pilot_gate_startup()
+
 ROUTE_ROLES = [  # specific suffixes first: generic prefixes must not shadow them
     ("POST", "/release-hold", {"clinician", "admin"}),
     ("POST", "/reopen", {"clinician", "admin"}),
@@ -122,6 +134,11 @@ ROUTE_ROLES = [  # specific suffixes first: generic prefixes must not shadow the
     ("GET", "/programme/alert-aggregation", {"clinician", "admin"}),
     ("GET", "/programme/integrity", {"clinician", "admin"}),
     ("POST", "/notifications/dispatch", {"admin"}),
+    ("POST", "/receipt", {"admin"}),
+    ("POST", "/human-response/monitor", {"admin"}),
+    ("POST", "/roster", {"admin"}),
+    ("GET", "/roster", {"clinician", "admin"}),
+    ("GET", "/sequence", {"clinician", "admin"}),
     ("GET", "/programme/", {"clinician", "readonly", "admin"}),
     ("POST", "/referrals", {"clinician", "admin"}),
 ]
@@ -375,7 +392,13 @@ def ready():
     except Exception as e:
         checks["db"] = f"error: {type(e).__name__}"
     checks["model"] = core.MODEL_VERSION
-    ok = checks["db"] == "ok"
+    from . import pilot_gate
+    gate = pilot_gate.evaluate(core.MODEL_VERSION,
+                               core.PROTOCOL_VERSION)
+    checks["pilot_gate"] = gate["verdict"]
+    checks["pilot_requested"] = pilot_gate.pilot_requested()
+    ok = checks["db"] == "ok" and (
+        gate["verdict"] == "GO" or not checks["pilot_requested"])
     return JSONResponse(status_code=200 if ok else 503,
                         content={"ready": ok, "checks": checks})
 
@@ -559,3 +582,82 @@ def sync_status(request: Request):
 def dispatch_notifications(request: Request):
     return notify.dispatch_outbox(getattr(request.state, "tenant", "default"),
                                   actor=getattr(request.state, "actor", "admin"))
+
+
+class RosterClinician(BaseModel):
+    model_config = {"extra": "forbid"}
+    name: str = Field(max_length=100)
+    phone: str = Field(max_length=32)
+    channel: str = Field(default="sms", max_length=16)
+    escalation_order: StrictInt = 1
+    role: str = Field(default="clinician", max_length=64)
+
+@app.post("/programme/roster")
+def roster_add(body: RosterClinician, request: Request):
+    try:
+        return human_response.add_clinician(
+            body.name, body.phone, body.channel, body.escalation_order,
+            body.role, getattr(request.state, "tenant", "default"),
+            getattr(request.state, "actor", "admin"))
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+
+@app.get("/programme/roster")
+def roster_list(request: Request):
+    # Names/order only: contact phones never leave via the API.
+    return {"roster": human_response.roster(
+        getattr(request.state, "tenant", "default")),
+        "ack_sla": human_response.ack_sla_config()}
+
+@app.post("/tasks/{tid}/alert")
+def task_alert(tid: str, request: Request):
+    tenant = getattr(request.state, "tenant", "default")
+    c = core.db()
+    t = c.execute("SELECT tenant_id FROM tasks WHERE id=?", (tid,)).fetchone()
+    if not t or (t["tenant_id"] or "default") != tenant:
+        raise HTTPException(404, "unknown task")
+    try:
+        return human_response.start_alert(
+            tid, getattr(request.state, "actor", "agent"))
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+class DeliveryReceipt(BaseModel):
+    model_config = {"extra": "forbid"}
+    receipt_id: str = Field(max_length=128)
+    status: str = Field(max_length=16)
+
+@app.post("/notifications/{nid}/receipt")
+def notification_receipt(nid: str, body: DeliveryReceipt, request: Request):
+    tenant = getattr(request.state, "tenant", "default")
+    from . import notify as _n
+    c = core.db(); _n._ensure(c)
+    n = c.execute("SELECT tenant_id FROM notifications WHERE id=?",
+                  (nid,)).fetchone()
+    if not n or (n["tenant_id"] or "default") != tenant:
+        raise HTTPException(404, "unknown notification")
+    try:
+        return human_response.record_delivery_receipt(
+            nid, body.receipt_id, body.status,
+            actor=getattr(request.state, "actor", "provider-webhook"))
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+@app.post("/programme/human-response/monitor")
+def human_response_monitor(request: Request):
+    return human_response.monitor_ack_deadlines(
+        tenant_id=getattr(request.state, "tenant", "default"),
+        actor=getattr(request.state, "actor", "agent"))
+
+@app.get("/tasks/{tid}/sequence")
+def task_sequence(tid: str, request: Request):
+    tenant = getattr(request.state, "tenant", "default")
+    c = core.db()
+    t = c.execute("SELECT tenant_id FROM tasks WHERE id=?", (tid,)).fetchone()
+    if not t or (t["tenant_id"] or "default") != tenant:
+        raise HTTPException(404, "unknown task")
+    return human_response.sequence_status(tid)

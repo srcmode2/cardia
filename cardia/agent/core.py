@@ -123,6 +123,10 @@ def db():
                             ("tasks", "escalated_tier", "INT DEFAULT 0"),
                             ("tasks", "acknowledged_by", "TEXT"),
                             ("tasks", "acknowledged_at", "REAL"),
+                            ("tasks", "assigned_clinician_id", "TEXT"),
+                            ("tasks", "assigned_name", "TEXT"),
+                            ("tasks", "ack_deadline", "REAL"),
+                            ("tasks", "ack_escalation_level", "INT DEFAULT 0"),
                             ("audit", "tenant_id", "TEXT DEFAULT 'default'"),
                             ("audit", "prev_hash", "TEXT"),
                             ("audit", "entry_hash", "TEXT")]:
@@ -698,10 +702,17 @@ def task_creation_detail(c, task_id):
 # retry-pending. Unknown state is not terminal and not sendable;
 # unknown channel can never match a provider. Surface, never
 # repair silently.
+# `sent` = provider ACCEPTED the message (dispatched), never
+# "delivered": only a recorded provider delivery receipt moves a
+# notification to `delivered` (human_response.record_delivery_receipt).
+# Claiming delivery from dispatch alone was the queued_no_provider
+# gap in reverse - a database row is not proof a human was reached.
 NOTIFICATION_STATES = ("queued_no_provider", "sending", "sent",
+                       "delivered", "delivery_failed",
                        "failed_retry_pending", "failed_escalated",
                        "cancelled_consent")
-NOTIFICATION_TERMINAL = ("sent", "failed_escalated", "cancelled_consent")
+NOTIFICATION_TERMINAL = ("delivered", "delivery_failed",
+                         "failed_escalated", "cancelled_consent")
 NOTIFICATION_CHANNELS = ("sms", "whatsapp")
 
 # Every ingest-job kind/state the worker creates. A job whose state
@@ -1061,6 +1072,14 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
     clean_text(idempotency_key, "idempotency_key", 64)
     if environment not in ENVIRONMENTS:
         raise InputError(f"environment must be one of {ENVIRONMENTS}")
+    if environment == "clinical":
+        # Pilot entry control: pilot/production clinical activation
+        # requires signed GO evidence for all 7 readiness areas,
+        # re-checked on every ingest (expiry can pass mid-run).
+        # No config flag grants GO; see agent/pilot_gate.py.
+        from . import pilot_gate
+        if pilot_gate.pilot_requested():
+            pilot_gate.require_go(MODEL_VERSION, PROTOCOL_VERSION)
     try:
         lead, lead_status, lead_note = normalize_lead_config(lead_config)
     except ValueError as e:

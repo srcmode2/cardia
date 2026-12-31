@@ -123,5 +123,17 @@
   }
  ],
  "clinical_owner": null,
- "critical_path_blocker": "No named clinical owner: protocol 0.1-draft approved_by None; every implemented workflow rule UNAPPROVED (docs/clinical-owner-approval-pack.md). Engineering cannot self-approve."
+ "critical_path_blocker": "No named clinical owner: protocol 0.1-draft approved_by None; every implemented workflow rule UNAPPROVED (docs/clinical-owner-approval-pack.md). Engineering cannot self-approve.",
+ "entry_control": {
+  "mechanism": "agent/pilot_gate.py (Ed25519-signed, hash-chained records for all 7 areas; pinned approver trust file; no env/config override)",
+  "enforcement": "API startup refusal + per-ingest re-check for pilot/production clinical activation; /ready reports verdict",
+  "tests": "agent/test_pilot_gate.py",
+  "current_verdict": "NO-GO",
+  "reasons": [
+   "no gate file",
+   "no trust file / no pinned approvers",
+   "clinical_owner null",
+   "protocol 0.1-draft unapproved"
+  ]
+ }
 }
