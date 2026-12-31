@@ -712,10 +712,13 @@ def test_sweep_tenant_scoped_and_consent_no_downgrade_and_task_actor():
     pid_b = _patient("clinicB")
     clinical.ingest_with_safety(pid_b, AFIB, 300, tenant_id="clinicB")
     c = core.db()
-    c.execute("UPDATE tasks SET due=0 WHERE patient_id=?", (pid_b,)); c.commit()
+    # overdue by time passing (sweep now), never by rewriting due:
+    # due is creation-copy protected since the forged-due fix
+    import time as _t
+    _now = _t.time() + 10 * 86400
     # another tenant's sweep must not escalate or reveal clinicB tasks
-    assert core.sweep(tenant_id="clinicA")["escalated"] == []
-    assert len(core.sweep(tenant_id="clinicB")["escalated"]) >= 1
+    assert core.sweep(now=_now, tenant_id="clinicA")["escalated"] == []
+    assert len(core.sweep(now=_now, tenant_id="clinicB")["escalated"]) >= 1
     # granted consent cannot silently revert to unknown
     pid = _patient()
     with pytest.raises(core.InputError):
@@ -1954,17 +1957,18 @@ def test_corrupt_task_priority_due_tier_do_not_crash_or_jump_queue():
     tid = c.execute("SELECT id FROM tasks WHERE recording_id=? AND state='open'",
                     (r["recording_id"],)).fetchone()["id"]
     # corrupt tier + corrupt priority, genuinely overdue
-    c.execute("UPDATE tasks SET escalated_tier='x', priority='zzz', due=? "
-              "WHERE id=?", (_time.time() - 10 * 86400, tid)); c.commit()
+    c.execute("UPDATE tasks SET escalated_tier='x', priority='zzz' "
+              "WHERE id=?", (tid,)); c.commit()
     q = core.queue()
     row = [x for x in q if x["id"] == tid][0]
     assert row["priority"] is None and row["priority_corrupt"] is True
     assert q[-1]["id"] == tid  # unknown priority sorts last, never head
-    out = core.sweep()
+    _now = _time.time() + 11 * 86400  # genuinely overdue by time
+    out = core.sweep(now=_now)
     esc = [e for e in out["escalated"] if e["task_id"] == tid]
     assert esc and esc[0]["tier"] == 3 and esc[0]["priority_corrupt"] is True
     # repeat sweep: no re-escalation, no lock leak (write still works)
-    assert core.sweep()["escalated"] == []
+    assert core.sweep(now=_now)["escalated"] == []
     c.execute("UPDATE tasks SET due='junk' WHERE id=?", (tid,)); c.commit()
     out2 = core.sweep()
     assert out2["escalated"] == []
@@ -2533,3 +2537,45 @@ def test_forged_consent_granted_not_clean_scored_or_notified():
     n = clinical.queue_notification(pid, "result_ready",
                                     clinic="Clinic", ref="R1")
     assert n["state"] == "queued_no_provider"
+
+def test_forged_task_kind_and_due_not_clean_escalated_or_completable():
+    # Renaming clinician_confirm to another VALID kind (rerecord)
+    # and pushing due a year out verified 'clean', never escalated
+    # in sweep, and completed with no clinician decision
+    # (2026-12-31): the kind whitelist only caught garbage kinds
+    # and due had no second copy. Task row must agree with its
+    # task_created audit copy (kind + due, neither ever updated).
+    import time
+    from . import integrity
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    assert r["band"] == "high"
+    c = core.db()
+    t = c.execute("SELECT id,due FROM tasks WHERE recording_id=? "
+                  "AND kind='clinician_confirm'",
+                  (r["recording_id"],)).fetchone()
+    tid, orig_due = t["id"], t["due"]
+    for sql, params in (
+            ("UPDATE tasks SET kind='rerecord' WHERE id=?", (tid,)),
+            ("UPDATE tasks SET due=? WHERE id=?",
+             (time.time() + 365 * 86400, tid))):
+        c.execute(sql, params); c.commit()
+        v = integrity.verify()
+        assert v["verdict"] != "clean", sql
+        assert any(i["check"] == "corrupt_task_state_or_kind"
+                   for i in v["issues"]), sql
+        q = [x for x in core.queue() if x["id"] == tid]
+        assert q and (q[0]["kind_corrupt"] or q[0]["due_corrupt"]), sql
+        s = core.sweep(now=time.time() + 30 * 86400)
+        assert any(x["task_id"] == tid
+                   for x in s["corrupt_due_tasks"]), sql
+        assert not any(x["task_id"] == tid for x in s["escalated"]), sql
+        with pytest.raises(core.InputError):
+            core.complete_task(tid)
+        c.execute("UPDATE tasks SET kind='clinician_confirm', due=? "
+                  "WHERE id=?", (orig_due, tid)); c.commit()
+        assert integrity.verify()["verdict"] == "clean", sql
+    # genuine pathway: decision closes the review task
+    core.clinician_decision(r["recording_id"], "afib_confirmed",
+                            actor="dr1")
+    assert integrity.verify()["verdict"] == "clean"

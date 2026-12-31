@@ -2298,3 +2298,57 @@ identity/SSO or signed consent artefact yet); editing row
 and audit consistently is only caught by the audit hash chain.
 Suite 259 passed. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch: Chapman offset19 discarded, offset20 + forged task kind/due (suite 260)
+
+Report anomaly: offset 19 (drawn, n=299) overlapped the combined
+samples by 8 records - the combine script correctly refused it,
+same failure as offset 7 (pre-dedupe samples in the combined set).
+Offset 19 discarded, file removed; offset 20 verified disjoint
+against all prior samples BEFORE scoring (overlap 0), then scored.
+External Chapman expansion (PhysioNet ecg-arrhythmia 1.0.0,
+lead I, 500 Hz, 10 s): twenty-fourth disjoint systematic sample,
+offset 20, n=299, hash mismatches 0: AFIB n=12 (11 high/1 low/
+0 unreadable, coverage 100% this sample - a ninth missed-low,
+counted not hidden); SR-only 37 low/2 unreadable/0 high;
+flutter 79.6% of scored high; OTHER_noSR 4.1% high.
+Combined n=7,223 unique, 0 overlap: AFIB n=280, 219 high/
+13 borderline/9 low/39 unreadable, coverage 86.1% Wilson
+[0.815,0.896] remains the clear weakness (quality gate rejects
+~1 in 7 AFIB in this 10s/500Hz domain), scored sensitivity high
+219/241 [0.866,0.939], high-or-borderline 232/241
+[0.931,0.980], missed-low 9. SR-only specificity 922/923
+[0.994,1.000], AUC 0.9985. Flutter 75.0% of scored high;
+OTHER_noSR 5.1% high. Subgroups AFIB scored >=65 157/172,
+<65 62/69, female 89/97, male 130/144; SR-only high 1
+(<65 male) - still too small for fairness claims. Caveats
+unchanged: 10s below >=30s preferred, label errata, systematic
+sample not full database. Thresholds NOT changed to chase
+coverage or missed lows. Not clinical validation.
+
+Adversarial: renaming a clinician_confirm task to another VALID
+kind (rerecord) and pushing due a year out verified 'clean',
+queue unflagged, never escalated in sweep, and completed with
+no clinician decision (verified live on a real AFib trace): the
+kind whitelist only caught garbage kinds and due had no second
+copy. The task_created audit already recorded kind; it now
+records due too (neither is ever legitimately updated), and
+core.task_creation_corrupt requires row/audit agreement -
+enforced in queue kind/due flags, sweep (surfaced in
+corrupt_due_tasks, never escalated on a forged due),
+complete_task (refused), and integrity
+corrupt_task_state_or_kind. Legacy audit detail without due, or
+no audit copy, is not a disagreement. Three existing tests that
+simulated overdue by rewriting due now simulate it honestly via
+sweep(now=...). Regression test
+test_forged_task_kind_and_due_not_clean_escalated_or_completable.
+Research: closed-loop clinical task practice - every actionable
+item is owned, due-dated, escalated when overdue and closed
+with an audit trail; a task whose type or due date can be
+quietly rewritten is neither escalatable nor closable on its
+original terms. Honest limit: copy agreement cannot prove the
+task was created for the right reason; editing row and audit
+consistently is only caught by the audit hash chain, and no
+named-owner roster or operator repair tooling exists yet.
+Suite 260 passed. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

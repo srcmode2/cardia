@@ -408,6 +408,50 @@ TASK_KINDS = ("clinician_confirm", "urgent_symptom_review",
               "treatment_check")
 TASK_STATES = ("open", "done", "cancelled")
 
+def task_creation_corrupt(detail, kind, due):
+    """Task row vs its task_created audit copy (kind + due).
+
+    Renaming clinician_confirm to another VALID kind (rerecord)
+    and pushing due a year out verified 'clean', never escalated
+    in sweep, and completed with no clinician decision (verified
+    live 2026-12-31): the whitelist only caught garbage kinds,
+    and due had no second copy at all. The creation audit already
+    recorded kind; it now records due too, and neither may change
+    afterwards (no code path legitimately updates kind or due).
+    Legacy audit detail without due, or no audit copy at all, is
+    not a disagreement."""
+    kind_bad, due_bad = task_creation_mismatch(detail, kind, due)
+    return kind_bad or due_bad
+
+def task_creation_mismatch(detail, kind, due):
+    if detail is None:
+        return False, False
+    parts = str(detail).split()
+    if not parts:
+        return True, False
+    kind_bad = parts[0] != kind
+    for part in parts[1:]:
+        if part.startswith("due="):
+            try:
+                recorded = float(part[4:])
+            except ValueError:
+                return kind_bad, True
+            current = finite_number(due)
+            return kind_bad, (current is None
+                              or abs(current - recorded) > 1.0)
+    return kind_bad, False
+
+def task_creation_detail(c, task_id):
+    tables = {r[0] for r in c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "audit" not in tables:
+        return None
+    row = c.execute(
+        "SELECT detail FROM audit WHERE entity=? AND "
+        "action='task_created' ORDER BY rowid LIMIT 1",
+        (task_id,)).fetchone()
+    return row[0] if row else None
+
 # Every notification state/channel the outbox creates. A notification
 # whose state is outside NOTIFICATION_STATES previously vanished from
 # dispatch and consent-withdrawal cancellation (both filter known
@@ -906,7 +950,12 @@ def _task(c, rid, pid, kind, prio, due, detail):
     tenant = (row["tenant_id"] if row and row["tenant_id"] else "default")
     c.execute("INSERT INTO tasks(id,recording_id,patient_id,kind,priority,due,state,detail,created,done,tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
               (tid, rid, pid, kind, prio, due, "open", detail, time.time(), None, tenant))
-    audit(c, "agent", "task_created", tid, kind, tenant_id=tenant)
+    # Creation copy of kind + due: neither is ever legitimately
+    # updated, so the audit trail can prove both (see
+    # task_creation_corrupt - a valid-kind rename + due push
+    # previously bypassed decision + escalation, verified live).
+    audit(c, "agent", "task_created", tid, f"{kind} due={due:.3f}",
+          tenant_id=tenant)
     return tid
 
 def queue(limit=100, offset=0, tenant_id=None):
@@ -920,7 +969,7 @@ def queue(limit=100, offset=0, tenant_id=None):
     # beyond any real queue yet inside int64: semantics unchanged.
     limit = min(max(limit, 1), 500); offset = min(max(offset, 0), 10**12)
     c = db()
-    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash, ip.waveform_sha256 prov_wfsha, w.sha256 wf_sha, w.fs wf_fs, r.hr recording_hr, r.created recording_created, r.symptoms recording_symptoms, (SELECT MIN(ts) FROM audit WHERE entity=r.id) audit_ts
+    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash, ip.waveform_sha256 prov_wfsha, w.sha256 wf_sha, w.fs wf_fs, r.hr recording_hr, r.created recording_created, r.symptoms recording_symptoms, (SELECT MIN(ts) FROM audit WHERE entity=r.id) audit_ts, (SELECT detail FROM audit WHERE entity=t.id AND action='task_created' ORDER BY rowid LIMIT 1) task_created_detail
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
         LEFT JOIN inference_provenance ip ON ip.recording_id=r.id
@@ -956,7 +1005,16 @@ def queue(limit=100, offset=0, tenant_id=None):
         r["patient_corrupt"] = (
             r.pop("recording_patient", None) != r.get("patient_id"))
         r["priority_corrupt"] = finite_number(r.get("priority")) is None
-        r["due_corrupt"] = finite_number(r.get("due")) is None
+        # Kind/due vs the task_created audit copy: a valid-kind
+        # rename + due push verified clean and unflagged here
+        # (verified live). Disagreement flags both, never hidden.
+        _kind_bad, _due_bad = task_creation_mismatch(
+            r.pop("task_created_detail", None), r.get("kind"),
+            r.get("due"))
+        if _kind_bad:
+            r["kind_corrupt"] = True
+        r["due_corrupt"] = (finite_number(r.get("due")) is None
+                            or _due_bad)
         if r["priority_corrupt"]: r["priority"] = None
         if r["due_corrupt"]: r["due"] = None
         r["patient_name"]=_dec(r.get("patient_name"))
@@ -1435,6 +1493,14 @@ def complete_task(task_id, note="", actor="agent"):
         c.rollback(); raise InputError(
             "task kind is corrupt/unknown; cannot complete work whose "
             "type cannot be verified - integrity review required")
+    if task_creation_corrupt(task_creation_detail(c, task_id),
+                             t["kind"], t["due"]):
+        # Valid-kind rename (clinician_confirm -> rerecord) + due
+        # push completed with no decision (verified live): the
+        # row disagrees with its creation audit copy.
+        c.rollback(); raise InputError(
+            "task kind/due disagrees with its creation record; "
+            "cannot complete - integrity review required")
     _rec = c.execute("SELECT * FROM recordings WHERE id=?",
                      (t["recording_id"],)).fetchone()
     if _rec is not None:
@@ -1481,6 +1547,15 @@ def sweep(now=None, tenant_id=None):
                 corrupt_state.append({"task_id": t["id"],
                                       "kind": t["kind"],
                                       "state_corrupt": True})
+                continue
+            if task_creation_corrupt(task_creation_detail(c, t["id"]),
+                                     t["kind"], t["due"]):
+                # Forged kind/due (due pushed a year out) never
+                # escalated and verified clean (verified live).
+                # Surface it; claim no overdue age from a forged due.
+                corrupt.append({"task_id": t["id"], "kind": t["kind"],
+                                "due_corrupt": True,
+                                "creation_copy_disagrees": True})
                 continue
             due = finite_number(t["due"])
             if due is None:

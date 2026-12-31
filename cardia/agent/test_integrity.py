@@ -238,9 +238,11 @@ def test_sweep_escalates_once_per_tier(pid):
     c = core.db()
     t = c.execute("SELECT id,priority FROM tasks WHERE recording_id=? AND state='open' "
                   "ORDER BY priority DESC LIMIT 1", (r["recording_id"],)).fetchone()
-    c.execute("UPDATE tasks SET due=? WHERE id=?", (time.time() - 3*86400, t["id"])); c.commit()
-    first = [e for e in core.sweep()["escalated"] if e["task_id"] == t["id"]]
-    second = [e for e in core.sweep()["escalated"] if e["task_id"] == t["id"]]
+    # overdue by time passing, never by rewriting due (creation-
+    # copy protected): due is +24h, so +4d is ~3d overdue, tier 2
+    _now = time.time() + 4*86400
+    first = [e for e in core.sweep(now=_now)["escalated"] if e["task_id"] == t["id"]]
+    second = [e for e in core.sweep(now=_now)["escalated"] if e["task_id"] == t["id"]]
     assert len(first) == 1 and first[0]["tier"] == 2 and second == []
     row = c.execute("SELECT priority,escalated_tier FROM tasks WHERE id=?", (t["id"],)).fetchone()
     assert row["escalated_tier"] == 2 and row["priority"] == t["priority"] + 2
