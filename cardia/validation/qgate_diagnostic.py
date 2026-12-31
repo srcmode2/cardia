@@ -140,7 +140,11 @@ def rate(hit, mask):
 
 def main():
     idx = [json.loads(l) for l in open(hf_hub_download(REPO, f"metadata/{SUB}.jsonl", repo_type="dataset"), encoding="utf-8") if l.strip()]
-    idx = sorted(idx, key=lambda m: m["recording_name"])[:REC_N]
+    idx = sorted(idx, key=lambda m: m["recording_name"])
+    # QGATE_SET=untouched: recordings never used by any earlier test (index >= REC_N)
+    untouched = os.environ.get("QGATE_SET") == "untouched"
+    idx = idx[REC_N:] if untouched else idx[:REC_N]
+    suffix = "-untouched" if untouched else ""
     rows, status = [], collections.Counter()
     with Pool(os.cpu_count()) as p:
         for r, st in p.imap_unordered(work, idx, chunksize=4):
@@ -148,7 +152,7 @@ def main():
             status.update(st)
     rows.sort(key=lambda r: (r["recording_name"], r["window_start"]))
     fields = sorted({k for r in rows for k in r})
-    with open(os.path.join(REP, "qgate-windows.csv"), "w", newline="") as fh:
+    with open(os.path.join(REP, f"qgate-windows{suffix}.csv"), "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
@@ -179,7 +183,10 @@ def main():
             rec_af_rej[r_] = round(float((m & (reasons != "accepted")).sum() / m.sum()), 3)
     ungated = np.array([r.get("ungated_afib_score") if r.get("ungated_afib_score") is not None else np.nan for r in rows], float)
 
-    base = json.load(open(os.path.join(REP, "hf-cpsc-test.json")))
+    if untouched:
+        base = None
+    else:
+        base = json.load(open(os.path.join(REP, "hf-cpsc-test.json")))
     mine = {
         "windows": int(len(rows)),
         "scored_by_locked": int(ok.sum()),
@@ -190,7 +197,7 @@ def main():
         "candidate_af_hit": int((af & cand_hit).sum()),
         "candidate_normal_fa_hit": int((neg & cand_hit).sum()),
     }
-    expected = {
+    expected = {} if untouched else {
         "windows": base["windows"], "scored_by_locked": base["scored_by_locked"],
         "records_with_windows": base["records_with_windows"],
         "locked_unreadable_windows": base["locked_unreadable_windows"],
@@ -204,7 +211,7 @@ def main():
         "set": f"first {REC_N} recordings by name (same as hf_cpsc_test.py)",
         "status": {k: int(v) for k, v in status.items()},
         "phase1_reproduction": {"mine": mine, "baseline_hf_cpsc_test_json": expected,
-                                "matches_baseline": mine == expected},
+                                "matches_baseline": (mine == expected) if base else None},
         "gate_trace_agrees_with_live_pct": round(100 * float(agree.mean()), 3) if len(agree) else None,
         "live_locked_rates_recomputed": {"af": rate(locked_hit, af), "normal_false_alarm": rate(locked_hit, neg)},
         "rejections_by_reason_and_label": {f"{k[0]}|{'AF' if k[1] == 1 else 'NSR'}": int(v) for k, v in sorted(by_reason.items())},
@@ -216,7 +223,7 @@ def main():
             "n_rejected_af": int(af_rej.sum())},
         "note": "Diagnostic only. Ungated scores are NOT a gate decision and are not used to evaluate any gate.",
     }
-    json.dump(out, open(os.path.join(REP, "qgate-diagnostic.json"), "w"), indent=1, default=float)
+    json.dump(out, open(os.path.join(REP, f"qgate-diagnostic{suffix}.json"), "w"), indent=1, default=float)
     print(json.dumps({k: out[k] for k in ("status", "phase1_reproduction", "rejections_by_reason_and_label")}, indent=1, default=float))
 
 if __name__ == "__main__":
