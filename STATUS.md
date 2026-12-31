@@ -24,6 +24,26 @@ Same-source passes are optimistic: those test sets were used in earlier design c
 
 Thresholds were fixed on each training source's validation split. The rule was not changed after seeing results.
 
+## Pre-registered test on MIT-BIH AF database (new data for both models)
+
+Source: Hugging Face mirror dronefreak/MIT-BIH-Atrial-Fibrillation (ODC-By 1.0, built from PhysioNet afdb-1.0.0; mirror checks against SHA256SUMS). Ambulatory 2-lead Holter, 250 Hz, 30 s single-rhythm windows, ECG1, ADC at 200 adu/mV (WFDB default for uncalibrated gain). Not a handheld device.
+
+| View | AF caught | Flutter caught | Other-rhythm false alarm |
+|---|---|---|---|
+| Pass rule (scored windows only): locked -> candidate | 96.4% -> 99.4% (9,371 -> 9,660 of 9,722) | 30.4% -> 78.8% | 6.2% -> 4.0% |
+| Post-hoc, all windows, unreadable counted as miss: locked -> candidate | 85.5% -> 99.3% | 30.1% -> 79.0% | 6.0% -> 5.8% |
+
+Pass rule: PASS. Post-hoc view is descriptive only; it was added after the pass rule was fixed.
+Record level: all 22 AF records caught by both models (by majority of windows).
+
+Caveats that block any product change:
+- Locked model refused 1,234 of 10,956 AF windows (11%) as unreadable on this ambulatory signal. The candidate has no quality gate, so it scores those windows too. Swapping models would remove that gate, and the candidate has not been tested on noise for that reason.
+- Gain is assumed (uncalibrated); the lead is not named on the card.
+- Candidate threshold was fixed in an earlier run, not tuned here.
+- Ambulatory 2-lead Holter is not the handheld device. This is one more external dataset, not a device test.
+
+Across external tests so far: AFDB passes the rule; both cross-source transfer tests and both escalation tests failed on false alarms.
+
 ## Weaknesses
 
 | Weakness | Status |
@@ -38,6 +58,6 @@ Thresholds were fixed on each training source's validation split. The rule was n
 | Older repo tests use constructed inputs | Owner has not decided; not removed. |
 
 ## Next
-1. Do not replace the live model with the candidate yet.
+1. Do not replace the live model with the candidate yet. A quality-gate decision needs noise data before any swap.
 2. Get own-device, cardiologist-labelled recordings (see HANDOFF.md).
 3. Both transfer-tested options fail the false-alarm limit. Any new candidate needs a new pre-registered rule and a new untouched test set; do not retune on these.
