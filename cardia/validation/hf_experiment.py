@@ -132,6 +132,21 @@ def jobs():
                         s if all(s) else None, None))
     return out
 
+def predict_candidate(model, v):
+    """Walks the exported trees exactly as sklearn does (<= threshold goes left; NaN per missing flag)."""
+    raw = model["baseline"]
+    for tree in model["trees"]:
+        i = 0
+        while True:
+            n = tree[i]
+            if n[0]:
+                raw += n[1]
+                break
+            val = v[n[2]]
+            left = bool(n[4]) if np.isnan(val) else val <= n[3]
+            i = n[5] if left else n[6]
+    return 1.0 / (1.0 + np.exp(-raw))
+
 def rate(mask, hit):
     n, k = int(mask.sum()), int((mask & hit).sum())
     return [k, n, round(100 * k / n, 2) if n else None]
@@ -239,6 +254,11 @@ def main():
     blob = json.dumps({"baseline": float(np.ravel(m._baseline_prediction)[0]), "trees": trees}, separators=(",", ":")).encode()
     open(os.path.join(rep, "hf-experiment-candidate-model.json"), "wb").write(blob)
     out["candidate_model_sha256"] = hashlib.sha256(blob).hexdigest()
+    mdl = json.loads(blob)
+    ref = m.predict_proba(X[:2000])[:, 1]
+    mine = np.array([predict_candidate(mdl, X[i]) for i in range(2000)])
+    out["export_check_max_error"] = float(np.max(np.abs(ref - mine)))
+    assert out["export_check_max_error"] < 1e-9, out["export_check_max_error"]
     print(json.dumps(out, indent=1))
     json.dump(out, open(os.path.join(rep, "hf-experiment.json"), "w"), indent=1)
 
