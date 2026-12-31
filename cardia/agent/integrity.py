@@ -140,10 +140,39 @@ def verify(tenant_id="default"):
         issues.append({"check": "held_scored", "count": held_scored,
                        "severity": "critical: governance hold bypass"})
     undecided_high = c.execute("""SELECT COUNT(*) n FROM recordings r
-        LEFT JOIN outcomes o ON o.recording_id=r.id WHERE r.tenant_id=?
+        LEFT JOIN outcomes o ON o.recording_id=r.id
+          AND o.clinician_label IN ('afib_confirmed','not_afib','inconclusive')
+        WHERE r.tenant_id=?
         AND r.band='high' AND o.recording_id IS NULL
         AND COALESCE(r.environment,'clinical')='clinical'""",
         (tenant_id,)).fetchone()["n"]
+    # Corrupt/forged clinician outcome verified 'clean': garbage label
+    # counted as decided (PPV diluted, undecided_high cleared), and an
+    # afib_confirmed row with no/disagreeing append-only history passed
+    # the referral gate - a diagnosis no clinician made. Current
+    # outcome must be a valid label whose latest history entry agrees;
+    # history labels themselves must be valid (history without a
+    # current outcome is legitimate after a governed reopen).
+    corrupt_outcome = 0
+    for r in recs:
+        out = c.execute("SELECT clinician_label FROM outcomes "
+                        "WHERE recording_id=?", (r["id"],)).fetchone()
+        hist = c.execute("SELECT clinician_label FROM outcome_history "
+                         "WHERE recording_id=? ORDER BY id",
+                         (r["id"],)).fetchall()
+        if any(h["clinician_label"] not in core.CLINICIAN_LABELS
+               for h in hist):
+            corrupt_outcome += 1
+        elif out is not None and (
+                out["clinician_label"] not in core.CLINICIAN_LABELS
+                or not hist
+                or hist[-1]["clinician_label"] != out["clinician_label"]):
+            corrupt_outcome += 1
+    if corrupt_outcome:
+        issues.append({"check": "corrupt_outcome_label_or_history",
+                       "count": corrupt_outcome,
+                       "severity": "critical: clinician outcome is not "
+                                   "attributable to a recorded decision"})
     unstamped = c.execute("""SELECT COUNT(*) n FROM recordings WHERE tenant_id=?
         AND (model_version IS NULL OR protocol_version IS NULL
              OR environment IS NULL)""", (tenant_id,)).fetchone()["n"]

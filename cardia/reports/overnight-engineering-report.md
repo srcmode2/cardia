@@ -1634,3 +1634,53 @@ and an attacker editing all copies consistently is only caught by
 audit chain / waveform hash.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 4 + outcome attribution; suite 246
+Tenth disjoint systematic Chapman sample, offset 4 from the
+deduplicated universe (n=299, hash mismatches 0;
+reports/external-chapman-offset4.json): AFIB n=14, 10 high /
+4 unreadable / 0 low (coverage 71.4% this sample); SR-only 41 low /
+0 high; flutter 77.8% of scored high; OTHER_noSR 6.0% high.
+Combined n=3037, 3037 unique, 0 overlap
+(reports/external-chapman-results-combined.json): AFIB n=110,
+83 high / 5 borderline / 3 low / 19 unreadable - coverage 82.7%
+Wilson [0.746,0.887] remains the clear weakness (quality gate
+rejects ~1 in 6 AFIB in this 10s/500Hz domain); scored sensitivity
+high 83/91 Wilson [0.836,0.955], high-or-borderline 88/91
+[0.908,0.989], missed-low 3. SR-only n=402: 380 low /
+6 borderline / 16 unreadable / 0 high, specificity 386/386
+Wilson [0.990,1.0], AUC AFIB vs SR-only scored 0.998 (small-n
+AFIB, not certainty). Flutter n=536: 74.4% of scored high
+(clinically reviewable, false positive for an AFib label).
+OTHER_noSR n=1836: 5.0% high. Subgroups combined: AFIB scored
+>=65 64/70 high, <65 19/21, female 33/37, male 50/54; SR-only
+0 high in every subgroup - still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage or the missed lows. Not clinical
+validation.
+Adversarial probe clinician-outcome copies verified live on a real
+AFib trace: a garbage outcomes label ('banana', no history)
+verified 'clean', cleared undecided_high_band, and diluted stats
+PPV as a decided non-confirmed case; a forged afib_confirmed row
+with no append-only history passed the referral gate and could
+close clinician-review tasks - a diagnosis no clinician made.
+Fix: core.attributable_outcome requires a valid label whose latest
+outcome_history entry agrees; referral gate, review-task closure
+and decision idempotent-replay all use it (a real decision repairs
+a forged row instead of replaying it, without duplicating open
+downstream tasks); stats/disagreement exclude corrupt labels from
+denominators and count them visibly as corrupt_outcomes_excluded;
+integrity flags corrupt_outcome_label_or_history (history without
+a current outcome stays legitimate after governed reopen).
+Regression test test_corrupt_or_forged_outcome_not_decided_or_referable
+added. Suite 246.
+Research check: FDA data-integrity guidance (ALCOA, Dec 2018) -
+records must be attributable to a person and consistent; a current
+decision that its own append-only history cannot attribute is not
+an examinable clinical record. Honest limit: actor strings remain
+caller-asserted with no clinic identity/SSO yet, and an attacker
+editing outcome + history + audit consistently is only caught by
+the audit hash chain, not copy agreement.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

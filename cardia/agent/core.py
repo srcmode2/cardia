@@ -854,6 +854,27 @@ def queue(limit=100, offset=0, tenant_id=None):
         r["lead_config"] = r.get("lead_config") or "unknown"
     return out
 
+CLINICIAN_LABELS = ("afib_confirmed", "not_afib", "inconclusive")
+
+def attributable_outcome(c, recording_id):
+    """Current outcome label only if it is a valid clinician label AND
+    the append-only outcome_history's latest entry agrees. A forged or
+    corrupt outcomes row (garbage label, or afib_confirmed with no /
+    disagreeing history) previously verified 'clean', diluted PPV as a
+    decided non-confirmed case, closed clinician-review tasks, and
+    passed the referral gate - a diagnosis with no clinician behind it.
+    Returns the label or None."""
+    out = c.execute("SELECT clinician_label FROM outcomes WHERE recording_id=?",
+                    (recording_id,)).fetchone()
+    if not out or out["clinician_label"] not in CLINICIAN_LABELS:
+        return None
+    hist = c.execute("SELECT clinician_label FROM outcome_history "
+                     "WHERE recording_id=? ORDER BY id DESC LIMIT 1",
+                     (recording_id,)).fetchone()
+    if not hist or hist["clinician_label"] != out["clinician_label"]:
+        return None
+    return out["clinician_label"]
+
 def clinician_decision(recording_id, label, note="", actor="clinician"):
     """Human owns diagnosis. Append-only outcomes; guarded transitions."""
     require_actor(actor); clean_text(note, "note", 2000)
@@ -876,7 +897,8 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
         c.rollback(); raise InputError("definitive decision on unreadable recording requires "
                          "documented visual-read note (>=10 chars); otherwise inconclusive")
     prev = c.execute("SELECT * FROM outcomes WHERE recording_id=?", (recording_id,)).fetchone()
-    if prev and prev["clinician_label"] == label:
+    if prev and prev["clinician_label"] == label \
+            and attributable_outcome(c, recording_id) == label:
         c.rollback()  # do not leak the BEGIN IMMEDIATE write lock
         return {"recording_id": recording_id, "label": label,
                 "next_task": None, "idempotent_replay": True}
@@ -889,10 +911,15 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
     nxt = None
     if label == "afib_confirmed":
         c.execute("UPDATE recordings SET state='referral_pending', updated=? WHERE id=?", (now, recording_id))
-        nxt = _task(c, recording_id, rec["patient_id"], "referral_12lead_echo_labs", 5.0, now + DEFAULT_PROTOCOL["referral_days"]*86400,
-                    "Clinician-confirmed AFib: arrange referral per protocol; considerations 12-lead ECG, echo, labs, stroke-risk assessment; anticoagulation decision by clinician")
-        _task(c, recording_id, rec["patient_id"], "treatment_check", 4.0, now + DEFAULT_PROTOCOL["treatment_check_days"]*86400,
-              "Verify anticoagulation started / adherence; escalate if not")
+        open_kinds = {r["kind"] for r in c.execute(
+            "SELECT kind FROM tasks WHERE recording_id=? AND state='open'",
+            (recording_id,))}
+        if "referral_12lead_echo_labs" not in open_kinds:
+            nxt = _task(c, recording_id, rec["patient_id"], "referral_12lead_echo_labs", 5.0, now + DEFAULT_PROTOCOL["referral_days"]*86400,
+                        "Clinician-confirmed AFib: arrange referral per protocol; considerations 12-lead ECG, echo, labs, stroke-risk assessment; anticoagulation decision by clinician")
+        if "treatment_check" not in open_kinds:
+            _task(c, recording_id, rec["patient_id"], "treatment_check", 4.0, now + DEFAULT_PROTOCOL["treatment_check_days"]*86400,
+                  "Verify anticoagulation started / adherence; escalate if not")
     else:
         # Any non-confirmed label withdraws the confirmed-AFib pathway:
         # flip afib_confirmed -> inconclusive previously left referral +
@@ -982,8 +1009,7 @@ def complete_task(task_id, note="", actor="agent"):
         if rec and rec["state"] == "on_hold_governance":
             c.rollback(); raise InputError("governance hold task cannot close while recording is held; release the hold instead")
     if t["kind"] in ("urgent_symptom_review", "clinician_confirm"):
-        out = c.execute("SELECT 1 FROM outcomes WHERE recording_id=?", (t["recording_id"],)).fetchone()
-        if not out:
+        if attributable_outcome(c, t["recording_id"]) is None:
             c.rollback(); raise InputError("clinical review task cannot close without a recorded clinician decision")
     c.execute("UPDATE tasks SET state='done', done=? WHERE id=? AND state='open'", (now, task_id))
     audit(c, actor, "task_completed", task_id, note)
@@ -1073,6 +1099,10 @@ def stats(tenant_id=None):
         c = (p + z*z/(2*n)) / d
         h = z * np.sqrt(p*(1-p)/n + z*z/(4*n*n)) / d
         return [round(float(c-h), 3), round(float(c+h), 3)]
+    corrupt_outcomes = sum(r["clinician_label"] not in CLINICIAN_LABELS
+                           for r in rows)
+    rows = [r for r in rows if r["clinician_label"] in CLINICIAN_LABELS]
+    out["corrupt_outcomes_excluded"] = corrupt_outcomes
     out["outcomes_by_band"] = {}
     for band in ("high", "borderline", "low", "unreadable"):
         sel = [r for r in rows if r["band"] == band]

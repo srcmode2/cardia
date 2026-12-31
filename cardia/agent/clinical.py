@@ -577,13 +577,16 @@ def disagreement_report(tenant_id="default"):
         FROM recordings r JOIN outcomes o ON o.recording_id=r.id
         WHERE r.tenant_id=? AND COALESCE(r.environment,'clinical')='clinical'
         GROUP BY r.band, o.clinician_label""", (tenant_id,)).fetchall()
-    matrix = {}
-    for r in rows: matrix.setdefault(r["band"], {})[r["clinician_label"]] = r["n"]
+    matrix = {}; corrupt = 0
+    for r in rows:
+        if r["clinician_label"] not in core.CLINICIAN_LABELS:
+            corrupt += r["n"]; continue
+        matrix.setdefault(r["band"], {})[r["clinician_label"]] = r["n"]
     def rate(band, label):
         sel = matrix.get(band, {}); n = sum(sel.values())
         return {"n_decided": n, label: sel.get(label, 0),
                 "rate": round(sel.get(label, 0)/n, 3) if n else None}
-    return {"matrix": matrix,
+    return {"matrix": matrix, "corrupt_outcomes_excluded": corrupt,
             "high_band_rejected_by_clinician": rate("high", "not_afib"),
             "low_band_confirmed_afib": rate("low", "afib_confirmed"),
             "note": "decided cases only; verification bias possible; AI band never overwrites clinician label"}
@@ -629,9 +632,7 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
         if not rec: raise ValueError("unknown recording")
         if (rec["tenant_id"] or "default") != tenant_id:
             raise core.InputError("cross-tenant referral denied")
-        out = c.execute("SELECT clinician_label FROM outcomes WHERE recording_id=?",
-                        (recording_id,)).fetchone()
-        if not out or out["clinician_label"] != "afib_confirmed":
+        if core.attributable_outcome(c, recording_id) != "afib_confirmed":
             raise core.InputError("referral requires clinician-confirmed AFib")
         if (rec["environment"] or "clinical") != "clinical":
             raise core.InputError("research/development recordings cannot be referred")

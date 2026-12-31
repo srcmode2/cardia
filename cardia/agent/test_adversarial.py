@@ -2009,3 +2009,49 @@ def test_corrupt_referral_due_state_not_invisible_or_duplicable():
     assert row["overdue"] is True and row["due_corrupt"] is False
     assert not any(i["check"] == "corrupt_referral_state_or_due"
                    for i in integrity.verify()["issues"])
+
+def test_corrupt_or_forged_outcome_not_decided_or_referable():
+    """Garbage outcome label verified 'clean', cleared undecided_high,
+    diluted PPV as a decided case; forged afib_confirmed with no
+    history passed the referral gate and closed review tasks.
+    Verified live on a real AFib trace."""
+    from agent import integrity
+    pid = _patient()
+    r = core.ingest(pid, AFIB, 300)
+    assert r["band"] == "high"
+    rid = r["recording_id"]
+    c = core.db()
+    tid = c.execute("SELECT id FROM tasks WHERE recording_id=? AND "
+                    "kind='clinician_confirm' AND state='open'",
+                    (rid,)).fetchone()["id"]
+    c.execute("INSERT INTO outcomes VALUES(?,?,?,?)",
+              (rid, "banana", "", 123)); c.commit()
+    v = integrity.verify()
+    assert any(i["check"] == "corrupt_outcome_label_or_history"
+               for i in v["issues"]) and v["undecided_high_band"] == 1
+    st = core.stats()
+    assert st["corrupt_outcomes_excluded"] == 1
+    assert "high_band_ppv" not in st
+    assert clinical.disagreement_report()["corrupt_outcomes_excluded"] == 1
+    with pytest.raises(core.InputError):
+        core.complete_task(tid, actor="dr")
+    # forged confirmation, still no history: referral must refuse
+    c.execute("UPDATE outcomes SET clinician_label='afib_confirmed' "
+              "WHERE recording_id=?", (rid,)); c.commit()
+    with pytest.raises(core.InputError):
+        clinical.create_referral(rid, "Hospital")
+    assert any(i["check"] == "corrupt_outcome_label_or_history"
+               for i in integrity.verify()["issues"])
+    # real clinician decision repairs attribution (not idempotent replay
+    # of the forged row): history written, referral now allowed
+    out = core.clinician_decision(rid, "afib_confirmed", actor="dr")
+    assert not out.get("idempotent_replay")
+    assert core.attributable_outcome(c, rid) == "afib_confirmed"
+    assert clinical.create_referral(rid, "Hospital")["state"] == "pending"
+    assert not any(i["check"] == "corrupt_outcome_label_or_history"
+                   for i in integrity.verify()["issues"])
+    # tampering current outcome away from history is flagged again
+    c.execute("UPDATE outcomes SET clinician_label='not_afib' "
+              "WHERE recording_id=?", (rid,)); c.commit()
+    assert any(i["check"] == "corrupt_outcome_label_or_history"
+               for i in integrity.verify()["issues"])
