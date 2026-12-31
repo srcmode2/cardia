@@ -281,6 +281,22 @@ def record_delivery_receipt(notification_id, receipt_id, status,
             raise core.InputError(
                 f"notification is {n['state']}; a delivery receipt "
                 "cannot precede dispatch (sent = provider accepted)")
+        # Round-4 chained probe: one genuine receipt_id replayed
+        # onto a second notification (different case/assignee)
+        # marked both delivered -- delivery proof for a message
+        # the provider never confirmed. A receipt identifies ONE
+        # provider delivery; reuse on another notification is
+        # conflicting evidence, refused (same-notification replay
+        # above stays idempotent).
+        reuse = c.execute(
+            "SELECT id FROM notifications WHERE receipt_id=? "
+            "AND id!=?", (receipt_id.strip(), notification_id)).fetchone()
+        if reuse:
+            c.rollback()
+            raise core.InputError(
+                "receipt_id already recorded for another "
+                "notification; a provider receipt cannot prove "
+                "delivery of two messages, integrity review required")
         now = time.time()
         if provider_ts is not None:
             dispatched = core.finite_number(n["dispatched_at"])
@@ -324,18 +340,34 @@ def record_delivery_receipt(notification_id, receipt_id, status,
 def _escalate(c, task, people, now, actor, reason):
     """Escalate to the NEXT named person, or record escalation to
     nobody as a visible broken sequence (never silent)."""
-    level = (task["ack_escalation_level"] or 0) + 1
-    # Escalation must reach a DIFFERENT human: skip roster rows that
-    # are the current assignee or share their contact phone (rows
-    # created before the duplicate-contact refusal, or forged).
+    # Round-4 chained probe: escalation indexed the CURRENT roster
+    # by the stored level, so deactivating the assignee shifted
+    # every index and escalation skipped the named backup straight
+    # to the third clinician (or to nobody). Choose by roster
+    # POSITION relative to the assignee, not by stored level: the
+    # next active person after the assignee, or -- assignee no
+    # longer active/on roster -- the first active person who is
+    # not the assignee. Escalation must reach a DIFFERENT human:
+    # skip rows sharing the assignee's id, name or contact phone
+    # (rows created before the duplicate-contact refusal, forged,
+    # or the deactivated assignee's own contact).
     current = next((p for p in people
                     if p["clinician_id"] == task["assigned_clinician_id"]),
                    None)
-    while level < len(people) and current is not None and (
-            people[level]["clinician_id"] == current["clinician_id"]
-            or (people[level].get("phone")
-                and people[level]["phone"] == current.get("phone"))):
-        level += 1
+    cur_phone = current.get("phone") if current else None
+    if current is None and task["assigned_clinician_id"]:
+        row = c.execute(
+            "SELECT phone FROM clinician_roster WHERE id=?",
+            (task["assigned_clinician_id"],)).fetchone()
+        if row:
+            cur_phone = core._dec(row["phone"])
+    start = people.index(current) + 1 if current is not None else 0
+    level = next(
+        (i for i in range(start, len(people))
+         if people[i]["clinician_id"] != task["assigned_clinician_id"]
+         and people[i]["name"] != task["assigned_name"]
+         and not (cur_phone and people[i].get("phone") == cur_phone)),
+        len(people))
     if level >= len(people):
         # Nobody left: keep a fresh deadline so the monitor re-raises
         # it each candidate-SLA period instead of going quiet.
@@ -416,7 +448,19 @@ def monitor_ack_deadlines(now=None, tenant_id=None, actor="agent"):
                 else:
                     no_roster.append(t["id"])
                 continue
-            if current_failed:
+            # Assignee deactivated/removed (or name copy forged)
+            # after assignment: they can neither be alerted nor
+            # acknowledge (ack binds to the active roster), so
+            # waiting out the deadline leaves the case with nobody
+            # accountable. Escalate now, not at deadline.
+            assignee_gone = bool(people) and not any(
+                p["clinician_id"] == t["assigned_clinician_id"]
+                and p["name"] == t["assigned_name"] for p in people)
+            if assignee_gone:
+                escalated.append(_escalate(
+                    c, t, people, now, actor,
+                    "assignee_not_on_active_roster"))
+            elif current_failed:
                 escalated.append(_escalate(c, t, people, now, actor,
                                            "delivery_failed"))
             elif deadline_invalid:

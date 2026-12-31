@@ -200,6 +200,33 @@ def verify_restore(path):
                         "SELECT COUNT(*) FROM recordings "
                         "WHERE patient_id=?", (pid,)).fetchone()[0]:
                     content_bad += 1
+                # Round-4 chained probe: remnants in OTHER tables
+                # (a delivered notification body, a pending ingest
+                # job payload with samples) verified restorable --
+                # restoring resurrects erased PHI and a job that
+                # re-ingests the deleted patient. Deletion removes
+                # all of these live; a copy still carrying any of
+                # them for a deleted patient is not restorable.
+                for tbl in ("notifications", "tasks", "referrals",
+                            "idempotency"):
+                    if tbl in tables and "patient_id" in {
+                            r[1] for r in c.execute(
+                                f"PRAGMA table_info({tbl})")}:
+                        if c.execute(
+                                f"SELECT COUNT(*) FROM {tbl} "
+                                "WHERE patient_id=?",
+                                (pid,)).fetchone()[0]:
+                            content_bad += 1
+                if "jobs" in tables:
+                    for (payload,) in c.execute(
+                            "SELECT payload FROM jobs"):
+                        try:
+                            p = json.loads(payload or "{}")
+                        except Exception:
+                            continue
+                        if isinstance(p, dict) \
+                                and p.get("patient_id") == pid:
+                            content_bad += 1
             if "notifications" in tables:
                 ncols = {r[1] for r in
                          c.execute("PRAGMA table_info(notifications)")}
@@ -208,19 +235,36 @@ def verify_restore(path):
                     recip = ("n.recipient_clinician_id"
                              if "recipient_clinician_id" in ncols
                              else "NULL")
+                    rname = ("n.recipient_name"
+                             if "recipient_name" in ncols else "NULL")
+                    taskid = ("n.task_id" if "task_id" in ncols
+                              else "NULL")
+                    roster = {}
+                    if "clinician_roster" in tables and {
+                            "id", "tenant_id", "name", "active"} <= {
+                            r[1] for r in c.execute(
+                                "PRAGMA table_info(clinician_roster)")}:
+                        roster = {r["id"]: r for r in c.execute(
+                            "SELECT id, tenant_id, name, active "
+                            "FROM clinician_roster")}
+                    taskrows = {r["id"]: r for r in c.execute(
+                        "SELECT id, tenant_id, patient_id FROM tasks")}
                     for r in c.execute(
-                            f"SELECT n.tenant_id, n.template, n.state,"
-                            f" {recip} recip, p.tenant_id ptenant,"
-                            f" p.name pname FROM notifications n"
+                            f"SELECT n.patient_id, n.tenant_id,"
+                            f" n.template, n.state, {recip} recip,"
+                            f" {rname} rname, {taskid} task_id,"
+                            f" p.tenant_id ptenant, p.name pname,"
+                            f" p.consent_status pconsent"
+                            f" FROM notifications n"
                             f" LEFT JOIN patients p"
                             f" ON p.id=n.patient_id"
                             f" WHERE n.state IN ('queued_no_provider',"
                             f" 'failed_retry_pending','sending')"):
+                        tenant = r["tenant_id"] or "default"
                         if r["pname"] == "[deleted]":
                             content_bad += 1
                         elif r["ptenant"] is not None and \
-                                (r["ptenant"] or "default") != \
-                                (r["tenant_id"] or "default"):
+                                (r["ptenant"] or "default") != tenant:
                             content_bad += 1
                         elif r["template"] == "clinician_alert" \
                                 and not r["recip"]:
@@ -228,6 +272,32 @@ def verify_restore(path):
                         elif r["template"] != "clinician_alert" \
                                 and r["recip"]:
                             content_bad += 1
+                        elif r["template"] != "clinician_alert" and \
+                                r["patient_id"] is not None and \
+                                (r["pconsent"] or "unknown") != "granted":
+                            # Queued patient outreach in the copy
+                            # whose consent is not granted would
+                            # send on restore+dispatch if consent
+                            # copies were also forged; not
+                            # restorable (round 4).
+                            content_bad += 1
+                        elif r["template"] == "clinician_alert":
+                            # Roster/task agreement, not just a
+                            # recipient id: cross-tenant/inactive/
+                            # renamed roster or mismatched task in
+                            # the copy is a forged alert route.
+                            ros = roster.get(r["recip"])
+                            tsk = taskrows.get(r["task_id"])
+                            if ros is None or not ros["active"] \
+                                    or (ros["tenant_id"] or "default") \
+                                    != tenant \
+                                    or ros["name"] != r["rname"] \
+                                    or tsk is None \
+                                    or (tsk["tenant_id"] or "default") \
+                                    != tenant \
+                                    or tsk["patient_id"] \
+                                    != r["patient_id"]:
+                                content_bad += 1
             for t, col, ref in _ORPHANS:
                 n = c.execute(
                     f"SELECT COUNT(*) FROM {t} WHERE {col} IS NOT NULL "

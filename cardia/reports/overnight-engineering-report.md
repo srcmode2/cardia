@@ -2967,3 +2967,38 @@ assigned/ack rows also read proven. Ack now bound to assignee
 (unassigned high-priority ack refused when roster exists); proven
 requires same person assigned+delivered+acknowledged, ack after
 receipt, and audit agreement for assignment/dispatch/receipt/ack.
+
+## Round 4 lane C: Chapman offsets 35-38 (2026-12-31)
+
+Next systematic offsets 35, 36, 37, 38 (step 151, 299 each) run on real
+Chapman-Shaoxing+Ningbo lead I, 10 s/500 Hz. Disjointness verified
+BEFORE combining: 0 overlap with the existing 10,811 combined rows and
+0 overlap among the four new samples; hash mismatches 0 in all four;
+model cardia-v2-onnx-3583d4962b34 and locked thresholds (quality 0.05,
+borderline 0.05, high 0.15) unchanged. Pre-check also showed offset 44
+would overlap existing rows by 8 records (discard if reached; offsets
+39-43 pre-check disjoint). Nothing overlapping was combined or
+deduplicated.
+
+Combined now n=12,007 unique, 40 samples: AFIB 465 (359 high / 26
+borderline / 11 low / 69 unreadable), coverage 396/465 = 85.2%, scored
+sens high 359/396 = 90.7% [0.8739, 0.9315], high-or-borderline
+385/396 = 97.2%, ITD sens high 359/465 = 77.2% [0.7318, 0.8079], ITD
+high-or-borderline 385/465 = 82.8%, AUC vs SR-only scored 0.9986,
+specificity not-high SR-only 1530/1532. AFLUTTER 2,100 (coverage
+85.0%, high scored 1339/1784 = 75.1%); SR-only 1,579 (coverage 97.0%,
+2 high scored); OTHER_noSR 7,214 (coverage 94.4%, 5.0% high scored);
+SR_plus_other 649 (coverage 95.5%).
+
+Rejected cohort AFIB 69/465 = 14.8%: median quality 0.172 vs 0.0013
+scored, median age 74 (same as scored), 58/69 aged >=65, 36 male / 33
+female, median 1 extra Dx. Coverage >=65 297/355 = 83.7% vs <65
+99/110 = 90.0% (6.3-point gap, still outside the <5-point criterion);
+female 162/195 = 83.1%, male 234/270 = 86.7%. Subgroups scored AFIB
+high: >=65 268/297, <65 91/99, female 147/162, male 212/234.
+Files: reports/external-chapman-offset{35,36,37,38}.json,
+reports/external-chapman-results-combined.json,
+reports/technical-vs-clinical-performance.json,
+docs/technical-vs-clinical-performance.md,
+validation/combine_chapman.py. Technical performance only, not
+clinical validation.

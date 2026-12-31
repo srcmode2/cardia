@@ -1,4 +1,4 @@
-"""Combine disjoint Chapman systematic samples (offsets 0/25/50/75/100/125 pre-dedupe + offsets 1/2/3/4/5/6/8/9/10/11/12/13/14/15/16/17/18/20/21/22/23/24/26/27/28/29/30/31/33/34 deduped,
+"""Combine disjoint Chapman systematic samples (offsets 0/25/50/75/100/125 pre-dedupe + offsets 1/2/3/4/5/6/8/9/10/11/12/13/14/15/16/17/18/20/21/22/23/24/26/27/28/29/30/31/33/34/35/36/37/38 deduped,
 step 151) into one external-results file. Rows must be unique by path;
 overlap is an error, never silently deduplicated. Locked thresholds
 are carried from the source files and must agree. No simulation."""
@@ -42,7 +42,11 @@ FILES = ["external-chapman-results.json", "external-chapman-offset25.json",
          "external-chapman-offset30.json",
          "external-chapman-offset31.json",
          "external-chapman-offset33.json",
-         "external-chapman-offset34.json"]
+         "external-chapman-offset34.json",
+         "external-chapman-offset35.json",
+         "external-chapman-offset36.json",
+         "external-chapman-offset37.json",
+         "external-chapman-offset38.json"]
 
 def main():
     rows, seen, meta = [], set(), None
@@ -152,9 +156,9 @@ def main():
            "hash_mismatches": 0, "lead": "I", "fs": 500, "duration_s": 10,
            "model_version": meta["model_version"],
            "thresholds_locked": meta["thresholds_locked"],
-           "sampling": "thirty-six disjoint systematic samples: every 151st .hea "
+           "sampling": "forty disjoint systematic samples: every 151st .hea "
                        "from offsets 0, 25, 50, 75, 100, 125 (pre-dedupe universe) "
-                       "and offsets 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 33, 34 (deduplicated universe; "
+                       "and offsets 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38 (deduplicated universe; "
                        "offsets 7, 19 and 32 discarded, overlapped pre-dedupe samples); "
                        "uniqueness asserted",
            "header_errata": [r["path"] for r in rows if r.get("header_erratum")],

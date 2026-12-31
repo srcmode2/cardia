@@ -129,6 +129,17 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
            WHERE n.tenant_id=? AND n.state IN
              ('queued_no_provider','failed_retry_pending')
            ORDER BY n.created LIMIT ?""", (tenant_id, limit)).fetchall()
+    # Pilot gate chained to dispatch (round 4, verified live):
+    # gate expiry/NO-GO blocked ingest but queued PATIENT outreach
+    # still dispatched -- operating the pilot without GO.
+    # Patient notifications fail closed on NO-GO; clinician alerts
+    # for already-ingested high-priority cases still dispatch,
+    # because suppressing the safety escalation would leave an
+    # unacknowledged case with nobody alerted.
+    from . import pilot_gate
+    pilot_no_go = pilot_gate.pilot_requested() and \
+        pilot_gate.evaluate(core.MODEL_VERSION,
+                            core.PROTOCOL_VERSION)["verdict"] != "GO"
     sent, failed, skipped = [], [], []
     for n in rows:
         provider = _PROVIDERS.get(n["channel"])
@@ -144,6 +155,32 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
         if cur.rowcount != 1:
             skipped.append({"notification_id": n["id"], "reason": "claimed_by_other_dispatcher"})
             continue
+        # Re-read after claim (round 4, verified live): checks and
+        # destination used the pre-claim snapshot, so a roster
+        # deactivation/phone change (or recipient/template/body
+        # edit) landing while an earlier notification was sending
+        # still dispatched to the stale destination. Every check
+        # below must run on the row as claimed, not as listed.
+        fresh = c.execute(
+            """SELECT n.*, p.phone, p.tenant_id patient_tenant,
+                      r.phone roster_phone, r.active roster_active,
+                      r.tenant_id roster_tenant, r.name roster_name
+               FROM notifications n
+               LEFT JOIN patients p ON p.id=n.patient_id
+               LEFT JOIN clinician_roster r
+                 ON r.id=n.recipient_clinician_id
+               WHERE n.id=?""", (n["id"],)).fetchone()
+        if fresh is None or fresh["state"] != "sending" \
+                or (fresh["tenant_id"] or "default") != tenant_id:
+            if fresh is not None and fresh["state"] == "sending":
+                c.execute("""UPDATE notifications SET state=
+                             'failed_retry_pending', updated=?
+                             WHERE id=? AND state='sending'""",
+                          (time.time(), n["id"])); c.commit()
+            skipped.append({"notification_id": n["id"],
+                            "reason": "notification_changed_after_claim"})
+            continue
+        n = fresh
         # Chained-attack guard (round 2, verified live): the JOINs
         # above carried no tenant predicates, so a notification
         # relabelled to clinic-a dispatched to clinic-b's patient
@@ -185,6 +222,17 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
             c.commit()
             skipped.append({"notification_id": n["id"],
                             "reason": chain_bad})
+            continue
+        if pilot_no_go and not clinician_alert:
+            c.execute("""UPDATE notifications SET state=
+                         'failed_retry_pending', updated=? WHERE id=?
+                         AND state='sending'""", (time.time(), n["id"]))
+            core.audit(c, actor, "notification_pilot_gate_no_go",
+                       n["id"], "patient outreach held: pilot gate "
+                       "NO-GO", tenant_id=tenant_id)
+            c.commit()
+            skipped.append({"notification_id": n["id"],
+                            "reason": "pilot_gate_no_go"})
             continue
         # Consent rechecked after claim, immediately before send:
         # withdrawal racing the dispatcher must not send patient
@@ -246,9 +294,29 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
             continue
         mid = core._audit_clean(str(mid), 128)
         dispatched_at = time.time()
-        c.execute("""UPDATE notifications SET state='sent', provider_message_id=?,
+        cur = c.execute("""UPDATE notifications SET state='sent', provider_message_id=?,
                      dispatched_at=?, updated=? WHERE id=? AND state='sending'""",
                   (mid, dispatched_at, dispatched_at, n["id"]))
+        if cur.rowcount != 1:
+            # State changed during provider send (round 4, verified
+            # live: consent withdrawn mid-send left the row
+            # cancelled_consent with no provider id while dispatch
+            # reported plain "sent"). The provider DID accept it --
+            # record that evidence without resurrecting the
+            # cancelled/deleted state, and flag it in the result.
+            c.execute("""UPDATE notifications SET provider_message_id=?,
+                         dispatched_at=?, updated=? WHERE id=?""",
+                      (mid, dispatched_at, dispatched_at, n["id"]))
+            core.audit(c, actor,
+                       "notification_sent_state_changed_during_dispatch",
+                       n["id"], f"{n['channel']} provider_accepted "
+                       "but state changed during send (consent/"
+                       "deletion race); terminal state preserved")
+            c.commit()
+            sent.append({"notification_id": n["id"],
+                         "provider_message_id": mid,
+                         "state_changed_during_dispatch": True})
+            continue
         # Dispatched != delivered: receipt is a separate recorded step.
         core.audit(c, actor, "notification_dispatched", n["id"],
                    f"{n['channel']} provider_accepted "

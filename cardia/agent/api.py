@@ -78,6 +78,18 @@ def _check_startup_config(keys=None):
     # to fall back to open development mode.
     env = (os.environ.get("CARDIA_ENV") or "").strip().lower()
     if env in ("", "development", "dev", "test", "testing", "local"):
+        # Round-4 chained probe: CARDIA_PILOT_MODE=1 with a
+        # development environment passed the pilot gate check yet
+        # served the clinical API with NO api keys and plaintext
+        # PHI fallback -- gate GO chained to open auth. Pilot
+        # activation is production serving: it requires the
+        # production config (keys + PHI key) below, fail closed.
+        from . import pilot_gate
+        if pilot_gate.pilot_requested():
+            raise RuntimeError(
+                "pilot mode requires CARDIA_ENV=production "
+                "(api keys + PHI key); refusing to serve clinical "
+                "pilot traffic under development config")
         return env or "development"
     if env not in ("production", "prod"):
         raise RuntimeError(

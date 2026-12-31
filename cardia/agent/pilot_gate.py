@@ -274,7 +274,7 @@ def evaluate(model_version, protocol_version, env=None, today=None):
     # areas is a single point of compromise/coercion, however valid
     # each signature is. GO requires at least three distinct named
     # approvers across the seven readiness areas.
-    distinct = {r.get("approver_name") for r in records
+    distinct = {r["approver_name"].strip().casefold() for r in records
                 if isinstance(r, dict)
                 and isinstance(r.get("approver_name"), str)
                 and r["approver_name"].strip()}
@@ -283,6 +283,23 @@ def evaluate(model_version, protocol_version, env=None, today=None):
             f"only {len(distinct)} distinct approver(s) across the "
             "7 readiness areas; at least 3 required (separation "
             "of duties)")
+    # Round-4 chained probe: distinct NAMES alone are aliasable --
+    # one private key pinned under seven alias names signed all
+    # seven areas and evaluated GO. Separation of duties requires
+    # at least three distinct pinned KEYS actually used, so a
+    # single compromised/coerced key cannot approve every area
+    # however many names the trust file gives it.
+    distinct_keys = {
+        pinned[r["approver_name"]].get("public_key_b64")
+        for r in records if isinstance(r, dict)
+        and isinstance(r.get("approver_name"), str)
+        and isinstance(pinned.get(r["approver_name"]), dict)}
+    distinct_keys.discard(None)
+    if records and len(distinct_keys) < 3:
+        reasons.append(
+            f"only {len(distinct_keys)} distinct approver key(s) "
+            "across the 7 readiness areas; at least 3 required "
+            "(one key under alias names is one approver)")
     return {"verdict": "GO" if not reasons else "NO-GO",
             "reasons": reasons, "areas": areas,
             "software_version": SOFTWARE_VERSION,

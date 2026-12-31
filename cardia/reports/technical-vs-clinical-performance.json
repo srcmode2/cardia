@@ -32,23 +32,23 @@
    "unit": "record",
    "duration": "10s",
    "fs": 500,
-   "sample_n": 10811,
+   "sample_n": 12007,
    "afib": {
-    "n": 406,
-    "high": 314,
-    "borderline": 24,
-    "low_missed": 10,
-    "unreadable": 58,
-    "coverage": 0.8571,
-    "sens_high_scored": 0.9023,
-    "sens_high_or_borderline_scored": 0.9713,
-    "itd_sens_high_unreadable_not_detected": 0.7734,
-    "itd_sens_high_or_borderline": 0.8325
+    "n": 465,
+    "high": 359,
+    "borderline": 26,
+    "low_missed": 11,
+    "unreadable": 69,
+    "coverage": 0.8516,
+    "sens_high_scored": 0.9066,
+    "sens_high_or_borderline_scored": 0.9722,
+    "itd_sens_high_unreadable_not_detected": 0.772,
+    "itd_sens_high_or_borderline": 0.828
    },
-   "sr_only_high_scored": "2/1379",
-   "flutter_high_scored": "1209/1613=75.0%",
-   "other_noSR_high_scored": "313/6130=5.1%",
-   "auc_afib_vs_sr_scored": 0.9985
+   "sr_only_high_scored": "2/1532",
+   "flutter_high_scored": "1339/1784=75.1%",
+   "other_noSR_high_scored": "341/6812=5.0%",
+   "auc_afib_vs_sr_scored": 0.9986
   },
   "afdb": {
    "unit": "30s window, 23 records, 44 record-rhythm units",
@@ -96,345 +96,346 @@
   }
  },
  "rejected_cohort": {
-  "chapman_afib_unreadable": "58/406=14.3%",
-  "median_quality_score_unreadable_afib": 0.2182,
+  "chapman_afib_unreadable": "69/465=14.8%",
+  "median_quality_score_unreadable_afib": 0.1722,
   "median_quality_score_scored_afib": 0.0013,
-  "median_age_unreadable_afib": 75.5,
-  "median_age_scored_afib": 73.5,
-  "age_ge65_unreadable_afib": "49/58",
-  "coverage_age_ge65_afib": "258/307=84.0%",
-  "coverage_age_lt65_afib": "90/99=90.9%",
-  "coverage_female_afib": "143/168=85.1%",
-  "coverage_male_afib": "205/238=86.1%",
+  "median_age_unreadable_afib": 74,
+  "median_age_scored_afib": 74.0,
+  "age_ge65_unreadable_afib": "58/69",
+  "coverage_age_ge65_afib": "297/355=83.7%",
+  "coverage_age_lt65_afib": "99/110=90.0%",
+  "coverage_female_afib": "162/195=83.1%",
+  "coverage_male_afib": "234/270=86.7%",
   "by_group": {
    "AFIB": {
-    "n": 406,
-    "rejected": 58,
-    "rejection_rate": 0.1429,
-    "coverage": 0.8571,
+    "n": 465,
+    "rejected": 69,
+    "rejection_rate": 0.1484,
+    "coverage": 0.8516,
     "rejected_char": {
-     "n": 58,
-     "age_median": 75.5,
+     "n": 69,
+     "age_median": 74,
      "age_ge65": [
-      49,
-      58
+      58,
+      69
      ],
      "sex": {
-      "Male": 33,
-      "Female": 25
+      "Male": 36,
+      "Female": 33
      },
-     "quality_median": 0.2182,
-     "extra_dx_median": 1.0
+     "quality_median": 0.1722,
+     "extra_dx_median": 1
     },
     "scored_char": {
-     "n": 348,
-     "age_median": 73.5,
+     "n": 396,
+     "age_median": 74.0,
      "age_ge65": [
-      258,
-      348
+      297,
+      396
      ],
      "sex": {
-      "Female": 143,
-      "Male": 205
+      "Female": 162,
+      "Male": 234
      },
      "quality_median": 0.0013,
      "extra_dx_median": 1.0
     },
     "coverage_age_ge65": [
-     258,
-     307,
+     297,
+     355,
      [
-      0.7953,
-      0.8771
+      0.7946,
+      0.8714
      ]
     ],
     "coverage_age_lt65": [
-     90,
      99,
+     110,
      [
-      0.8362,
-      0.9514
+      0.8298,
+      0.9432
      ]
     ],
     "coverage_female": [
-     143,
-     168,
+     162,
+     195,
      [
-      0.7896,
-      0.8971
+      0.7719,
+      0.8769
      ]
     ],
     "coverage_male": [
-     205,
-     238,
+     234,
+     270,
      [
-      0.8117,
-      0.8995
+      0.8209,
+      0.9021
      ]
     ]
    },
    "AFLUTTER": {
-    "n": 1897,
-    "rejected": 284,
-    "rejection_rate": 0.1497,
-    "coverage": 0.8503,
+    "n": 2100,
+    "rejected": 316,
+    "rejection_rate": 0.1505,
+    "coverage": 0.8495,
     "rejected_char": {
-     "n": 284,
+     "n": 316,
      "age_median": 76.0,
      "age_ge65": [
-      235,
-      284
+      264,
+      316
      ],
      "sex": {
-      "Female": 118,
-      "Male": 166
+      "Female": 133,
+      "Male": 183
      },
-     "quality_median": 0.1601,
+     "quality_median": 0.15,
      "extra_dx_median": 2.0
     },
     "scored_char": {
-     "n": 1613,
-     "age_median": 74.0,
+     "n": 1784,
+     "age_median": 74,
      "age_ge65": [
-      1242,
-      1612
+      1375,
+      1781
      ],
      "sex": {
-      "Male": 931,
-      "Female": 682
+      "Male": 1023,
+      "Female": 761
      },
      "quality_median": 0.0012,
-     "extra_dx_median": 1
+     "extra_dx_median": 1.0
     },
     "coverage_age_ge65": [
-     1242,
-     1477,
+     1375,
+     1639,
      [
-      0.8214,
-      0.8587
+      0.8203,
+      0.8559
      ]
     ],
     "coverage_age_lt65": [
-     370,
-     419,
+     406,
+     458,
      [
-      0.8487,
-      0.9104
+      0.8541,
+      0.9124
      ]
     ],
     "coverage_female": [
-     682,
-     800,
+     761,
+     894,
      [
-      0.8262,
-      0.8754
+      0.8264,
+      0.8731
      ]
     ],
     "coverage_male": [
-     931,
-     1097,
+     1023,
+     1206,
      [
-      0.8263,
-      0.8687
+      0.8269,
+      0.8674
      ]
     ]
    },
    "OTHER_noSR": {
-    "n": 6490,
-    "rejected": 360,
-    "rejection_rate": 0.0555,
-    "coverage": 0.9445,
+    "n": 7214,
+    "rejected": 402,
+    "rejection_rate": 0.0557,
+    "coverage": 0.9443,
     "rejected_char": {
-     "n": 360,
+     "n": 402,
      "age_median": 62,
      "age_ge65": [
-      170,
-      359
+      191,
+      399
      ],
      "sex": {
-      "Female": 125,
-      "Male": 234,
-      "Unknown": 1
+      "Female": 142,
+      "Male": 258,
+      "Unknown": 2
      },
-     "quality_median": 0.1566,
+     "quality_median": 0.1529,
      "extra_dx_median": 0.0
     },
     "scored_char": {
-     "n": 6130,
-     "age_median": 58.0,
+     "n": 6812,
+     "age_median": 58,
      "age_ge65": [
-      2048,
-      6128
+      2279,
+      6809
      ],
      "sex": {
-      "Male": 3616,
-      "Female": 2514
+      "Male": 4017,
+      "Female": 2794,
+      "Unknown": 1
      },
      "quality_median": 0.0005,
      "extra_dx_median": 0.0
     },
     "coverage_age_ge65": [
-     2048,
-     2218,
+     2279,
+     2470,
      [
       0.9115,
-      0.9337
+      0.9326
      ]
     ],
     "coverage_age_lt65": [
-     4080,
-     4269,
+     4530,
+     4738,
      [
-      0.9491,
-      0.9615
+      0.9499,
+      0.9616
      ]
     ],
     "coverage_female": [
-     2514,
-     2639,
+     2794,
+     2936,
      [
-      0.9439,
-      0.9601
+      0.9433,
+      0.9588
      ]
     ],
     "coverage_male": [
-     3616,
-     3850,
+     4017,
+     4275,
      [
-      0.9312,
-      0.9463
+      0.9321,
+      0.9464
      ]
     ]
    },
    "SR_only": {
-    "n": 1421,
-    "rejected": 42,
-    "rejection_rate": 0.0296,
-    "coverage": 0.9704,
+    "n": 1579,
+    "rejected": 47,
+    "rejection_rate": 0.0298,
+    "coverage": 0.9702,
     "rejected_char": {
-     "n": 42,
-     "age_median": 47.5,
+     "n": 47,
+     "age_median": 47,
      "age_ge65": [
-      8,
-      42
+      9,
+      47
      ],
      "sex": {
-      "Female": 19,
-      "Male": 23
+      "Female": 23,
+      "Male": 24
      },
-     "quality_median": 0.2348,
-     "extra_dx_median": 0.0
-    },
-    "scored_char": {
-     "n": 1379,
-     "age_median": 52,
-     "age_ge65": [
-      275,
-      1379
-     ],
-     "sex": {
-      "Female": 796,
-      "Male": 583
-     },
-     "quality_median": 0.0006,
+     "quality_median": 0.2567,
      "extra_dx_median": 0
     },
+    "scored_char": {
+     "n": 1532,
+     "age_median": 52.0,
+     "age_ge65": [
+      311,
+      1532
+     ],
+     "sex": {
+      "Female": 877,
+      "Male": 655
+     },
+     "quality_median": 0.0006,
+     "extra_dx_median": 0.0
+    },
     "coverage_age_ge65": [
-     275,
-     283,
+     311,
+     320,
      [
-      0.9452,
-      0.9856
+      0.9474,
+      0.9851
      ]
     ],
     "coverage_age_lt65": [
-     1104,
-     1138,
+     1221,
+     1259,
      [
-      0.9585,
-      0.9785
+      0.9588,
+      0.9779
      ]
     ],
     "coverage_female": [
-     796,
-     815,
+     877,
+     900,
      [
-      0.9639,
-      0.985
+      0.9619,
+      0.9829
      ]
     ],
     "coverage_male": [
-     583,
-     606,
+     655,
+     679,
      [
-      0.9437,
-      0.9746
+      0.9479,
+      0.9761
      ]
     ]
    },
    "SR_plus_other": {
-    "n": 597,
-    "rejected": 28,
-    "rejection_rate": 0.0469,
-    "coverage": 0.9531,
+    "n": 649,
+    "rejected": 29,
+    "rejection_rate": 0.0447,
+    "coverage": 0.9553,
     "rejected_char": {
-     "n": 28,
-     "age_median": 73.0,
+     "n": 29,
+     "age_median": 73,
      "age_ge65": [
       18,
-      28
+      29
      ],
      "sex": {
-      "Male": 16,
+      "Male": 17,
       "Female": 12
      },
-     "quality_median": 0.1231,
-     "extra_dx_median": 1.0
-    },
-    "scored_char": {
-     "n": 569,
-     "age_median": 62,
-     "age_ge65": [
-      254,
-      569
-     ],
-     "sex": {
-      "Female": 301,
-      "Male": 268
-     },
-     "quality_median": 0.0006,
+     "quality_median": 0.1265,
      "extra_dx_median": 1
     },
+    "scored_char": {
+     "n": 620,
+     "age_median": 61.0,
+     "age_ge65": [
+      274,
+      620
+     ],
+     "sex": {
+      "Female": 330,
+      "Male": 290
+     },
+     "quality_median": 0.0006,
+     "extra_dx_median": 1.0
+    },
     "coverage_age_ge65": [
-     254,
-     272,
+     274,
+     292,
      [
-      0.8978,
-      0.9577
+      0.9047,
+      0.9607
      ]
     ],
     "coverage_age_lt65": [
-     315,
-     325,
+     346,
+     357,
      [
-      0.9443,
-      0.9832
+      0.9457,
+      0.9827
      ]
     ],
     "coverage_female": [
-     301,
-     313,
+     330,
+     342,
      [
-      0.9342,
-      0.9779
+      0.9397,
+      0.9798
      ]
     ],
     "coverage_male": [
-     268,
-     284,
+     290,
+     307,
      [
-      0.9105,
-      0.965
+      0.9131,
+      0.9651
      ]
     ]
    }

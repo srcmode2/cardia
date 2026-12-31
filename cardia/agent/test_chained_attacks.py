@@ -210,3 +210,183 @@ def test_backup_ack_and_forged_rows_do_not_prove_sequence():
     seq = human_response.sequence_status(tid)
     assert seq["proven"] is False
     assert "ack_by_assignee_delivered_to" in seq["missing_steps"]
+
+
+# --- Round 4 chained attacks -------------------------------------
+# Receipt replay, roster-shift escalation, gate key aliasing,
+# pilot+development auth, gate-NO-GO dispatch, stale-snapshot
+# dispatch, consent-withdrawal mid-send, backup deletion remnants.
+# Provider is a TEST DOUBLE ONLY; real AFib trace throughout.
+
+def _high_task(tenant, phone, seen):
+    pid = _patient(tenant, phone)
+    r = clinical.ingest_with_safety(pid, AFIB, 300,
+                                    lead_config="lead_i",
+                                    tenant_id=tenant)
+    assert r["band"] == "high"
+    tid = [t for t in core.queue(tenant_id=tenant)
+           if t["kind"] == "clinician_confirm"
+           and t["id"] not in seen][0]["id"]
+    seen.add(tid)
+    return pid, tid
+
+def test_receipt_replay_across_notifications_refused():
+    human_response.add_clinician("Dr First", "+254711111111",
+                                 escalation_order=1,
+                                 tenant_id="clinic-a")
+    seen, nids = set(), []
+    for i in range(2):
+        _, tid = _high_task("clinic-a", f"+25470000011{i}", seen)
+        nids.append(human_response.start_alert(tid)["notification_id"])
+    p = ProviderDouble(); notify.register_provider("sms", p)
+    try:
+        notify.dispatch_outbox("clinic-a")
+    finally:
+        notify._PROVIDERS.pop("sms", None)
+    human_response.record_delivery_receipt(nids[0], "rcpt-x",
+                                           "delivered")
+    with pytest.raises(core.InputError):
+        human_response.record_delivery_receipt(nids[1], "rcpt-x",
+                                               "delivered")
+    c = core.db()
+    state = c.execute("SELECT state FROM notifications WHERE id=?",
+                      (nids[1],)).fetchone()[0]
+    assert state == "sent"  # not proven delivered by replay
+
+def test_roster_deactivation_escalates_to_backup_not_third():
+    for name, phone, order in (("Dr First", "+254711111111", 1),
+                               ("Dr Backup", "+254722222222", 2),
+                               ("Dr Third", "+254733333333", 3)):
+        human_response.add_clinician(name, phone,
+                                     escalation_order=order,
+                                     tenant_id="clinic-a")
+    _, tid = _high_task("clinic-a", "+254700000121", set())
+    human_response.start_alert(tid)
+    c = core.db()
+    c.execute("UPDATE clinician_roster SET active=0 "
+              "WHERE name='Dr First'"); c.commit()
+    # Before deadline: assignee gone -> escalate now, to the named
+    # backup (index-shift previously skipped to Dr Third).
+    out = human_response.monitor_ack_deadlines(tenant_id="clinic-a")
+    esc = [e for e in out["escalated"] if e["task_id"] == tid]
+    assert esc and esc[0]["assigned_to"] == "Dr Backup"
+    assert esc[0]["reason"] == "assignee_not_on_active_roster"
+
+def test_gate_one_key_under_alias_names_no_go(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "tpg", "agent/test_pilot_gate.py")
+    tpg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tpg)
+    from agent import pilot_gate
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import \
+        Ed25519PrivateKey
+    key = Ed25519PrivateKey.generate()
+    env, *_ = tpg._build(tmp_path, keys=[key] * 7)  # 7 alias names
+    out = pilot_gate.evaluate(core.MODEL_VERSION,
+                              core.PROTOCOL_VERSION, env=env,
+                              today=tpg.TODAY)
+    assert out["verdict"] == "NO-GO"
+    assert any("distinct approver key" in r for r in out["reasons"])
+
+def test_pilot_mode_under_development_config_refused(monkeypatch):
+    from agent import api
+    monkeypatch.setenv("CARDIA_ENV", "development")
+    monkeypatch.setenv("CARDIA_PILOT_MODE", "1")
+    with pytest.raises(RuntimeError):
+        api._check_startup_config(keys={})
+
+def test_pilot_gate_no_go_holds_patient_dispatch_not_alerts(
+        monkeypatch):
+    human_response.add_clinician("Dr First", "+254711111111",
+                                 escalation_order=1,
+                                 tenant_id="clinic-a")
+    pid, tid = _high_task("clinic-a", "+254700000131", set())
+    human_response.start_alert(tid)
+    clinical.queue_notification(pid, "result_ready", "sms",
+                                tenant_id="clinic-a", clinic="A",
+                                ref="R4")
+    monkeypatch.setenv("CARDIA_PILOT_MODE", "1")
+    monkeypatch.delenv("CARDIA_PILOT_GATE_FILE", raising=False)
+    monkeypatch.delenv("CARDIA_PILOT_GATE_TRUST_FILE", raising=False)
+    p = ProviderDouble(); notify.register_provider("sms", p)
+    try:
+        out = notify.dispatch_outbox("clinic-a")
+    finally:
+        notify._PROVIDERS.pop("sms", None)
+    # Clinician safety alert dispatched; patient outreach held.
+    assert len(p.calls) == 1
+    assert "high-priority" in p.calls[0][2]
+    assert any(s["reason"] == "pilot_gate_no_go"
+               for s in out["skipped_no_provider"])
+
+def test_dispatch_rereads_roster_after_claim():
+    human_response.add_clinician("Dr First", "+254711111111",
+                                 escalation_order=1,
+                                 tenant_id="clinic-a")
+    seen = set()
+    for i in range(2):
+        _, tid = _high_task("clinic-a", f"+25470000014{i}", seen)
+        human_response.start_alert(tid)
+    class MutatingProvider:
+        def __init__(self): self.calls = []
+        def send(self, channel, destination, body):
+            self.calls.append((channel, destination, body))
+            if len(self.calls) == 1:
+                c = core.db()
+                c.execute("UPDATE clinician_roster SET active=0 "
+                          "WHERE name='Dr First'"); c.commit()
+            return f"test-double-{len(self.calls)}"
+    p = MutatingProvider(); notify.register_provider("sms", p)
+    try:
+        out = notify.dispatch_outbox("clinic-a")
+    finally:
+        notify._PROVIDERS.pop("sms", None)
+    assert len(p.calls) == 1  # second alert never sent to stale roster
+    assert any(s["reason"] == "recipient_not_on_active_roster"
+               for s in out["skipped_no_provider"])
+
+def test_consent_withdrawn_mid_send_recorded_not_plain_sent():
+    pid = _patient("clinic-a", "+254700000151")
+    nid = clinical.queue_notification(
+        pid, "result_ready", "sms", tenant_id="clinic-a",
+        clinic="A", ref="R5")["notification_id"]
+    class WithdrawingProvider:
+        def send(self, channel, destination, body):
+            clinical.set_consent(pid, "withdrawn", "v2", "worker1")
+            return "test-double-mid"
+    notify.register_provider("sms", WithdrawingProvider())
+    try:
+        out = notify.dispatch_outbox("clinic-a")
+    finally:
+        notify._PROVIDERS.pop("sms", None)
+    assert out["sent"][0]["state_changed_during_dispatch"] is True
+    c = core.db()
+    row = c.execute("SELECT state, provider_message_id FROM "
+                    "notifications WHERE id=?", (nid,)).fetchone()
+    assert row["state"] == "cancelled_consent"  # terminal preserved
+    assert row["provider_message_id"] == "test-double-mid"
+
+def test_backup_deleted_patient_remnants_not_restorable(tmp_path):
+    import json, sqlite3
+    pid = _patient("default", "+254700000161")
+    r = clinical.ingest_with_safety(pid, AFIB, 300,
+                                    lead_config="lead_i")
+    assert r["band"] == "high"
+    clinical.delete_patient_data(pid, "admin1")
+    dest = str(tmp_path / "bk.db")
+    backup.backup(dest)
+    assert backup.verify_restore(dest)["restorable"] is True
+    c = sqlite3.connect(dest)
+    c.execute("INSERT INTO notifications(id,patient_id,tenant_id,"
+              "channel,template,body,state,created,updated) VALUES("
+              "'remnant1',?,'default','sms','result_ready','body',"
+              "'delivered',0,0)", (pid,))
+    c.execute("INSERT INTO jobs(id,kind,payload,state,attempts,"
+              "max_attempts,created,updated) VALUES('remnant2',"
+              "'ingest',?,'pending',0,3,0,0)",
+              (json.dumps({"patient_id": pid, "samples": [1]}),))
+    c.commit(); c.close()
+    out = backup.verify_restore(dest)
+    assert out["restorable"] is False
+    assert out["content_mismatches"] >= 2

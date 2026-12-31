@@ -1,0 +1,5532 @@
+{
+ "dataset": "PhysioNet ecg-arrhythmia 1.0.0 (Chapman-Shaoxing+Ningbo)",
+ "sampling": "every 151th .hea from offset 35 in SHA256SUMS order",
+ "universe_records": 45152,
+ "sample_n": 299,
+ "hash_mismatches": 0,
+ "lead": "I",
+ "fs": 500,
+ "duration_s": 10,
+ "model_version": "cardia-v2-onnx-3583d4962b34",
+ "thresholds_locked": {
+  "quality_reject_t": 0.05,
+  "afib_borderline_t": 0.05,
+  "afib_high_t": 0.15
+ },
+ "summary": {
+  "AFIB": {
+   "n": 13,
+   "bands": {
+    "unreadable": 2,
+    "high": 10,
+    "borderline": 1
+   },
+   "coverage": 0.8462,
+   "high_rate_scored": 0.9091
+  },
+  "AFLUTTER": {
+   "n": 51,
+   "bands": {
+    "high": 33,
+    "unreadable": 10,
+    "low": 6,
+    "borderline": 2
+   },
+   "coverage": 0.8039,
+   "high_rate_scored": 0.8049
+  },
+  "OTHER_noSR": {
+   "n": 184,
+   "bands": {
+    "low": 161,
+    "high": 6,
+    "unreadable": 9,
+    "borderline": 8
+   },
+   "coverage": 0.9511,
+   "high_rate_scored": 0.0343
+  },
+  "SR_only": {
+   "n": 37,
+   "bands": {
+    "low": 36,
+    "borderline": 1
+   },
+   "coverage": 1.0,
+   "high_rate_scored": 0.0
+  },
+  "SR_plus_other": {
+   "n": 14,
+   "bands": {
+    "low": 11,
+    "borderline": 2,
+    "high": 1
+   },
+   "coverage": 1.0,
+   "high_rate_scored": 0.0714
+  }
+ },
+ "metrics": {
+  "auc_afib_vs_sr_only_scored": 1.0,
+  "sensitivity_high_afib": [
+   10,
+   11,
+   [
+    0.6226,
+    0.9838
+   ]
+  ],
+  "specificity_not_high_sr_only": [
+   37,
+   37,
+   [
+    0.9059,
+    1.0
+   ]
+  ],
+  "afib_missed_low": 0
+ },
+ "subgroups": {
+  "age_ge65": {
+   "AFIB": {
+    "n_scored": 8,
+    "high": 7
+   },
+   "SR_only": {
+    "n_scored": 6,
+    "high": 0
+   }
+  },
+  "age_lt65": {
+   "AFIB": {
+    "n_scored": 3,
+    "high": 3
+   },
+   "SR_only": {
+    "n_scored": 31,
+    "high": 0
+   }
+  },
+  "female": {
+   "AFIB": {
+    "n_scored": 5,
+    "high": 5
+   },
+   "SR_only": {
+    "n_scored": 22,
+    "high": 0
+   }
+  },
+  "male": {
+   "AFIB": {
+    "n_scored": 6,
+    "high": 5
+   },
+   "SR_only": {
+    "n_scored": 15,
+    "high": 0
+   }
+  }
+ },
+ "rows": [
+  {
+   "record": "JS00039",
+   "path": "WFDBRecords/01/010/JS00039.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 60,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00012767314910888672,
+   "quality_score": 0.0011523962020874023,
+   "hr": 56.3
+  },
+  {
+   "record": "JS00194",
+   "path": "WFDBRecords/01/011/JS00194.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 51,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00019949674606323242,
+   "quality_score": 0.00016486644744873047,
+   "hr": 56.7
+  },
+  {
+   "record": "JS00348",
+   "path": "WFDBRecords/01/013/JS00348.hea",
+   "dx": [
+    "427084000",
+    "428750005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 66,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00010919570922851562,
+   "quality_score": 0.00014281272888183594,
+   "hr": 108.3
+  },
+  {
+   "record": "JS00506",
+   "path": "WFDBRecords/01/014/JS00506.hea",
+   "dx": [
+    "426783006",
+    "428750005"
+   ],
+   "group": "SR_plus_other",
+   "age": 59,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00044983625411987305,
+   "quality_score": 0.0003057718276977539,
+   "hr": 87.6
+  },
+  {
+   "record": "JS00668",
+   "path": "WFDBRecords/01/016/JS00668.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 71,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.000584721565246582,
+   "quality_score": 0.0033287405967712402,
+   "hr": 58.7
+  },
+  {
+   "record": "JS00828",
+   "path": "WFDBRecords/01/017/JS00828.hea",
+   "dx": [
+    "426177001",
+    "59118001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 83,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0001537799835205078,
+   "quality_score": 0.0004393458366394043,
+   "hr": 52.1
+  },
+  {
+   "record": "JS00990",
+   "path": "WFDBRecords/01/019/JS00990.hea",
+   "dx": [
+    "427084000",
+    "164934002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 74,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00011289119720458984,
+   "quality_score": 0.00022989511489868164,
+   "hr": 103.8
+  },
+  {
+   "record": "JS01148",
+   "path": "WFDBRecords/02/020/JS01148.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 51,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.002812802791595459,
+   "quality_score": 0.0006719827651977539,
+   "hr": 55.4
+  },
+  {
+   "record": "JS01305",
+   "path": "WFDBRecords/02/022/JS01305.hea",
+   "dx": [
+    "164889003",
+    "55827005",
+    "17338001"
+   ],
+   "group": "AFIB",
+   "age": 72,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.07683604955673218,
+   "hr": null
+  },
+  {
+   "record": "JS01457",
+   "path": "WFDBRecords/02/023/JS01457.hea",
+   "dx": [
+    "164889003"
+   ],
+   "group": "AFIB",
+   "age": 45,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.4070779085159302,
+   "quality_score": 0.0021143555641174316,
+   "hr": 60.4
+  },
+  {
+   "record": "JS01612",
+   "path": "WFDBRecords/02/025/JS01612.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 25,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0007211565971374512,
+   "quality_score": 0.000796973705291748,
+   "hr": 54.9
+  },
+  {
+   "record": "JS01770",
+   "path": "WFDBRecords/02/026/JS01770.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 54,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0001849532127380371,
+   "quality_score": 0.00035500526428222656,
+   "hr": 82.2
+  },
+  {
+   "record": "JS01925",
+   "path": "WFDBRecords/02/028/JS01925.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 52,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0022314786911010742,
+   "quality_score": 0.0012597441673278809,
+   "hr": 57.7
+  },
+  {
+   "record": "JS02079",
+   "path": "WFDBRecords/02/029/JS02079.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 52,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.000547945499420166,
+   "quality_score": 0.0003396272659301758,
+   "hr": 56.4
+  },
+  {
+   "record": "JS02238",
+   "path": "WFDBRecords/03/031/JS02238.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 64,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 9.655952453613281e-05,
+   "quality_score": 0.00041478872299194336,
+   "hr": 48.3
+  },
+  {
+   "record": "JS02398",
+   "path": "WFDBRecords/03/033/JS02398.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 46,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.004256546497344971,
+   "quality_score": 0.00013172626495361328,
+   "hr": 58.2
+  },
+  {
+   "record": "JS02559",
+   "path": "WFDBRecords/03/034/JS02559.hea",
+   "dx": [
+    "164889003",
+    "251199005"
+   ],
+   "group": "AFIB",
+   "age": 81,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.1260385513305664,
+   "quality_score": 0.012617170810699463,
+   "hr": 84.0
+  },
+  {
+   "record": "JS02719",
+   "path": "WFDBRecords/03/036/JS02719.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 23,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0001531839370727539,
+   "quality_score": 0.004472672939300537,
+   "hr": 94.9
+  },
+  {
+   "record": "JS02876",
+   "path": "WFDBRecords/03/037/JS02876.hea",
+   "dx": [
+    "426177001",
+    "17338001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 64,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.012546718120574951,
+   "quality_score": 0.00013709068298339844,
+   "hr": 55.8
+  },
+  {
+   "record": "JS03035",
+   "path": "WFDBRecords/03/039/JS03035.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 65,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 6.246566772460938e-05,
+   "quality_score": 0.003049015998840332,
+   "hr": 58.8
+  },
+  {
+   "record": "JS03197",
+   "path": "WFDBRecords/04/040/JS03197.hea",
+   "dx": [
+    "427084000",
+    "47665007",
+    "428750005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 74,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0038646459579467773,
+   "quality_score": 0.00010263919830322266,
+   "hr": 156.2
+  },
+  {
+   "record": "JS03355",
+   "path": "WFDBRecords/04/042/JS03355.hea",
+   "dx": [
+    "426177001",
+    "164934002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 62,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0001424551010131836,
+   "quality_score": 0.0007824897766113281,
+   "hr": 49.5
+  },
+  {
+   "record": "JS03513",
+   "path": "WFDBRecords/04/043/JS03513.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 58,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0002326369285583496,
+   "quality_score": 0.000529944896697998,
+   "hr": 56.5
+  },
+  {
+   "record": "JS03674",
+   "path": "WFDBRecords/04/045/JS03674.hea",
+   "dx": [
+    "164889003",
+    "55827005",
+    "429622005",
+    "428750005",
+    "164934002"
+   ],
+   "group": "AFIB",
+   "age": 71,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.4009830355644226,
+   "quality_score": 0.0017317533493041992,
+   "hr": 98.8
+  },
+  {
+   "record": "JS03829",
+   "path": "WFDBRecords/04/046/JS03829.hea",
+   "dx": [
+    "426177001",
+    "164934002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 70,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00012981891632080078,
+   "quality_score": 4.9591064453125e-05,
+   "hr": 57.4
+  },
+  {
+   "record": "JS03988",
+   "path": "WFDBRecords/04/048/JS03988.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 64,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00033593177795410156,
+   "quality_score": 0.00018447637557983398,
+   "hr": 57.9
+  },
+  {
+   "record": "JS04145",
+   "path": "WFDBRecords/04/049/JS04145.hea",
+   "dx": [
+    "164889003",
+    "164934002"
+   ],
+   "group": "AFIB",
+   "age": 82,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.3300934433937073,
+   "quality_score": 0.0012962818145751953,
+   "hr": 81.1
+  },
+  {
+   "record": "JS04303",
+   "path": "WFDBRecords/05/051/JS04303.hea",
+   "dx": [
+    "164889003",
+    "39732003",
+    "698252002",
+    "55827005"
+   ],
+   "group": "AFIB",
+   "age": 80,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.20277172327041626,
+   "quality_score": 0.00011622905731201172,
+   "hr": 100.0
+  },
+  {
+   "record": "JS04461",
+   "path": "WFDBRecords/05/052/JS04461.hea",
+   "dx": [
+    "426177001",
+    "59118001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 49,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00016248226165771484,
+   "quality_score": 0.0008943676948547363,
+   "hr": 56.4
+  },
+  {
+   "record": "JS04623",
+   "path": "WFDBRecords/05/054/JS04623.hea",
+   "dx": [
+    "164890007",
+    "233917008",
+    "251199005"
+   ],
+   "group": "AFLUTTER",
+   "age": 74,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.5826059579849243,
+   "quality_score": 0.0044220685958862305,
+   "hr": 104.2
+  },
+  {
+   "record": "JS04777",
+   "path": "WFDBRecords/05/055/JS04777.hea",
+   "dx": [
+    "164889003",
+    "164917005",
+    "429622005",
+    "428750005",
+    "164931005",
+    "164934002"
+   ],
+   "group": "AFIB",
+   "age": 71,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.9714458584785461,
+   "quality_score": 0.023780643939971924,
+   "hr": 121.2
+  },
+  {
+   "record": "JS04934",
+   "path": "WFDBRecords/05/057/JS04934.hea",
+   "dx": [
+    "426177001",
+    "164917005",
+    "164934002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 53,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00034749507904052734,
+   "quality_score": 0.001361072063446045,
+   "hr": 52.4
+  },
+  {
+   "record": "JS05092",
+   "path": "WFDBRecords/05/058/JS05092.hea",
+   "dx": [
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 84,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.002061307430267334,
+   "quality_score": 0.002665281295776367,
+   "hr": 110.3
+  },
+  {
+   "record": "JS05247",
+   "path": "WFDBRecords/06/060/JS05247.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 27,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00032579898834228516,
+   "quality_score": 0.00021189451217651367,
+   "hr": 80.2
+  },
+  {
+   "record": "JS05404",
+   "path": "WFDBRecords/06/061/JS05404.hea",
+   "dx": [
+    "164889003",
+    "164942001",
+    "164934002"
+   ],
+   "group": "AFIB",
+   "age": 67,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.057888567447662354,
+   "hr": null
+  },
+  {
+   "record": "JS05564",
+   "path": "WFDBRecords/06/063/JS05564.hea",
+   "dx": [
+    "164889003",
+    "39732003",
+    "698252002"
+   ],
+   "group": "AFIB",
+   "age": 63,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.7895065546035767,
+   "quality_score": 0.0007795095443725586,
+   "hr": 90.4
+  },
+  {
+   "record": "JS05717",
+   "path": "WFDBRecords/06/064/JS05717.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 53,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.002326667308807373,
+   "quality_score": 0.00011038780212402344,
+   "hr": 60.6
+  },
+  {
+   "record": "JS05871",
+   "path": "WFDBRecords/06/066/JS05871.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 70,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.006263256072998047,
+   "quality_score": 0.0006989240646362305,
+   "hr": 44.3
+  },
+  {
+   "record": "JS06025",
+   "path": "WFDBRecords/06/067/JS06025.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 61,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 8.356571197509766e-05,
+   "quality_score": 1.8715858459472656e-05,
+   "hr": 78.9
+  },
+  {
+   "record": "JS06187",
+   "path": "WFDBRecords/06/069/JS06187.hea",
+   "dx": [
+    "427084000",
+    "428750005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 55,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00040727853775024414,
+   "quality_score": 0.0011029243469238281,
+   "hr": 104.5
+  },
+  {
+   "record": "JS06345",
+   "path": "WFDBRecords/07/070/JS06345.hea",
+   "dx": [
+    "427084000",
+    "284470004"
+   ],
+   "group": "OTHER_noSR",
+   "age": 83,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.23857760429382324,
+   "quality_score": 0.004645228385925293,
+   "hr": 113.9
+  },
+  {
+   "record": "JS06502",
+   "path": "WFDBRecords/07/072/JS06502.hea",
+   "dx": [
+    "426177001",
+    "698252002",
+    "164934002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 47,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.000287473201751709,
+   "quality_score": 0.00027817487716674805,
+   "hr": 50.8
+  },
+  {
+   "record": "JS06659",
+   "path": "WFDBRecords/07/073/JS06659.hea",
+   "dx": [
+    "426177001",
+    "55827005",
+    "111975006",
+    "429622005",
+    "428750005",
+    "59931005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 69,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 8.177757263183594e-05,
+   "quality_score": 0.0006375908851623535,
+   "hr": 57.7
+  },
+  {
+   "record": "JS06815",
+   "path": "WFDBRecords/07/075/JS06815.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 73,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 3.5762786865234375e-05,
+   "quality_score": 0.0001965165138244629,
+   "hr": 56.4
+  },
+  {
+   "record": "JS06971",
+   "path": "WFDBRecords/07/076/JS06971.hea",
+   "dx": [
+    "426177001",
+    "164934002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 44,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00016355514526367188,
+   "quality_score": 0.00047898292541503906,
+   "hr": 58.3
+  },
+  {
+   "record": "JS07130",
+   "path": "WFDBRecords/07/078/JS07130.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 49,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0004668235778808594,
+   "quality_score": 0.00039321184158325195,
+   "hr": 58.4
+  },
+  {
+   "record": "JS07289",
+   "path": "WFDBRecords/07/079/JS07289.hea",
+   "dx": [
+    "164889003",
+    "55827005",
+    "429622005",
+    "428750005",
+    "164934002"
+   ],
+   "group": "AFIB",
+   "age": 76,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.9426167011260986,
+   "quality_score": 0.00011420249938964844,
+   "hr": 86.0
+  },
+  {
+   "record": "JS07441",
+   "path": "WFDBRecords/08/081/JS07441.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 76,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.004095971584320068,
+   "quality_score": 7.152557373046875e-05,
+   "hr": 47.8
+  },
+  {
+   "record": "JS07598",
+   "path": "WFDBRecords/08/082/JS07598.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 66,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0005237460136413574,
+   "quality_score": 0.009718775749206543,
+   "hr": 47.4
+  },
+  {
+   "record": "JS07757",
+   "path": "WFDBRecords/08/084/JS07757.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 43,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0027971267700195312,
+   "quality_score": 0.002026855945587158,
+   "hr": 59.5
+  },
+  {
+   "record": "JS07918",
+   "path": "WFDBRecords/08/085/JS07918.hea",
+   "dx": [
+    "164889003",
+    "428750005"
+   ],
+   "group": "AFIB",
+   "age": 48,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.6193175911903381,
+   "quality_score": 0.023182034492492676,
+   "hr": 70.3
+  },
+  {
+   "record": "JS08075",
+   "path": "WFDBRecords/08/087/JS08075.hea",
+   "dx": [
+    "426177001",
+    "55827005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 49,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 5.507469177246094e-05,
+   "quality_score": 0.0008966326713562012,
+   "hr": 58.5
+  },
+  {
+   "record": "JS08230",
+   "path": "WFDBRecords/08/088/JS08230.hea",
+   "dx": [
+    "426177001",
+    "698252002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 51,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0003883242607116699,
+   "quality_score": 7.581710815429688e-05,
+   "hr": 51.2
+  },
+  {
+   "record": "JS08382",
+   "path": "WFDBRecords/09/090/JS08382.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 46,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0002205967903137207,
+   "quality_score": 0.0006257891654968262,
+   "hr": 73.2
+  },
+  {
+   "record": "JS08541",
+   "path": "WFDBRecords/09/091/JS08541.hea",
+   "dx": [
+    "426177001",
+    "55827005",
+    "17338001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 68,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.048927366733551025,
+   "quality_score": 0.0007655620574951172,
+   "hr": 55.2
+  },
+  {
+   "record": "JS08697",
+   "path": "WFDBRecords/09/093/JS08697.hea",
+   "dx": [
+    "426177001",
+    "39732003",
+    "55827005",
+    "59118001",
+    "164934002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 72,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00020498037338256836,
+   "quality_score": 9.834766387939453e-05,
+   "hr": 58.9
+  },
+  {
+   "record": "JS08851",
+   "path": "WFDBRecords/09/094/JS08851.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 54,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.002202153205871582,
+   "quality_score": 0.0036576390266418457,
+   "hr": 52.3
+  },
+  {
+   "record": "JS09005",
+   "path": "WFDBRecords/09/096/JS09005.hea",
+   "dx": [
+    "164889003"
+   ],
+   "group": "AFIB",
+   "age": 79,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.5785139203071594,
+   "quality_score": 0.0003376007080078125,
+   "hr": 50.7
+  },
+  {
+   "record": "JS09160",
+   "path": "WFDBRecords/09/097/JS09160.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 46,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.005260169506072998,
+   "quality_score": 0.00017529726028442383,
+   "hr": 57.7
+  },
+  {
+   "record": "JS09316",
+   "path": "WFDBRecords/09/099/JS09316.hea",
+   "dx": [
+    "426177001",
+    "164931005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 38,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0003654956817626953,
+   "quality_score": 8.45193862915039e-05,
+   "hr": 53.8
+  },
+  {
+   "record": "JS09474",
+   "path": "WFDBRecords/10/100/JS09474.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 54,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0017247200012207031,
+   "quality_score": 0.0003694295883178711,
+   "hr": 65.5
+  },
+  {
+   "record": "JS09631",
+   "path": "WFDBRecords/10/102/JS09631.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 56,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 9.59634780883789e-05,
+   "quality_score": 0.003090798854827881,
+   "hr": 59.1
+  },
+  {
+   "record": "JS09790",
+   "path": "WFDBRecords/10/103/JS09790.hea",
+   "dx": [
+    "164889003",
+    "164934002"
+   ],
+   "group": "AFIB",
+   "age": 84,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.43847817182540894,
+   "quality_score": 0.00029212236404418945,
+   "hr": 74.6
+  },
+  {
+   "record": "JS09948",
+   "path": "WFDBRecords/10/105/JS09948.hea",
+   "dx": [
+    "713422000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 17,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.001102447509765625,
+   "quality_score": 0.0001302957534790039,
+   "hr": 87.3
+  },
+  {
+   "record": "JS10099",
+   "path": "WFDBRecords/10/106/JS10099.hea",
+   "dx": [
+    "251166008",
+    "428750005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 65,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00924694538116455,
+   "quality_score": 0.0005166530609130859,
+   "hr": 102.7
+  },
+  {
+   "record": "JS10250",
+   "path": "WFDBRecords/10/108/JS10250.hea",
+   "dx": [
+    "713422000",
+    "284470004",
+    "426995002",
+    "429622005",
+    "428750005",
+    "164934002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 85,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.9114493727684021,
+   "quality_score": 0.0002689957618713379,
+   "hr": 118.6
+  },
+  {
+   "record": "JS10401",
+   "path": "WFDBRecords/11/110/JS10401.hea",
+   "dx": [
+    "426761007"
+   ],
+   "group": "OTHER_noSR",
+   "age": 50,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.009654223918914795,
+   "hr": null
+  },
+  {
+   "record": "JS10552",
+   "path": "WFDBRecords/11/111/JS10552.hea",
+   "dx": [
+    "426761007"
+   ],
+   "group": "OTHER_noSR",
+   "age": 17,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.018818438053131104,
+   "quality_score": 0.00021189451217651367,
+   "hr": 68.5
+  },
+  {
+   "record": "JS10703",
+   "path": "WFDBRecords/11/113/JS10703.hea",
+   "dx": [
+    "55930002",
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 68,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.25998401641845703,
+   "quality_score": 0.00023347139358520508,
+   "hr": 96.2
+  },
+  {
+   "record": "JS10854",
+   "path": "WFDBRecords/11/114/JS10854.hea",
+   "dx": [
+    "426783006",
+    "164934002",
+    "429622005",
+    "427172004"
+   ],
+   "group": "SR_plus_other",
+   "age": 70,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.10641604661941528,
+   "quality_score": 0.005192101001739502,
+   "hr": 76.9
+  },
+  {
+   "record": "JS11005",
+   "path": "WFDBRecords/11/116/JS11005.hea",
+   "dx": [
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 5,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.2711760401725769,
+   "quality_score": 0.0015399456024169922,
+   "hr": 74.8
+  },
+  {
+   "record": "JS11156",
+   "path": "WFDBRecords/11/117/JS11156.hea",
+   "dx": [
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 9,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0004812479019165039,
+   "quality_score": 0.010494768619537354,
+   "hr": 120.0
+  },
+  {
+   "record": "JS11307",
+   "path": "WFDBRecords/11/119/JS11307.hea",
+   "dx": [
+    "427084000",
+    "55827005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 23,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.15185093879699707,
+   "hr": null
+  },
+  {
+   "record": "JS11458",
+   "path": "WFDBRecords/12/120/JS11458.hea",
+   "dx": [
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 20,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.34626221656799316,
+   "quality_score": 0.033038437366485596,
+   "hr": 65.5
+  },
+  {
+   "record": "JS11609",
+   "path": "WFDBRecords/12/122/JS11609.hea",
+   "dx": [
+    "284470004",
+    "270492004",
+    "164934002",
+    "426783006"
+   ],
+   "group": "SR_plus_other",
+   "age": 0,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.7903125286102295,
+   "quality_score": 0.00144118070602417,
+   "hr": 75.4
+  },
+  {
+   "record": "JS11760",
+   "path": "WFDBRecords/12/123/JS11760.hea",
+   "dx": [
+    "426177001",
+    "270492004",
+    "39732003",
+    "59931005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 67,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 7.855892181396484e-05,
+   "quality_score": 0.0001245737075805664,
+   "hr": 51.9
+  },
+  {
+   "record": "JS11911",
+   "path": "WFDBRecords/12/125/JS11911.hea",
+   "dx": [
+    "426177001",
+    "270492004",
+    "55827005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 76,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0002257227897644043,
+   "quality_score": 0.0014684200286865234,
+   "hr": 55.1
+  },
+  {
+   "record": "JS12062",
+   "path": "WFDBRecords/12/126/JS12062.hea",
+   "dx": [
+    "426177001",
+    "270492004"
+   ],
+   "group": "OTHER_noSR",
+   "age": 72,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00014066696166992188,
+   "quality_score": 0.0014591217041015625,
+   "hr": 56.9
+  },
+  {
+   "record": "JS12213",
+   "path": "WFDBRecords/12/128/JS12213.hea",
+   "dx": [
+    "426177001",
+    "270492004"
+   ],
+   "group": "OTHER_noSR",
+   "age": 67,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.004702508449554443,
+   "quality_score": 0.0005172491073608398,
+   "hr": 46.2
+  },
+  {
+   "record": "JS12364",
+   "path": "WFDBRecords/12/129/JS12364.hea",
+   "dx": [
+    "270492004",
+    "164934002",
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 79,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0021278858184814453,
+   "quality_score": 0.0001437664031982422,
+   "hr": 128.8
+  },
+  {
+   "record": "JS12515",
+   "path": "WFDBRecords/13/131/JS12515.hea",
+   "dx": [
+    "426783006",
+    "27885002",
+    "10370003"
+   ],
+   "group": "SR_plus_other",
+   "age": 58,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0004905462265014648,
+   "quality_score": 0.003059983253479004,
+   "hr": 69.9
+  },
+  {
+   "record": "JS12666",
+   "path": "WFDBRecords/13/132/JS12666.hea",
+   "dx": [
+    "698252002",
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 18,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.8237075209617615,
+   "quality_score": 0.0001347064971923828,
+   "hr": 103.8
+  },
+  {
+   "record": "JS12817",
+   "path": "WFDBRecords/13/134/JS12817.hea",
+   "dx": [
+    "164930006",
+    "59931005",
+    "164917005",
+    "698252002",
+    "164934002",
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 86,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.8288613557815552,
+   "quality_score": 0.00218808650970459,
+   "hr": 87.2
+  },
+  {
+   "record": "JS12968",
+   "path": "WFDBRecords/13/135/JS12968.hea",
+   "dx": [
+    "698252002",
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 85,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.19378530979156494,
+   "hr": null
+  },
+  {
+   "record": "JS13119",
+   "path": "WFDBRecords/13/137/JS13119.hea",
+   "dx": [
+    "164890007",
+    "39732003",
+    "733534002"
+   ],
+   "group": "AFLUTTER",
+   "age": 80,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.7844113111495972,
+   "quality_score": 0.0004916191101074219,
+   "hr": 69.1
+  },
+  {
+   "record": "JS13270",
+   "path": "WFDBRecords/13/138/JS13270.hea",
+   "dx": [
+    "59931005",
+    "164934002",
+    "713427006",
+    "164890007",
+    "427172004"
+   ],
+   "group": "AFLUTTER",
+   "age": 76,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.025973975658416748,
+   "quality_score": 0.0013143420219421387,
+   "hr": 51.3
+  },
+  {
+   "record": "JS13421",
+   "path": "WFDBRecords/14/140/JS13421.hea",
+   "dx": [
+    "55827005",
+    "164917005",
+    "164934002",
+    "164890007",
+    "713427006"
+   ],
+   "group": "AFLUTTER",
+   "age": 58,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.9389649629592896,
+   "quality_score": 0.0001646280288696289,
+   "hr": 98.7
+  },
+  {
+   "record": "JS13572",
+   "path": "WFDBRecords/14/141/JS13572.hea",
+   "dx": [
+    "164934002",
+    "164890007",
+    "713426002",
+    "39732003"
+   ],
+   "group": "AFLUTTER",
+   "age": 69,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.29705750942230225,
+   "quality_score": 0.02083563804626465,
+   "hr": 68.3
+  },
+  {
+   "record": "JS13723",
+   "path": "WFDBRecords/14/143/JS13723.hea",
+   "dx": [
+    "164890007",
+    "6374002",
+    "55827005"
+   ],
+   "group": "AFLUTTER",
+   "age": 52,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.08811062574386597,
+   "hr": null
+  },
+  {
+   "record": "JS13874",
+   "path": "WFDBRecords/14/144/JS13874.hea",
+   "dx": [
+    "164890007",
+    "39732003"
+   ],
+   "group": "AFLUTTER",
+   "age": 66,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.15764206647872925,
+   "quality_score": 0.007083535194396973,
+   "hr": 70.4
+  },
+  {
+   "record": "JS14025",
+   "path": "WFDBRecords/14/146/JS14025.hea",
+   "dx": [
+    "164890007",
+    "55930002",
+    "111975006",
+    "427172004"
+   ],
+   "group": "AFLUTTER",
+   "age": 68,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.4202301502227783,
+   "quality_score": 0.0003101825714111328,
+   "hr": 69.2
+  },
+  {
+   "record": "JS14176",
+   "path": "WFDBRecords/14/147/JS14176.hea",
+   "dx": [
+    "164890007",
+    "10370003"
+   ],
+   "group": "AFLUTTER",
+   "age": 72,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.2139909863471985,
+   "hr": null
+  },
+  {
+   "record": "JS14327",
+   "path": "WFDBRecords/14/149/JS14327.hea",
+   "dx": [
+    "164890007",
+    "164934002",
+    "10370003"
+   ],
+   "group": "AFLUTTER",
+   "age": 89,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.05328649282455444,
+   "hr": null
+  },
+  {
+   "record": "JS14478",
+   "path": "WFDBRecords/15/150/JS14478.hea",
+   "dx": [
+    "164890007",
+    "164934002",
+    "59931005",
+    "10370003"
+   ],
+   "group": "AFLUTTER",
+   "age": 82,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.06918025016784668,
+   "hr": null
+  },
+  {
+   "record": "JS14629",
+   "path": "WFDBRecords/15/152/JS14629.hea",
+   "dx": [
+    "164890007",
+    "251146004",
+    "427172004"
+   ],
+   "group": "AFLUTTER",
+   "age": 74,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.5625634789466858,
+   "quality_score": 0.00044089555740356445,
+   "hr": 85.2
+  },
+  {
+   "record": "JS14780",
+   "path": "WFDBRecords/15/153/JS14780.hea",
+   "dx": [
+    "164890007",
+    "164934002",
+    "427172004"
+   ],
+   "group": "AFLUTTER",
+   "age": 85,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.7879509925842285,
+   "quality_score": 0.002550184726715088,
+   "hr": 100.0
+  },
+  {
+   "record": "JS14931",
+   "path": "WFDBRecords/15/155/JS14931.hea",
+   "dx": [
+    "164890007",
+    "47665007",
+    "55827005"
+   ],
+   "group": "AFLUTTER",
+   "age": 71,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.6318261027336121,
+   "hr": null
+  },
+  {
+   "record": "JS15082",
+   "path": "WFDBRecords/15/156/JS15082.hea",
+   "dx": [
+    "55827005",
+    "429622005",
+    "59931005",
+    "164890007",
+    "55930002"
+   ],
+   "group": "AFLUTTER",
+   "age": 72,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.4513590931892395,
+   "quality_score": 0.0015714764595031738,
+   "hr": 82.2
+  },
+  {
+   "record": "JS15233",
+   "path": "WFDBRecords/15/158/JS15233.hea",
+   "dx": [
+    "164890007",
+    "164934002"
+   ],
+   "group": "AFLUTTER",
+   "age": 76,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.13235801458358765,
+   "hr": null
+  },
+  {
+   "record": "JS15384",
+   "path": "WFDBRecords/15/159/JS15384.hea",
+   "dx": [
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 61,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.7124795913696289,
+   "quality_score": 0.00048482418060302734,
+   "hr": 81.3
+  },
+  {
+   "record": "JS15535",
+   "path": "WFDBRecords/16/161/JS15535.hea",
+   "dx": [
+    "55827005",
+    "429622005",
+    "164934002",
+    "164890007",
+    "55930002"
+   ],
+   "group": "AFLUTTER",
+   "age": 78,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.029198110103607178,
+   "quality_score": 0.0028856992721557617,
+   "hr": 51.0
+  },
+  {
+   "record": "JS15686",
+   "path": "WFDBRecords/16/162/JS15686.hea",
+   "dx": [
+    "164890007",
+    "164937009",
+    "55930002"
+   ],
+   "group": "AFLUTTER",
+   "age": 87,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.41948461532592773,
+   "quality_score": 0.0009033679962158203,
+   "hr": 70.1
+  },
+  {
+   "record": "JS15837",
+   "path": "WFDBRecords/16/164/JS15837.hea",
+   "dx": [
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 54,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.21333754062652588,
+   "quality_score": 0.01076418161392212,
+   "hr": 99.0
+  },
+  {
+   "record": "JS15988",
+   "path": "WFDBRecords/16/165/JS15988.hea",
+   "dx": [
+    "164890007",
+    "55827005"
+   ],
+   "group": "AFLUTTER",
+   "age": 62,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.451815664768219,
+   "quality_score": 0.0016412138938903809,
+   "hr": 63.0
+  },
+  {
+   "record": "JS16139",
+   "path": "WFDBRecords/16/167/JS16139.hea",
+   "dx": [
+    "164890007",
+    "164934002",
+    "251146004"
+   ],
+   "group": "AFLUTTER",
+   "age": 73,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.8583739399909973,
+   "quality_score": 0.004411816596984863,
+   "hr": 76.3
+  },
+  {
+   "record": "JS16290",
+   "path": "WFDBRecords/16/168/JS16290.hea",
+   "dx": [
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 72,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.2061038613319397,
+   "quality_score": 0.0006699562072753906,
+   "hr": 67.6
+  },
+  {
+   "record": "JS16441",
+   "path": "WFDBRecords/17/170/JS16441.hea",
+   "dx": [
+    "164890007",
+    "55827005"
+   ],
+   "group": "AFLUTTER",
+   "age": 70,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.05690830945968628,
+   "hr": null
+  },
+  {
+   "record": "JS16592",
+   "path": "WFDBRecords/17/171/JS16592.hea",
+   "dx": [
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 61,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.7574748396873474,
+   "quality_score": 0.0003070831298828125,
+   "hr": 82.0
+  },
+  {
+   "record": "JS16743",
+   "path": "WFDBRecords/17/173/JS16743.hea",
+   "dx": [
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 65,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.818236231803894,
+   "quality_score": 0.0006043910980224609,
+   "hr": 85.7
+  },
+  {
+   "record": "JS16894",
+   "path": "WFDBRecords/17/174/JS16894.hea",
+   "dx": [
+    "164890007",
+    "429622005",
+    "55930002",
+    "59931005"
+   ],
+   "group": "AFLUTTER",
+   "age": 72,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.5451721549034119,
+   "quality_score": 8.90493392944336e-05,
+   "hr": 74.3
+  },
+  {
+   "record": "JS17045",
+   "path": "WFDBRecords/17/176/JS17045.hea",
+   "dx": [
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 75,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.10948240756988525,
+   "quality_score": 0.011025667190551758,
+   "hr": 67.6
+  },
+  {
+   "record": "JS17196",
+   "path": "WFDBRecords/17/177/JS17196.hea",
+   "dx": [
+    "164890007",
+    "164934002",
+    "55827005",
+    "59931005"
+   ],
+   "group": "AFLUTTER",
+   "age": 78,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.8776345252990723,
+   "quality_score": 0.00034797191619873047,
+   "hr": 92.6
+  },
+  {
+   "record": "JS17347",
+   "path": "WFDBRecords/17/179/JS17347.hea",
+   "dx": [
+    "164930006",
+    "164865005",
+    "59931005",
+    "164934002",
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 53,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.21053850650787354,
+   "quality_score": 0.010408461093902588,
+   "hr": 82.2
+  },
+  {
+   "record": "JS17498",
+   "path": "WFDBRecords/18/180/JS17498.hea",
+   "dx": [
+    "164890007",
+    "164934002",
+    "55827005"
+   ],
+   "group": "AFLUTTER",
+   "age": 53,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.7562535405158997,
+   "quality_score": 0.0012604594230651855,
+   "hr": 84.9
+  },
+  {
+   "record": "JS17649",
+   "path": "WFDBRecords/18/182/JS17649.hea",
+   "dx": [
+    "164890007",
+    "429622005",
+    "55930002",
+    "59931005"
+   ],
+   "group": "AFLUTTER",
+   "age": 75,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.6208465695381165,
+   "quality_score": 9.918212890625e-05,
+   "hr": 118.6
+  },
+  {
+   "record": "JS17800",
+   "path": "WFDBRecords/18/184/JS17800.hea",
+   "dx": [
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 71,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.5700288414955139,
+   "quality_score": 0.0008899569511413574,
+   "hr": 87.5
+  },
+  {
+   "record": "JS17951",
+   "path": "WFDBRecords/18/185/JS17951.hea",
+   "dx": [
+    "164930006",
+    "164890007",
+    "164934002",
+    "164917005"
+   ],
+   "group": "AFLUTTER",
+   "age": 86,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.4900444746017456,
+   "hr": null
+  },
+  {
+   "record": "JS18102",
+   "path": "WFDBRecords/18/187/JS18102.hea",
+   "dx": [
+    "164890007",
+    "365413008"
+   ],
+   "group": "AFLUTTER",
+   "age": 88,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.8022286295890808,
+   "quality_score": 0.007402896881103516,
+   "hr": 79.4
+  },
+  {
+   "record": "JS18253",
+   "path": "WFDBRecords/18/188/JS18253.hea",
+   "dx": [
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 67,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.6092543601989746,
+   "quality_score": 0.0007873773574829102,
+   "hr": 70.6
+  },
+  {
+   "record": "JS18404",
+   "path": "WFDBRecords/19/190/JS18404.hea",
+   "dx": [
+    "429622005",
+    "59931005",
+    "164890007",
+    "164873001",
+    "55930002"
+   ],
+   "group": "AFLUTTER",
+   "age": 60,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.832090437412262,
+   "quality_score": 4.8279762268066406e-05,
+   "hr": 123.5
+  },
+  {
+   "record": "JS18555",
+   "path": "WFDBRecords/19/191/JS18555.hea",
+   "dx": [
+    "445118002",
+    "164890007",
+    "111975006",
+    "713427006",
+    "55930002",
+    "61721007",
+    "10370003"
+   ],
+   "group": "AFLUTTER",
+   "age": 82,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.9868150949478149,
+   "hr": null
+  },
+  {
+   "record": "JS18706",
+   "path": "WFDBRecords/19/193/JS18706.hea",
+   "dx": [
+    "713427006",
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 89,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0005533099174499512,
+   "quality_score": 0.0017201900482177734,
+   "hr": 125.0
+  },
+  {
+   "record": "JS18857",
+   "path": "WFDBRecords/19/194/JS18857.hea",
+   "dx": [
+    "445118002",
+    "55930002",
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 80,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00010287761688232422,
+   "quality_score": 0.0003998875617980957,
+   "hr": 72.1
+  },
+  {
+   "record": "JS19008",
+   "path": "WFDBRecords/19/196/JS19008.hea",
+   "dx": [
+    "50799005",
+    "164890007",
+    "10370003"
+   ],
+   "group": "AFLUTTER",
+   "age": 89,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0006555914878845215,
+   "quality_score": 0.02348470687866211,
+   "hr": 60.2
+  },
+  {
+   "record": "JS19159",
+   "path": "WFDBRecords/19/197/JS19159.hea",
+   "dx": [
+    "47665007",
+    "164934002",
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 24,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.476118266582489,
+   "quality_score": 9.000301361083984e-05,
+   "hr": 111.9
+  },
+  {
+   "record": "JS19310",
+   "path": "WFDBRecords/19/199/JS19310.hea",
+   "dx": [
+    "59931005",
+    "55930002",
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 59,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.002981901168823242,
+   "quality_score": 0.004505038261413574,
+   "hr": 134.5
+  },
+  {
+   "record": "JS19461",
+   "path": "WFDBRecords/20/200/JS19461.hea",
+   "dx": [
+    "55930002",
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 72,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.22592896223068237,
+   "quality_score": 0.0008661150932312012,
+   "hr": 83.9
+  },
+  {
+   "record": "JS19612",
+   "path": "WFDBRecords/20/202/JS19612.hea",
+   "dx": [
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 83,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.8666635155677795,
+   "quality_score": 0.017302095890045166,
+   "hr": 112.1
+  },
+  {
+   "record": "JS19763",
+   "path": "WFDBRecords/20/203/JS19763.hea",
+   "dx": [
+    "55930002",
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 86,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.07503533363342285,
+   "quality_score": 0.0012917518615722656,
+   "hr": 107.9
+  },
+  {
+   "record": "JS19914",
+   "path": "WFDBRecords/20/205/JS19914.hea",
+   "dx": [
+    "59931005",
+    "164934002",
+    "55827005",
+    "164890007"
+   ],
+   "group": "AFLUTTER",
+   "age": 74,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.9702057242393494,
+   "quality_score": 0.002680480480194092,
+   "hr": 128.8
+  },
+  {
+   "record": "JS20065",
+   "path": "WFDBRecords/20/206/JS20065.hea",
+   "dx": [
+    "284470004",
+    "111975006",
+    "426177001",
+    "251170000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 74,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.08247250318527222,
+   "quality_score": 0.0013999342918395996,
+   "hr": 50.6
+  },
+  {
+   "record": "JS20216",
+   "path": "WFDBRecords/20/208/JS20216.hea",
+   "dx": [
+    "284470004",
+    "61721007",
+    "429622005",
+    "59931005",
+    "426177001",
+    "164873001",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 59,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.05457824468612671,
+   "quality_score": 0.00961238145828247,
+   "hr": 58.4
+  },
+  {
+   "record": "JS20367",
+   "path": "WFDBRecords/20/209/JS20367.hea",
+   "dx": [
+    "284470004",
+    "55827005",
+    "59931005",
+    "426177001",
+    "164934002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 84,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.004477739334106445,
+   "quality_score": 0.0009481310844421387,
+   "hr": 57.5
+  },
+  {
+   "record": "JS20518",
+   "path": "WFDBRecords/21/211/JS20518.hea",
+   "dx": [
+    "284470004",
+    "426177001",
+    "59931005",
+    "164934002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 73,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.002856433391571045,
+   "quality_score": 0.0007104873657226562,
+   "hr": 53.6
+  },
+  {
+   "record": "JS20669",
+   "path": "WFDBRecords/21/212/JS20669.hea",
+   "dx": [
+    "284470004",
+    "426783006"
+   ],
+   "group": "SR_plus_other",
+   "age": 71,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.01635003089904785,
+   "quality_score": 0.00020080804824829102,
+   "hr": 65.5
+  },
+  {
+   "record": "JS20820",
+   "path": "WFDBRecords/21/214/JS20820.hea",
+   "dx": [
+    "284470004",
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 63,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.18600058555603027,
+   "quality_score": 0.009563982486724854,
+   "hr": 133.9
+  },
+  {
+   "record": "JS20971",
+   "path": "WFDBRecords/21/215/JS20971.hea",
+   "dx": [
+    "106068003"
+   ],
+   "group": "OTHER_noSR",
+   "age": 17,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.022372841835021973,
+   "quality_score": 0.0030035972595214844,
+   "hr": 69.6
+  },
+  {
+   "record": "JS21122",
+   "path": "WFDBRecords/21/217/JS21122.hea",
+   "dx": [
+    "713422000",
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 74,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0008195042610168457,
+   "quality_score": 0.0018791556358337402,
+   "hr": 132.7
+  },
+  {
+   "record": "JS21273",
+   "path": "WFDBRecords/21/218/JS21273.hea",
+   "dx": [
+    "427084000",
+    "251146004",
+    "365413008",
+    "39732003",
+    "61721007"
+   ],
+   "group": "OTHER_noSR",
+   "age": 61,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0007654428482055664,
+   "quality_score": 0.0024266839027404785,
+   "hr": 116.3
+  },
+  {
+   "record": "JS21424",
+   "path": "WFDBRecords/22/220/JS21424.hea",
+   "dx": [
+    "426177001",
+    "713427006",
+    "39732003"
+   ],
+   "group": "OTHER_noSR",
+   "age": 54,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00037467479705810547,
+   "quality_score": 0.00029712915420532227,
+   "hr": 58.7
+  },
+  {
+   "record": "JS21575",
+   "path": "WFDBRecords/22/221/JS21575.hea",
+   "dx": [
+    "426177001",
+    "713427006"
+   ],
+   "group": "OTHER_noSR",
+   "age": 48,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0003306865692138672,
+   "quality_score": 0.0002796053886413574,
+   "hr": 52.9
+  },
+  {
+   "record": "JS21726",
+   "path": "WFDBRecords/22/223/JS21726.hea",
+   "dx": [
+    "426783006",
+    "713427006"
+   ],
+   "group": "SR_plus_other",
+   "age": 77,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0005164146423339844,
+   "quality_score": 0.0007077455520629883,
+   "hr": 61.2
+  },
+  {
+   "record": "JS21877",
+   "path": "WFDBRecords/22/224/JS21877.hea",
+   "dx": [
+    "426177001",
+    "61721007",
+    "59931005",
+    "164934002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 54,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.009370386600494385,
+   "quality_score": 0.00043147802352905273,
+   "hr": 56.3
+  },
+  {
+   "record": "JS22028",
+   "path": "WFDBRecords/22/226/JS22028.hea",
+   "dx": [
+    "426783006",
+    "61721007"
+   ],
+   "group": "SR_plus_other",
+   "age": 76,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.006245434284210205,
+   "quality_score": 0.00021797418594360352,
+   "hr": 71.4
+  },
+  {
+   "record": "JS22179",
+   "path": "WFDBRecords/22/227/JS22179.hea",
+   "dx": [
+    "426177001",
+    "713426002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 61,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 4.4345855712890625e-05,
+   "quality_score": 0.0002983212471008301,
+   "hr": 56.0
+  },
+  {
+   "record": "JS22330",
+   "path": "WFDBRecords/22/229/JS22330.hea",
+   "dx": [
+    "164930006",
+    "89792004",
+    "251223006",
+    "111975006",
+    "6374002",
+    "427084000",
+    "59931005",
+    "446813000",
+    "164934002",
+    "446358003",
+    "164873001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 25,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.002196371555328369,
+   "quality_score": 3.4928321838378906e-05,
+   "hr": 115.4
+  },
+  {
+   "record": "JS22481",
+   "path": "WFDBRecords/23/230/JS22481.hea",
+   "dx": [
+    "365413008",
+    "427084000",
+    "39732003",
+    "427172004"
+   ],
+   "group": "OTHER_noSR",
+   "age": 67,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "high",
+   "afib_score": 0.25409263372421265,
+   "quality_score": 0.0025869011878967285,
+   "hr": 108.3
+  },
+  {
+   "record": "JS22632",
+   "path": "WFDBRecords/23/232/JS22632.hea",
+   "dx": [
+    "426177001",
+    "39732003"
+   ],
+   "group": "OTHER_noSR",
+   "age": 59,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0007413029670715332,
+   "quality_score": 0.00046074390411376953,
+   "hr": 58.7
+  },
+  {
+   "record": "JS22783",
+   "path": "WFDBRecords/23/233/JS22783.hea",
+   "dx": [
+    "426783006",
+    "39732003"
+   ],
+   "group": "SR_plus_other",
+   "age": 48,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.006530165672302246,
+   "quality_score": 0.010929107666015625,
+   "hr": 74.8
+  },
+  {
+   "record": "JS22934",
+   "path": "WFDBRecords/23/235/JS22934.hea",
+   "dx": [
+    "111975006",
+    "429622005",
+    "59931005",
+    "426177001",
+    "164873001",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 49,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.008109688758850098,
+   "quality_score": 0.00021141767501831055,
+   "hr": 45.0
+  },
+  {
+   "record": "JS23085",
+   "path": "WFDBRecords/23/236/JS23085.hea",
+   "dx": [
+    "426177001",
+    "251205003",
+    "10370003"
+   ],
+   "group": "OTHER_noSR",
+   "age": 80,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0012605786323547363,
+   "quality_score": 0.0004547238349914551,
+   "hr": 51.2
+  },
+  {
+   "record": "JS23236",
+   "path": "WFDBRecords/23/238/JS23236.hea",
+   "dx": [
+    "10370003"
+   ],
+   "group": "OTHER_noSR",
+   "age": 86,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.0925527811050415,
+   "hr": null
+  },
+  {
+   "record": "JS23387",
+   "path": "WFDBRecords/23/239/JS23387.hea",
+   "dx": [
+    "10370003"
+   ],
+   "group": "OTHER_noSR",
+   "age": 79,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0005494952201843262,
+   "quality_score": 0.00609356164932251,
+   "hr": 60.0
+  },
+  {
+   "record": "JS23538",
+   "path": "WFDBRecords/24/241/JS23538.hea",
+   "dx": [
+    "426177001",
+    "55827005",
+    "427172004"
+   ],
+   "group": "OTHER_noSR",
+   "age": 50,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.002078235149383545,
+   "quality_score": 0.0016668438911437988,
+   "hr": 54.0
+  },
+  {
+   "record": "JS23689",
+   "path": "WFDBRecords/24/242/JS23689.hea",
+   "dx": [
+    "427084000",
+    "427172004"
+   ],
+   "group": "OTHER_noSR",
+   "age": 73,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.011196553707122803,
+   "quality_score": 0.0074201226234436035,
+   "hr": 109.1
+  },
+  {
+   "record": "JS23840",
+   "path": "WFDBRecords/24/244/JS23840.hea",
+   "dx": [
+    "426177001",
+    "59118001",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 89,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0001729130744934082,
+   "quality_score": 5.543231964111328e-05,
+   "hr": 53.5
+  },
+  {
+   "record": "JS23991",
+   "path": "WFDBRecords/24/245/JS23991.hea",
+   "dx": [
+    "47665007",
+    "427084000",
+    "251223006",
+    "59931005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 57,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.005453348159790039,
+   "quality_score": 0.0009109973907470703,
+   "hr": 141.5
+  },
+  {
+   "record": "JS24142",
+   "path": "WFDBRecords/24/247/JS24142.hea",
+   "dx": [
+    "47665007",
+    "426761007"
+   ],
+   "group": "OTHER_noSR",
+   "age": 72,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.05132603645324707,
+   "hr": null
+  },
+  {
+   "record": "JS24293",
+   "path": "WFDBRecords/24/248/JS24293.hea",
+   "dx": [
+    "426177001",
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 71,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0026967525482177734,
+   "quality_score": 0.0014887452125549316,
+   "hr": 47.0
+  },
+  {
+   "record": "JS24444",
+   "path": "WFDBRecords/25/250/JS24444.hea",
+   "dx": [
+    "426177001",
+    "164934002",
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 74,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.009339869022369385,
+   "quality_score": 0.00037801265716552734,
+   "hr": 55.1
+  },
+  {
+   "record": "JS24595",
+   "path": "WFDBRecords/25/251/JS24595.hea",
+   "dx": [
+    "426177001",
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 22,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.005727410316467285,
+   "quality_score": 0.00013375282287597656,
+   "hr": 58.7
+  },
+  {
+   "record": "JS24746",
+   "path": "WFDBRecords/25/253/JS24746.hea",
+   "dx": [
+    "426177001",
+    "164930006",
+    "428417006"
+   ],
+   "group": "OTHER_noSR",
+   "age": 52,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 6.54458999633789e-05,
+   "quality_score": 0.0003502368927001953,
+   "hr": 50.7
+  },
+  {
+   "record": "JS24897",
+   "path": "WFDBRecords/25/254/JS24897.hea",
+   "dx": [
+    "426177001",
+    "74390002",
+    "55827005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 51,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 6.031990051269531e-05,
+   "quality_score": 0.00040715932846069336,
+   "hr": 58.1
+  },
+  {
+   "record": "JS25048",
+   "path": "WFDBRecords/25/256/JS25048.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 51,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.003026127815246582,
+   "quality_score": 0.0006122589111328125,
+   "hr": 54.2
+  },
+  {
+   "record": "JS25199",
+   "path": "WFDBRecords/25/257/JS25199.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 77,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0014728307723999023,
+   "quality_score": 0.0005154609680175781,
+   "hr": 56.8
+  },
+  {
+   "record": "JS25350",
+   "path": "WFDBRecords/25/259/JS25350.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 35,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0029978156089782715,
+   "quality_score": 0.0010048747062683105,
+   "hr": 57.9
+  },
+  {
+   "record": "JS25501",
+   "path": "WFDBRecords/26/261/JS25501.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 51,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0022159218788146973,
+   "quality_score": 0.01281750202178955,
+   "hr": 54.4
+  },
+  {
+   "record": "JS25652",
+   "path": "WFDBRecords/26/262/JS25652.hea",
+   "dx": [
+    "426177001",
+    "55827005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 60,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.05718636512756348,
+   "hr": null
+  },
+  {
+   "record": "JS25803",
+   "path": "WFDBRecords/26/264/JS25803.hea",
+   "dx": [
+    "426177001",
+    "251205003"
+   ],
+   "group": "OTHER_noSR",
+   "age": 78,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.013842225074768066,
+   "quality_score": 0.0005447268486022949,
+   "hr": 57.1
+  },
+  {
+   "record": "JS25954",
+   "path": "WFDBRecords/26/265/JS25954.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 45,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 9.381771087646484e-05,
+   "quality_score": 8.404254913330078e-05,
+   "hr": 57.3
+  },
+  {
+   "record": "JS26105",
+   "path": "WFDBRecords/26/267/JS26105.hea",
+   "dx": [
+    "426177001",
+    "55827005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 54,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0022052526473999023,
+   "quality_score": 0.00015044212341308594,
+   "hr": 51.7
+  },
+  {
+   "record": "JS26256",
+   "path": "WFDBRecords/26/268/JS26256.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 45,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0017980337142944336,
+   "quality_score": 0.0015265345573425293,
+   "hr": 58.8
+  },
+  {
+   "record": "JS26407",
+   "path": "WFDBRecords/27/270/JS26407.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 46,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 8.20159912109375e-05,
+   "quality_score": 0.00017958879470825195,
+   "hr": 58.6
+  },
+  {
+   "record": "JS26558",
+   "path": "WFDBRecords/27/271/JS26558.hea",
+   "dx": [
+    "426177001",
+    "55827005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 71,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00031554698944091797,
+   "quality_score": 0.0006313920021057129,
+   "hr": 51.2
+  },
+  {
+   "record": "JS26709",
+   "path": "WFDBRecords/27/273/JS26709.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 64,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0001913905143737793,
+   "quality_score": 0.0007241368293762207,
+   "hr": 54.9
+  },
+  {
+   "record": "JS26860",
+   "path": "WFDBRecords/27/274/JS26860.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 64,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.002213120460510254,
+   "quality_score": 0.0005792379379272461,
+   "hr": 58.5
+  },
+  {
+   "record": "JS27011",
+   "path": "WFDBRecords/27/276/JS27011.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 30,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.05456674098968506,
+   "quality_score": 0.0009053945541381836,
+   "hr": 58.5
+  },
+  {
+   "record": "JS27162",
+   "path": "WFDBRecords/27/277/JS27162.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 65,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 5.5909156799316406e-05,
+   "quality_score": 0.0002791285514831543,
+   "hr": 56.7
+  },
+  {
+   "record": "JS27313",
+   "path": "WFDBRecords/27/279/JS27313.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 58,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00029009580612182617,
+   "quality_score": 0.005932807922363281,
+   "hr": 56.8
+  },
+  {
+   "record": "JS27464",
+   "path": "WFDBRecords/28/280/JS27464.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 55,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0016466379165649414,
+   "quality_score": 0.0007296204566955566,
+   "hr": 55.3
+  },
+  {
+   "record": "JS27615",
+   "path": "WFDBRecords/28/282/JS27615.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 45,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0013407468795776367,
+   "quality_score": 0.0005745887756347656,
+   "hr": 53.3
+  },
+  {
+   "record": "JS27766",
+   "path": "WFDBRecords/28/283/JS27766.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 43,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0002009272575378418,
+   "quality_score": 0.00014984607696533203,
+   "hr": 58.4
+  },
+  {
+   "record": "JS27917",
+   "path": "WFDBRecords/28/285/JS27917.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 32,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.79759281873703,
+   "hr": null
+  },
+  {
+   "record": "JS28068",
+   "path": "WFDBRecords/28/286/JS28068.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 35,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.006284892559051514,
+   "quality_score": 0.00023514032363891602,
+   "hr": 59.1
+  },
+  {
+   "record": "JS28219",
+   "path": "WFDBRecords/28/288/JS28219.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 59,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 5.137920379638672e-05,
+   "quality_score": 0.00025838613510131836,
+   "hr": 55.2
+  },
+  {
+   "record": "JS28370",
+   "path": "WFDBRecords/28/289/JS28370.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 42,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.05917006731033325,
+   "quality_score": 0.002589404582977295,
+   "hr": 46.1
+  },
+  {
+   "record": "JS28521",
+   "path": "WFDBRecords/29/291/JS28521.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 27,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0029172301292419434,
+   "quality_score": 0.0001195669174194336,
+   "hr": 45.8
+  },
+  {
+   "record": "JS28672",
+   "path": "WFDBRecords/29/292/JS28672.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 62,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00017374753952026367,
+   "quality_score": 0.0025981664657592773,
+   "hr": 59.5
+  },
+  {
+   "record": "JS28823",
+   "path": "WFDBRecords/29/294/JS28823.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 72,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0002154707908630371,
+   "quality_score": 0.0030550360679626465,
+   "hr": 53.6
+  },
+  {
+   "record": "JS28974",
+   "path": "WFDBRecords/29/295/JS28974.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 59,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0002657771110534668,
+   "quality_score": 0.0002167820930480957,
+   "hr": 58.1
+  },
+  {
+   "record": "JS29125",
+   "path": "WFDBRecords/29/297/JS29125.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 43,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 8.046627044677734e-05,
+   "quality_score": 0.0008524656295776367,
+   "hr": 51.2
+  },
+  {
+   "record": "JS29276",
+   "path": "WFDBRecords/29/298/JS29276.hea",
+   "dx": [
+    "426177001",
+    "55827005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 55,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.01121985912322998,
+   "quality_score": 7.545948028564453e-05,
+   "hr": 40.9
+  },
+  {
+   "record": "JS29427",
+   "path": "WFDBRecords/30/300/JS29427.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 59,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00013113021850585938,
+   "quality_score": 0.017032861709594727,
+   "hr": 54.0
+  },
+  {
+   "record": "JS29578",
+   "path": "WFDBRecords/30/301/JS29578.hea",
+   "dx": [
+    "426177001",
+    "164934002",
+    "59931005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 50,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0004348158836364746,
+   "quality_score": 0.000654757022857666,
+   "hr": 52.3
+  },
+  {
+   "record": "JS29729",
+   "path": "WFDBRecords/30/303/JS29729.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 38,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 4.684925079345703e-05,
+   "quality_score": 0.00015974044799804688,
+   "hr": 55.9
+  },
+  {
+   "record": "JS29880",
+   "path": "WFDBRecords/30/304/JS29880.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 73,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 7.200241088867188e-05,
+   "quality_score": 0.000579833984375,
+   "hr": 53.1
+  },
+  {
+   "record": "JS30031",
+   "path": "WFDBRecords/30/306/JS30031.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 57,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 4.601478576660156e-05,
+   "quality_score": 9.250640869140625e-05,
+   "hr": 53.3
+  },
+  {
+   "record": "JS30182",
+   "path": "WFDBRecords/30/307/JS30182.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 45,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00025027990341186523,
+   "quality_score": 0.00041919946670532227,
+   "hr": 54.5
+  },
+  {
+   "record": "JS30333",
+   "path": "WFDBRecords/30/309/JS30333.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 46,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00031960010528564453,
+   "quality_score": 6.437301635742188e-05,
+   "hr": 51.0
+  },
+  {
+   "record": "JS30484",
+   "path": "WFDBRecords/31/310/JS30484.hea",
+   "dx": [
+    "426177001",
+    "55827005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 46,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 9.810924530029297e-05,
+   "quality_score": 0.0007469058036804199,
+   "hr": 56.7
+  },
+  {
+   "record": "JS30635",
+   "path": "WFDBRecords/31/312/JS30635.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 45,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0001455545425415039,
+   "quality_score": 0.0001285076141357422,
+   "hr": 56.8
+  },
+  {
+   "record": "JS30786",
+   "path": "WFDBRecords/31/313/JS30786.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 53,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00018852949142456055,
+   "quality_score": 0.0026510953903198242,
+   "hr": 55.9
+  },
+  {
+   "record": "JS30937",
+   "path": "WFDBRecords/31/315/JS30937.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 49,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0001227855682373047,
+   "quality_score": 0.00015544891357421875,
+   "hr": 51.9
+  },
+  {
+   "record": "JS31088",
+   "path": "WFDBRecords/31/316/JS31088.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 72,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.012574076652526855,
+   "quality_score": 0.00015592575073242188,
+   "hr": 51.0
+  },
+  {
+   "record": "JS31239",
+   "path": "WFDBRecords/31/318/JS31239.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 46,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00015223026275634766,
+   "quality_score": 0.0038140416145324707,
+   "hr": 59.1
+  },
+  {
+   "record": "JS31390",
+   "path": "WFDBRecords/31/319/JS31390.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 72,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0008423328399658203,
+   "quality_score": 9.393692016601562e-05,
+   "hr": 59.3
+  },
+  {
+   "record": "JS31541",
+   "path": "WFDBRecords/32/321/JS31541.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 63,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 6.031990051269531e-05,
+   "quality_score": 0.00024586915969848633,
+   "hr": 55.4
+  },
+  {
+   "record": "JS31692",
+   "path": "WFDBRecords/32/322/JS31692.hea",
+   "dx": [
+    "426177001",
+    "55827005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 60,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 6.16312026977539e-05,
+   "quality_score": 0.0009015798568725586,
+   "hr": 48.7
+  },
+  {
+   "record": "JS31843",
+   "path": "WFDBRecords/32/324/JS31843.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 61,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 5.6624412536621094e-05,
+   "quality_score": 0.00044292211532592773,
+   "hr": 53.9
+  },
+  {
+   "record": "JS31994",
+   "path": "WFDBRecords/32/325/JS31994.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 48,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 4.076957702636719e-05,
+   "quality_score": 0.00010657310485839844,
+   "hr": 57.9
+  },
+  {
+   "record": "JS32145",
+   "path": "WFDBRecords/32/327/JS32145.hea",
+   "dx": [
+    "426177001",
+    "429622005",
+    "55930002",
+    "59931005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 86,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00032770633697509766,
+   "quality_score": 0.00020390748977661133,
+   "hr": 48.8
+  },
+  {
+   "record": "JS32296",
+   "path": "WFDBRecords/32/328/JS32296.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 68,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0003706216812133789,
+   "quality_score": 0.002587735652923584,
+   "hr": 58.7
+  },
+  {
+   "record": "JS32447",
+   "path": "WFDBRecords/33/330/JS32447.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 73,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00026613473892211914,
+   "quality_score": 0.00030410289764404297,
+   "hr": 54.9
+  },
+  {
+   "record": "JS32598",
+   "path": "WFDBRecords/33/331/JS32598.hea",
+   "dx": [
+    "426177001",
+    "55827005",
+    "49578007"
+   ],
+   "group": "OTHER_noSR",
+   "age": 14,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.009977519512176514,
+   "quality_score": 0.00019735097885131836,
+   "hr": 53.6
+  },
+  {
+   "record": "JS32749",
+   "path": "WFDBRecords/33/333/JS32749.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 47,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00033211708068847656,
+   "quality_score": 0.0001404285430908203,
+   "hr": 58.8
+  },
+  {
+   "record": "JS32900",
+   "path": "WFDBRecords/33/335/JS32900.hea",
+   "dx": [
+    "426177001",
+    "55827005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 60,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0006761550903320312,
+   "quality_score": 0.00010883808135986328,
+   "hr": 54.2
+  },
+  {
+   "record": "JS33051",
+   "path": "WFDBRecords/33/336/JS33051.hea",
+   "dx": [
+    "426177001",
+    "164917005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 54,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.6334254741668701,
+   "hr": null
+  },
+  {
+   "record": "JS33202",
+   "path": "WFDBRecords/33/338/JS33202.hea",
+   "dx": [
+    "426177001",
+    "164917005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 71,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00039654970169067383,
+   "quality_score": 0.00016188621520996094,
+   "hr": 55.3
+  },
+  {
+   "record": "JS33353",
+   "path": "WFDBRecords/33/339/JS33353.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 64,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0006274580955505371,
+   "quality_score": 0.0015137195587158203,
+   "hr": 52.2
+  },
+  {
+   "record": "JS33504",
+   "path": "WFDBRecords/34/341/JS33504.hea",
+   "dx": [
+    "426177001",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 56,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00034177303314208984,
+   "quality_score": 0.0005478262901306152,
+   "hr": 58.5
+  },
+  {
+   "record": "JS33655",
+   "path": "WFDBRecords/34/342/JS33655.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 48,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0003706216812133789,
+   "quality_score": 0.000558316707611084,
+   "hr": 55.4
+  },
+  {
+   "record": "JS33806",
+   "path": "WFDBRecords/34/344/JS33806.hea",
+   "dx": [
+    "426177001",
+    "164873001",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 76,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00016391277313232422,
+   "quality_score": 0.000664055347442627,
+   "hr": 52.1
+  },
+  {
+   "record": "JS33957",
+   "path": "WFDBRecords/34/345/JS33957.hea",
+   "dx": [
+    "426177001",
+    "55827005",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 69,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00016009807586669922,
+   "quality_score": 0.00019699335098266602,
+   "hr": 56.0
+  },
+  {
+   "record": "JS34108",
+   "path": "WFDBRecords/34/347/JS34108.hea",
+   "dx": [
+    "426177001",
+    "55827005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 62,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.011498451232910156,
+   "quality_score": 0.00017875432968139648,
+   "hr": 53.1
+  },
+  {
+   "record": "JS34259",
+   "path": "WFDBRecords/34/348/JS34259.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 79,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0012803077697753906,
+   "quality_score": 0.0002135634422302246,
+   "hr": 51.5
+  },
+  {
+   "record": "JS34410",
+   "path": "WFDBRecords/35/350/JS34410.hea",
+   "dx": [
+    "426177001"
+   ],
+   "group": "OTHER_noSR",
+   "age": 65,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0007709264755249023,
+   "quality_score": 0.0006098747253417969,
+   "hr": 57.3
+  },
+  {
+   "record": "JS34561",
+   "path": "WFDBRecords/35/351/JS34561.hea",
+   "dx": [
+    "426177001",
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 82,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00514066219329834,
+   "quality_score": 4.3272972106933594e-05,
+   "hr": 54.2
+  },
+  {
+   "record": "JS34712",
+   "path": "WFDBRecords/35/353/JS34712.hea",
+   "dx": [
+    "426783006",
+    "427393009"
+   ],
+   "group": "SR_plus_other",
+   "age": 86,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.09581375122070312,
+   "quality_score": 0.0003483295440673828,
+   "hr": 67.6
+  },
+  {
+   "record": "JS34863",
+   "path": "WFDBRecords/35/354/JS34863.hea",
+   "dx": [
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 52,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.007183194160461426,
+   "quality_score": 0.00010669231414794922,
+   "hr": 68.4
+  },
+  {
+   "record": "JS35014",
+   "path": "WFDBRecords/35/356/JS35014.hea",
+   "dx": [
+    "164934002",
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 81,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0017126202583312988,
+   "quality_score": 0.00013577938079833984,
+   "hr": 79.2
+  },
+  {
+   "record": "JS35165",
+   "path": "WFDBRecords/35/357/JS35165.hea",
+   "dx": [
+    "55930002",
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 32,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.011981606483459473,
+   "quality_score": 0.0011255145072937012,
+   "hr": 97.4
+  },
+  {
+   "record": "JS35316",
+   "path": "WFDBRecords/35/359/JS35316.hea",
+   "dx": [
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 45,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.10459268093109131,
+   "quality_score": 0.0016312003135681152,
+   "hr": 65.8
+  },
+  {
+   "record": "JS35467",
+   "path": "WFDBRecords/36/360/JS35467.hea",
+   "dx": [
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 59,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.025059640407562256,
+   "quality_score": 0.0007811784744262695,
+   "hr": 71.4
+  },
+  {
+   "record": "JS35618",
+   "path": "WFDBRecords/36/362/JS35618.hea",
+   "dx": [
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 11,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.009996235370635986,
+   "quality_score": 0.005411744117736816,
+   "hr": 74.7
+  },
+  {
+   "record": "JS35769",
+   "path": "WFDBRecords/36/363/JS35769.hea",
+   "dx": [
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 9,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.034300804138183594,
+   "quality_score": 0.0009900331497192383,
+   "hr": 60.0
+  },
+  {
+   "record": "JS35920",
+   "path": "WFDBRecords/36/365/JS35920.hea",
+   "dx": [
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 70,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0076490044593811035,
+   "quality_score": 0.0002295374870300293,
+   "hr": 68.6
+  },
+  {
+   "record": "JS36071",
+   "path": "WFDBRecords/36/366/JS36071.hea",
+   "dx": [
+    "427393009"
+   ],
+   "group": "OTHER_noSR",
+   "age": 38,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.013774991035461426,
+   "quality_score": 0.0014837384223937988,
+   "hr": 71.9
+  },
+  {
+   "record": "JS36222",
+   "path": "WFDBRecords/36/368/JS36222.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 53,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0007052421569824219,
+   "quality_score": 0.0011655688285827637,
+   "hr": 67.1
+  },
+  {
+   "record": "JS36373",
+   "path": "WFDBRecords/36/369/JS36373.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 55,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00023609399795532227,
+   "quality_score": 0.00015497207641601562,
+   "hr": 71.1
+  },
+  {
+   "record": "JS36524",
+   "path": "WFDBRecords/37/371/JS36524.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 12,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.014752745628356934,
+   "quality_score": 0.0002523064613342285,
+   "hr": 74.5
+  },
+  {
+   "record": "JS36675",
+   "path": "WFDBRecords/37/372/JS36675.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 59,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 7.927417755126953e-05,
+   "quality_score": 0.00013053417205810547,
+   "hr": 66.5
+  },
+  {
+   "record": "JS36826",
+   "path": "WFDBRecords/37/374/JS36826.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 0,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.011258542537689209,
+   "quality_score": 0.0003192424774169922,
+   "hr": 66.2
+  },
+  {
+   "record": "JS36977",
+   "path": "WFDBRecords/37/375/JS36977.hea",
+   "dx": [
+    "426783006",
+    "111975006",
+    "164934002"
+   ],
+   "group": "SR_plus_other",
+   "age": 72,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0001246929168701172,
+   "quality_score": 0.00019890069961547852,
+   "hr": 76.0
+  },
+  {
+   "record": "JS37128",
+   "path": "WFDBRecords/37/377/JS37128.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 53,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.09302550554275513,
+   "quality_score": 0.00019913911819458008,
+   "hr": 84.3
+  },
+  {
+   "record": "JS37279",
+   "path": "WFDBRecords/37/378/JS37279.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 35,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0009292960166931152,
+   "quality_score": 0.003711104393005371,
+   "hr": 70.7
+  },
+  {
+   "record": "JS37430",
+   "path": "WFDBRecords/38/380/JS37430.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 64,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.03201383352279663,
+   "quality_score": 0.00021129846572875977,
+   "hr": 82.6
+  },
+  {
+   "record": "JS37581",
+   "path": "WFDBRecords/38/381/JS37581.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 4,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0038610100746154785,
+   "quality_score": 7.331371307373047e-05,
+   "hr": 102.6
+  },
+  {
+   "record": "JS37732",
+   "path": "WFDBRecords/38/383/JS37732.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 36,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00019675493240356445,
+   "quality_score": 0.00012242794036865234,
+   "hr": 76.3
+  },
+  {
+   "record": "JS37883",
+   "path": "WFDBRecords/38/384/JS37883.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 68,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0008880496025085449,
+   "quality_score": 0.0003387928009033203,
+   "hr": 61.5
+  },
+  {
+   "record": "JS38034",
+   "path": "WFDBRecords/38/386/JS38034.hea",
+   "dx": [
+    "426783006",
+    "164934002",
+    "55827005"
+   ],
+   "group": "SR_plus_other",
+   "age": 66,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0008659958839416504,
+   "quality_score": 0.0004832744598388672,
+   "hr": 60.9
+  },
+  {
+   "record": "JS38185",
+   "path": "WFDBRecords/38/387/JS38185.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 66,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00013077259063720703,
+   "quality_score": 0.0002663731575012207,
+   "hr": 69.6
+  },
+  {
+   "record": "JS38336",
+   "path": "WFDBRecords/38/389/JS38336.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 35,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0002891421318054199,
+   "quality_score": 0.0025666356086730957,
+   "hr": 74.6
+  },
+  {
+   "record": "JS38487",
+   "path": "WFDBRecords/39/390/JS38487.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 38,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0032498836517333984,
+   "quality_score": 0.0021860599517822266,
+   "hr": 59.3
+  },
+  {
+   "record": "JS38638",
+   "path": "WFDBRecords/39/392/JS38638.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 45,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0001628398895263672,
+   "quality_score": 0.004624605178833008,
+   "hr": 97.4
+  },
+  {
+   "record": "JS38789",
+   "path": "WFDBRecords/39/393/JS38789.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 68,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.006270647048950195,
+   "quality_score": 0.00044232606887817383,
+   "hr": 85.5
+  },
+  {
+   "record": "JS38940",
+   "path": "WFDBRecords/39/395/JS38940.hea",
+   "dx": [
+    "164930006",
+    "111975006",
+    "59931005",
+    "164917005",
+    "426783006",
+    "164934002"
+   ],
+   "group": "SR_plus_other",
+   "age": 72,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0074176788330078125,
+   "quality_score": 0.0026917457580566406,
+   "hr": 86.1
+  },
+  {
+   "record": "JS39091",
+   "path": "WFDBRecords/39/396/JS39091.hea",
+   "dx": [
+    "429622005",
+    "59931005",
+    "426783006",
+    "164873001",
+    "55930002"
+   ],
+   "group": "SR_plus_other",
+   "age": 85,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0002949833869934082,
+   "quality_score": 0.0007083415985107422,
+   "hr": 77.3
+  },
+  {
+   "record": "JS39242",
+   "path": "WFDBRecords/39/398/JS39242.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 43,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.000644981861114502,
+   "quality_score": 0.0005880594253540039,
+   "hr": 65.9
+  },
+  {
+   "record": "JS39393",
+   "path": "WFDBRecords/39/399/JS39393.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 41,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0009288787841796875,
+   "quality_score": 0.0006216764450073242,
+   "hr": 68.3
+  },
+  {
+   "record": "JS39544",
+   "path": "WFDBRecords/40/401/JS39544.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 36,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.001019895076751709,
+   "quality_score": 0.0012918710708618164,
+   "hr": 87.0
+  },
+  {
+   "record": "JS39695",
+   "path": "WFDBRecords/40/402/JS39695.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 59,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0003647804260253906,
+   "quality_score": 0.00016617774963378906,
+   "hr": 72.6
+  },
+  {
+   "record": "JS39846",
+   "path": "WFDBRecords/40/404/JS39846.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 52,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00024694204330444336,
+   "quality_score": 0.002764880657196045,
+   "hr": 61.2
+  },
+  {
+   "record": "JS39997",
+   "path": "WFDBRecords/40/405/JS39997.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 46,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.001631319522857666,
+   "quality_score": 0.008927762508392334,
+   "hr": 76.7
+  },
+  {
+   "record": "JS40148",
+   "path": "WFDBRecords/40/407/JS40148.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 43,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.034583866596221924,
+   "quality_score": 0.043660879135131836,
+   "hr": 79.5
+  },
+  {
+   "record": "JS40299",
+   "path": "WFDBRecords/40/408/JS40299.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 55,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 9.584426879882812e-05,
+   "quality_score": 0.0005048513412475586,
+   "hr": 78.8
+  },
+  {
+   "record": "JS40450",
+   "path": "WFDBRecords/41/410/JS40450.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 69,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0006734132766723633,
+   "quality_score": 0.00023752450942993164,
+   "hr": 93.8
+  },
+  {
+   "record": "JS40601",
+   "path": "WFDBRecords/41/412/JS40601.hea",
+   "dx": [
+    "426783006",
+    "55827005"
+   ],
+   "group": "SR_plus_other",
+   "age": 0,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0003312826156616211,
+   "quality_score": 1.3709068298339844e-05,
+   "hr": 83.3
+  },
+  {
+   "record": "JS40752",
+   "path": "WFDBRecords/41/413/JS40752.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 74,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0027260184288024902,
+   "quality_score": 0.00030612945556640625,
+   "hr": 69.8
+  },
+  {
+   "record": "JS40903",
+   "path": "WFDBRecords/41/415/JS40903.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 19,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.007015347480773926,
+   "quality_score": 0.0002563595771789551,
+   "hr": 68.6
+  },
+  {
+   "record": "JS41054",
+   "path": "WFDBRecords/41/416/JS41054.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 52,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0003578662872314453,
+   "quality_score": 0.008103430271148682,
+   "hr": 60.5
+  },
+  {
+   "record": "JS41205",
+   "path": "WFDBRecords/41/418/JS41205.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 10,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.03426623344421387,
+   "quality_score": 0.0011640191078186035,
+   "hr": 76.3
+  },
+  {
+   "record": "JS41356",
+   "path": "WFDBRecords/41/419/JS41356.hea",
+   "dx": [
+    "426783006"
+   ],
+   "group": "SR_only",
+   "age": 66,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00020426511764526367,
+   "quality_score": 0.0005997419357299805,
+   "hr": 77.8
+  },
+  {
+   "record": "JS41507",
+   "path": "WFDBRecords/42/421/JS41507.hea",
+   "dx": [
+    "164930006",
+    "427084000",
+    "428417006"
+   ],
+   "group": "OTHER_noSR",
+   "age": 33,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00111466646194458,
+   "quality_score": 4.696846008300781e-05,
+   "hr": 101.5
+  },
+  {
+   "record": "JS41658",
+   "path": "WFDBRecords/42/422/JS41658.hea",
+   "dx": [
+    "164934002",
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 52,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.015505492687225342,
+   "quality_score": 0.0022436976432800293,
+   "hr": 106.2
+  },
+  {
+   "record": "JS41809",
+   "path": "WFDBRecords/42/424/JS41809.hea",
+   "dx": [
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 51,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.235548734664917,
+   "hr": null
+  },
+  {
+   "record": "JS41960",
+   "path": "WFDBRecords/42/425/JS41960.hea",
+   "dx": [
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 18,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00012612342834472656,
+   "quality_score": 0.0008963942527770996,
+   "hr": 105.3
+  },
+  {
+   "record": "JS42111",
+   "path": "WFDBRecords/42/427/JS42111.hea",
+   "dx": [
+    "427084000",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 56,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00424271821975708,
+   "quality_score": 0.0009654760360717773,
+   "hr": 122.4
+  },
+  {
+   "record": "JS42262",
+   "path": "WFDBRecords/42/428/JS42262.hea",
+   "dx": [
+    "427084000",
+    "429622005",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 52,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.06784480810165405,
+   "quality_score": 3.7670135498046875e-05,
+   "hr": 134.5
+  },
+  {
+   "record": "JS42413",
+   "path": "WFDBRecords/43/430/JS42413.hea",
+   "dx": [
+    "164934002",
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 55,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.000425875186920166,
+   "quality_score": 0.0008535385131835938,
+   "hr": 110.3
+  },
+  {
+   "record": "JS42564",
+   "path": "WFDBRecords/43/431/JS42564.hea",
+   "dx": [
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 36,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0002478957176208496,
+   "quality_score": 0.000513911247253418,
+   "hr": 107.5
+  },
+  {
+   "record": "JS42715",
+   "path": "WFDBRecords/43/433/JS42715.hea",
+   "dx": [
+    "164934002",
+    "427084000",
+    "59931005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 68,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0002440810203552246,
+   "quality_score": 0.00019913911819458008,
+   "hr": 114.1
+  },
+  {
+   "record": "JS42866",
+   "path": "WFDBRecords/43/434/JS42866.hea",
+   "dx": [
+    "164934002",
+    "427084000",
+    "67751000119106"
+   ],
+   "group": "OTHER_noSR",
+   "age": 84,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.06982970237731934,
+   "quality_score": 0.014103949069976807,
+   "hr": 133.3
+  },
+  {
+   "record": "JS43017",
+   "path": "WFDBRecords/43/436/JS43017.hea",
+   "dx": [
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 7,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0009121894836425781,
+   "quality_score": 0.002108633518218994,
+   "hr": 136.7
+  },
+  {
+   "record": "JS43168",
+   "path": "WFDBRecords/43/437/JS43168.hea",
+   "dx": [
+    "427084000",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 52,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.001462101936340332,
+   "quality_score": 0.0005064010620117188,
+   "hr": 126.1
+  },
+  {
+   "record": "JS43319",
+   "path": "WFDBRecords/43/439/JS43319.hea",
+   "dx": [
+    "427084000",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 19,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0002148747444152832,
+   "quality_score": 0.0023210644721984863,
+   "hr": 109.9
+  },
+  {
+   "record": "JS43470",
+   "path": "WFDBRecords/44/440/JS43470.hea",
+   "dx": [
+    "427084000",
+    "55827005",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 46,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.02261298894882202,
+   "quality_score": 0.00011837482452392578,
+   "hr": 127.7
+  },
+  {
+   "record": "JS43621",
+   "path": "WFDBRecords/44/442/JS43621.hea",
+   "dx": [
+    "427084000",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 67,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0012044906616210938,
+   "quality_score": 0.0003052949905395508,
+   "hr": 109.9
+  },
+  {
+   "record": "JS43772",
+   "path": "WFDBRecords/44/443/JS43772.hea",
+   "dx": [
+    "427084000",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 22,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0008121132850646973,
+   "quality_score": 0.0007366538047790527,
+   "hr": 124.0
+  },
+  {
+   "record": "JS43923",
+   "path": "WFDBRecords/44/445/JS43923.hea",
+   "dx": [
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 15,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "borderline",
+   "afib_score": 0.05539703369140625,
+   "quality_score": 0.0007652044296264648,
+   "hr": 113.4
+  },
+  {
+   "record": "JS44074",
+   "path": "WFDBRecords/44/446/JS44074.hea",
+   "dx": [
+    "427084000",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 43,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0005083084106445312,
+   "quality_score": 0.002911865711212158,
+   "hr": 101.7
+  },
+  {
+   "record": "JS44225",
+   "path": "WFDBRecords/44/448/JS44225.hea",
+   "dx": [
+    "164934002",
+    "427084000",
+    "59931005"
+   ],
+   "group": "OTHER_noSR",
+   "age": 63,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.003714442253112793,
+   "quality_score": 0.0017365813255310059,
+   "hr": 103.1
+  },
+  {
+   "record": "JS44376",
+   "path": "WFDBRecords/44/449/JS44376.hea",
+   "dx": [
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 4,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.003057420253753662,
+   "quality_score": 0.0011931657791137695,
+   "hr": 131.0
+  },
+  {
+   "record": "JS44527",
+   "path": "WFDBRecords/45/451/JS44527.hea",
+   "dx": [
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 70,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.0006120204925537109,
+   "quality_score": 0.0003674030303955078,
+   "hr": 102.2
+  },
+  {
+   "record": "JS44678",
+   "path": "WFDBRecords/45/452/JS44678.hea",
+   "dx": [
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 48,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00040036439895629883,
+   "quality_score": 0.0010873079299926758,
+   "hr": 106.0
+  },
+  {
+   "record": "JS44829",
+   "path": "WFDBRecords/45/454/JS44829.hea",
+   "dx": [
+    "164934002",
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 21,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.00019317865371704102,
+   "quality_score": 0.0005156993865966797,
+   "hr": 106.4
+  },
+  {
+   "record": "JS44980",
+   "path": "WFDBRecords/45/455/JS44980.hea",
+   "dx": [
+    "164934002",
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 63,
+   "sex": "Male",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.003507077693939209,
+   "quality_score": 0.0002422928810119629,
+   "hr": 101.4
+  },
+  {
+   "record": "JS45131",
+   "path": "WFDBRecords/45/457/JS45131.hea",
+   "dx": [
+    "427084000"
+   ],
+   "group": "OTHER_noSR",
+   "age": 53,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.001927018165588379,
+   "quality_score": 0.0027959346771240234,
+   "hr": 133.9
+  },
+  {
+   "record": "JS45282",
+   "path": "WFDBRecords/45/458/JS45282.hea",
+   "dx": [
+    "427084000",
+    "55827005",
+    "55930002"
+   ],
+   "group": "OTHER_noSR",
+   "age": 87,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "low",
+   "afib_score": 0.023386061191558838,
+   "quality_score": 0.034452736377716064,
+   "hr": 107.9
+  },
+  {
+   "record": "JS45433",
+   "path": "WFDBRecords/46/460/JS45433.hea",
+   "dx": [
+    "81898007"
+   ],
+   "group": "OTHER_noSR",
+   "age": 89,
+   "sex": "Female",
+   "fs": 500,
+   "header_erratum": false,
+   "duration_s": 10.0,
+   "band": "unreadable",
+   "afib_score": null,
+   "quality_score": 0.13232797384262085,
+   "hr": null
+  }
+ ]
+}

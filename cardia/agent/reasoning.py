@@ -14,9 +14,24 @@ def cha2ds2_va(age, sex, risk):
     and reported as missing so nobody mistakes absence for absence of risk."""
     risk = risk if isinstance(risk, dict) else {}
     score, parts, missing = 0, [], []
+    if type(age) is float and age.is_integer():
+        age = int(age)  # JSON round-trip of a recorded integer age
     if type(age) is not int or not (0 <= age <= 130):
         age = None
         missing.append("age")
+    elif age < 18:
+        # CHA2DS2-VA is an adult AF score; a calculated 0 for a child
+        # reads as reassurance it cannot give (round-4 probe).
+        return {"score": None, "partial_score": None,
+                "status": "not_applicable_age", "components": [],
+                "missing_inputs": [],
+                "interpretation": "Not applicable: CHA2DS2-VA is an adult "
+                "score and recorded age is under 18. No stroke-risk "
+                "score is calculated.",
+                "guideline": "CHA2DS2-VA, ESC 2024", "provisional": True,
+                "applicability": "adult, clinician-confirmed AFib only",
+                "note": "no treatment implication; clinician judgement "
+                        "for paediatric rhythm findings"}
     elif age >= 75:
         score += 2; parts.append("age>=75 (+2)")
     elif age >= 65:
@@ -49,13 +64,49 @@ def cha2ds2_va(age, sex, risk):
             "interpretation": interpretation,
             "guideline": "CHA2DS2-VA, ESC 2024",
             "provisional": True,
-            "note": "provisional until AFib clinician-confirmed; anticoagulation "
-                    "recommended at score >=2, consider at 1; decision is the "
-                    "clinician's, with bleeding/contraindication check"}
+            # A screening band is not AFib: presenting the score beside
+            # a low/unreadable band with an unconditional treatment
+            # threshold invites acting on a rhythm nobody confirmed.
+            "applicability": "only if AFib is clinician-confirmed; not "
+                             "applicable to a screening band alone",
+            "note": "provisional until AFib clinician-confirmed; guideline "
+                    "thresholds (anticoagulation recommended at score >=2, "
+                    "consider at 1) apply only after that confirmation, "
+                    "with bleeding/contraindication check; decision is the "
+                    "clinician's and no treatment is ordered here"}
+
+# Plausible ranges for measured features. Outside = corrupt/not
+# measured, never a finding: round-4 probe fed heart_rate 9999,
+# rr_cv -0.5, entropy -3, autocorr 7, short_long 2.5 and got a
+# ranked differential plus a red flag quoting 9999 bpm as measured.
+# qrs_width_s 0 is the engine's not-measured code, not a 0 ms QRS.
+_PLAUSIBLE = {"heart_rate_bpm": (20, 300), "rr_cv": (0, 2.0),
+              "rr_entropy": (0, 3.6), "rr_autocorr1": (-1, 1),
+              "short_long_frac": (0, 1), "qrs_width_s": (0.01, 0.5),
+              "beats": (1, 100000), "rmssd_ms": (0, 2000)}
 
 def _feat(rhy, k):
     v = rhy.get(k) if isinstance(rhy, dict) else None
-    return float(v) if type(v) in (int, float) and math.isfinite(v) else None
+    if type(v) not in (int, float) or not math.isfinite(v):
+        return None
+    lo_hi = _PLAUSIBLE.get(k)
+    if lo_hi and not (lo_hi[0] <= v <= lo_hi[1]):
+        return None
+    return float(v)
+
+def _invalid_feats(rhy):
+    """Present-but-implausible features, named so corruption is visible
+    instead of silently dropped or, worse, reasoned from."""
+    if not isinstance(rhy, dict):
+        return []
+    out = []
+    for k in _PLAUSIBLE:
+        v = rhy.get(k)
+        if k == "qrs_width_s" and v == 0:
+            continue  # engine not-measured code, absent not corrupt
+        if v is not None and _feat(rhy, k) is None:
+            out.append(k)
+    return out
 
 def differential(rhy, band):
     """Rank competing explanations from measured rhythm pattern.
@@ -76,9 +127,9 @@ def differential(rhy, band):
     if missing:
         return [{"condition": "insufficient measured features",
                  "evidence_strength": 0,
-                 "evidence": [f"not measured: {', '.join(missing)}"],
+                 "evidence": [f"not measured or implausible: {', '.join(missing)}"],
                  "evidence_for": [],
-                 "evidence_against": [f"not measured: {', '.join(missing)}; "
+                 "evidence_against": [f"not measured or implausible: {', '.join(missing)}; "
                                       "no differential ranking is possible "
                                       "from absent features"],
                  "what_would_change_mind": "A readable trace with measured "
@@ -98,17 +149,32 @@ def differential(rhy, band):
     elif cv > 0.08: af += 1; af_for.append(f"RR CV {cv:.3f} (moderate irregularity)")
     else: af_against.append(f"RR CV {cv:.3f} <= 0.08 (near-regular; AFib usually irregular)")
     if ent > 1.8: af += 2; af_for.append(f"RR entropy {ent:.2f} > 1.8 (patternless intervals)")
-    else: af_against.append(f"RR entropy {ent:.2f} <= 1.8 (intervals not fully patternless)")
+    elif ent <= 1.2:
+        # MIT-BIH sinus-bradycardia windows ranked AF first 60/60 and
+        # trigeminy 13/13 with entropy ~0.9-2.3 vs AFIB median 2.42;
+        # low entropy is structured intervals, evidence against AF.
+        af -= 2; af_against.append(f"RR entropy {ent:.2f} <= 1.2 (structured/bimodal intervals, not patternless)")
+    else:
+        af -= 1; af_against.append(f"RR entropy {ent:.2f} <= 1.8 (intervals not fully patternless)")
+    # Evidence against must subtract, not just decorate: round-4 CinC
+    # evaluation (all 8,528 labelled traces, production quality gate +
+    # locked thresholds) ranked AF first in 1,217/4,420 scored NORMAL
+    # traces and 1,363/2,159 other-rhythm traces, because smooth
+    # phasic structure and couplet structure were listed against AF
+    # while its strength only ever accumulated.
     if abs(ac1) < 0.25 and cv > 0.08:
         af += 1; af_for.append(f"lag-1 autocorrelation {ac1:.2f} (no repeating pattern)")
     elif ac1 >= 0.35:
-        af_against.append(f"lag-1 autocorrelation {ac1:.2f} (smooth structured variation favours sinus mechanism)")
+        af -= 2; af_against.append(f"lag-1 autocorrelation {ac1:.2f} (smooth structured variation favours sinus mechanism)")
     elif ac1 <= -0.15:
-        af_against.append(f"lag-1 autocorrelation {ac1:.2f} (alternating short-long structure favours ectopy)")
+        af -= 1; af_against.append(f"lag-1 autocorrelation {ac1:.2f} (alternating short-long structure favours ectopy)")
     if sl < 0.08 and cv > 0.08:
         af += 1; af_for.append(f"short-long couplet fraction {sl:.3f} low (irregularity not couplet-structured)")
+    elif sl >= 0.10:
+        af -= 1; af_against.append(f"short-long couplet fraction {sl:.3f} (ectopy explains much of the irregularity)")
     elif sl >= 0.08:
-        af_against.append(f"short-long couplet fraction {sl:.3f} (ectopy explains part of the irregularity)")
+        af -= 1; af_against.append(f"short-long couplet fraction {sl:.3f} (ectopy explains part of the irregularity)")
+    af = max(0, af)
     cands.append(("atrial fibrillation", af, af_for, af_against,
                   "A regular repeat trace, visible P wave before each QRS on "
                   "12-lead, or irregularity fully explained by ectopic couplets "
@@ -121,7 +187,12 @@ def differential(rhy, band):
     if 120 <= hr <= 170 and cv < 0.08:
         fl += 2; fl_for.append(f"heart rate {hr:.0f} bpm regular (compatible with 2:1 flutter conduction, also sinus/SVT tachycardia)")
     elif cv > 0.08:
-        fl += 1; fl_for.append("irregular conduction could mimic AFib on RR features; flutter waves not measured, so not excludable here")
+        # Not-excludable is not evidence for: +1 here made flutter the
+        # top candidate in 105 normal + 105 other-rhythm CinC traces
+        # once AF was penalised out (round-4 re-evaluation). Strength
+        # stays 0; the candidate is appended below so it is named,
+        # never ranked first on absence of measurement.
+        fl_for.append("irregular conduction could mimic AFib on RR features; flutter waves not measured, so not excludable here")
     if cv <= 0.08 and not (120 <= hr <= 170):
         fl_against.append(f"regular rhythm at {hr:.0f} bpm gives no RR-pattern reason to suspect flutter")
     if ent > 1.8 and abs(ac1) < 0.25:
@@ -170,9 +241,12 @@ def differential(rhy, band):
     # 46/78 normal sinus traces "sinus arrhythmia". Require actual
     # interval variation, not just structure, before naming it.
     if ac1 > 0.35 and cv >= 0.05: sa += 3; sa_for.append(f"lag-1 autocorrelation {ac1:.2f} with RR CV {cv:.3f} (smooth phasic variation)")
+    if ac1 > 0.6 and cv >= 0.05: sa += 1; sa_for.append(f"lag-1 autocorrelation {ac1:.2f} strongly smooth (phasic, not patternless)")
     if 0.05 <= cv <= 0.12 and ac1 > 0.2: sa += 1; sa_for.append(f"RR CV {cv:.3f} modest with structured variation")
+    sa = min(sa, 4)
     if cv < 0.05: sa_against.append(f"RR CV {cv:.3f} minimal variation; normal sinus rhythm, not arrhythmia")
-    if cv > 0.12: sa_against.append(f"RR CV {cv:.3f} larger than typical sinus arrhythmia")
+    if cv > 0.12 and ac1 <= 0.35: sa_against.append(f"RR CV {cv:.3f} larger than typical sinus arrhythmia without smooth structure")
+    elif cv > 0.12: sa_for.append(f"RR CV {cv:.3f} large but variation is smooth/phasic, which sinus arrhythmia can produce")
     if ac1 < 0.2: sa_against.append(f"lag-1 autocorrelation {ac1:.2f} lacks smooth phasic pattern")
     if hr > 100:
         sa = min(sa, 1)
@@ -196,6 +270,39 @@ def differential(rhy, band):
                   "distinguishable from RR features alone.",
                   "12-lead ECG"))
 
+    # Irregular bradycardia stood nowhere: hr 38 with CV 0.25 ranked
+    # AF/sinus-arrhythmia tied top with no AV-block/sinus-node
+    # candidate a doctor would name first (round-4 probe).
+    if hr < 50 and cv >= 0.08:
+        cands.append(("irregular bradycardia (AV block / sinus node / "
+                      "slow AF response not separable)",
+                      3 if hr < 40 else 2,
+                      [f"heart rate {hr:.0f} bpm with RR CV {cv:.3f} "
+                       "(slow and irregular)"],
+                      ["RR pattern alone cannot separate AV block, sinus "
+                       "node dysfunction, ectopy with pauses, or AF with "
+                       "slow ventricular response"],
+                      "12-lead atrial activity and PR/conduction pattern "
+                      "separate AV block and sinus node disease from AF; "
+                      "symptoms (syncope) change urgency.",
+                      "12-lead ECG; clinician review same day if symptomatic"))
+
+    # Structured pauses: large CV but low entropy and no couplets =
+    # bimodal intervals (dropped beats/pauses), which ranked AF first
+    # in 60/60 MIT-BIH sinus-bradycardia windows. Pattern present in
+    # 51/60 SBR, 0/47 MIT AFIB, 7/653 CinC AFib traces.
+    if cv > 0.2 and ent < 1.3 and sl < 0.05:
+        cands.append(("structured pauses / dropped beats (sinus pause, "
+                      "AV block, blocked ectopy not separable)", 3,
+                      [f"RR CV {cv:.3f} with entropy {ent:.2f} and "
+                       f"short-long fraction {sl:.3f} (bimodal intervals, "
+                       "not patternless)"],
+                      ["atrial activity/conduction not measured; AF with "
+                       "pauses can coexist"],
+                      "12-lead conduction pattern and pause timing "
+                      "separate sinus pause, AV block and blocked ectopy.",
+                      "12-lead ECG; longer monitoring on clinician judgement"))
+
     # Wide complex stands alone: previously it only decorated the
     # rate candidate and vanished entirely at a normal rate.
     if qrs is not None and qrs > DEFAULT_PROTOCOL["wide_qrs_s"]:
@@ -214,22 +321,70 @@ def differential(rhy, band):
             "evidence_strength_note": "unvalidated heuristic count, "
             "not a probability and not calibrated"}
            for n, s, f, a, w, t in cands if s > 0]
+    if cv > 0.08 and not any(d["condition"] == "atrial flutter" for d in out):
+        # named as not-excludable at strength 0, appended last
+        _fl = [c for c in cands if c[0] == "atrial flutter"][0]
+        out.append({"condition": _fl[0], "evidence_strength": 0,
+                    "evidence": _fl[2] or _fl[3], "evidence_for": _fl[2],
+                    "evidence_against": _fl[3],
+                    "what_would_change_mind": _fl[4],
+                    "discriminating_test": _fl[5],
+                    "evidence_strength_note": "unvalidated heuristic count, "
+                    "not a probability and not calibrated",
+                    "ranking_note": "not excludable on RR features; "
+                    "strength 0 is absence of measurement, not evidence "
+                    "for flutter"})
+    if out and out[0]["evidence_strength"] <= 1:
+        out[0]["ranking_note"] = (out[0].get("ranking_note", "") +
+            " Weak sole/leading candidate (strength <=1): pattern is "
+            "largely unexplained by measured features; clinician "
+            "visual read decides.").strip()
     # AF vs flutter with variable conduction is indistinguishable on RR
     # features: Chapman flutter traces ranked AF first in 77/88 scored.
     # The ranking must say so instead of presenting AF as the answer.
+    # Ties were silently broken by candidate insertion order (AF
+    # first): CinC scored traces tied at the top in 602/7,232. A tie
+    # must read as co-leading, never as a winner.
+    if len(out) > 1 and out[0]["evidence_strength"] > 0 and \
+            out[0]["evidence_strength"] == out[1]["evidence_strength"]:
+        tied = [d["condition"] for d in out
+                if d["evidence_strength"] == out[0]["evidence_strength"]]
+        for d in out[:len(tied)]:
+            d["co_leading_with"] = [t for t in tied if t != d["condition"]]
+            d["ranking_note"] = (
+                "co-leading heuristic strengths; order among tied "
+                "candidates is arbitrary, not a ranking. Clinician "
+                "visual read / 12-lead discriminates.")
+    # Regular tachycardia at ~150: sinus tachycardia ranked above
+    # flutter although 2:1 flutter is the classic regular ~150 and
+    # atrial activity is not measured.
+    if 140 <= hr <= 170 and cv < 0.08:
+        for d in out:
+            if d["condition"] in ("sinus tachycardia", "atrial flutter"):
+                other = ("atrial flutter" if d["condition"] ==
+                         "sinus tachycardia" else "sinus tachycardia")
+                d.setdefault("indistinguishable_from", [])
+                if other not in d["indistinguishable_from"]:
+                    d["indistinguishable_from"].append(other)
+                note = (f"regular rate {hr:.0f} bpm: 2:1 atrial flutter, "
+                        "sinus tachycardia and SVT cannot be separated "
+                        "without atrial activity (not measured)")
+                d["ranking_note"] = (d.get("ranking_note", "") + " " + note).strip()
     names = [d["condition"] for d in out]
     if "atrial fibrillation" in names and "atrial flutter" in names:
         for d in out:
             if d["condition"] in ("atrial fibrillation", "atrial flutter"):
                 other = ("atrial flutter" if d["condition"] ==
                          "atrial fibrillation" else "atrial fibrillation")
-                d["indistinguishable_from"] = [other]
-                d["ranking_note"] = (
-                    "AF and flutter with variable conduction cannot be "
-                    "separated by RR features (atrial activity not "
-                    "measured); order is heuristic, not a diagnosis. "
-                    "In Chapman external data flutter ranked AF-first "
-                    "in 77/88 scored traces.")
+                d.setdefault("indistinguishable_from", [])
+                if other not in d["indistinguishable_from"]:
+                    d["indistinguishable_from"].append(other)
+                note = ("AF and flutter with variable conduction cannot be "
+                        "separated by RR features (atrial activity not "
+                        "measured); order is heuristic, not a diagnosis. "
+                        "In Chapman external data flutter ranked AF-first "
+                        "in 77/88 scored traces.")
+                d["ranking_note"] = (d.get("ranking_note", "") + " " + note).strip()
     if beats is not None and beats < 10:
         for d in out:
             d["low_beat_count"] = beats
@@ -268,24 +423,48 @@ def longitudinal_trend(events):
     counted, never invented. Display only."""
     if not isinstance(events, list):
         events = []
+    # first/latest must be chronological, not list order: sort by the
+    # recorded timestamp when every recording event carries one
+    # (round-4 probe: a score-only event invented a -0.89 delta, and
+    # unsorted input reversed the trend direction).
+    _recs = [e for e in events if isinstance(e, dict)
+             and e.get("type") != "clinician_decision"]
+    if _recs and all(type(e.get("at")) in (int, float)
+                     and math.isfinite(e["at"]) for e in _recs):
+        events = sorted(events,
+                        key=lambda e: e.get("at")
+                        if isinstance(e, dict)
+                        and type(e.get("at")) in (int, float)
+                        and math.isfinite(e["at"]) else 0)
     bands, scores, hrs, decisions, ignored = {}, [], [], 0, 0
+    _seen_recording_ids = set()
     for e in events:
         if not isinstance(e, dict):
             ignored += 1; continue
         if e.get("type") == "clinician_decision":
             decisions += 1; continue
+        rid = e.get("recording_id")
+        if rid is not None:
+            if rid in _seen_recording_ids:
+                ignored += 1; continue  # duplicate event, not a recording
+            _seen_recording_ids.add(rid)
         b = e.get("band")
         if b in ("low", "borderline", "high", "unreadable", "held"):
             bands[b] = bands.get(b, 0) + 1
         elif b is not None:
             ignored += 1
         s = e.get("score", e.get("afib_score"))
-        if type(s) in (int, float) and math.isfinite(s) and 0 <= s <= 1:
+        # scores/HR only from actual scored recordings: a score-only
+        # or held/unreadable event carrying one is corrupt, and must
+        # not become the trend's first/latest point
+        if b in ("low", "borderline", "high") and \
+                type(s) in (int, float) and math.isfinite(s) and 0 <= s <= 1:
             scores.append(float(s))
         elif s is not None:
-            ignored += 1  # out-of-range score is corrupt, not a trend
+            ignored += 1
         h = e.get("heart_rate_bpm", e.get("hr"))
-        if type(h) in (int, float) and math.isfinite(h) and 20 <= h <= 300:
+        if b in ("low", "borderline", "high", "unreadable") and \
+                type(h) in (int, float) and math.isfinite(h) and 20 <= h <= 300:
             hrs.append(float(h))
         elif h is not None:
             ignored += 1
@@ -301,8 +480,12 @@ def longitudinal_trend(events):
     if len(hrs) >= 2:
         out["hr_first_bpm"], out["hr_latest_bpm"] = hrs[0], hrs[-1]
         out["hr_delta_bpm"] = round(hrs[-1] - hrs[0], 1)
-    if n:
-        out["unreadable_fraction"] = round(bands.get("unreadable", 0) / n, 3)
+    _attempted = n - bands.get("held", 0)  # held = inference never attempted
+    if _attempted:
+        out["unreadable_fraction"] = round(
+            bands.get("unreadable", 0) / _attempted, 3)
+    if bands.get("held"):
+        out["held_recordings"] = bands["held"]
     patterns = []
     if bands.get("high") and bands.get("low"):
         patterns.append("mixed high and low bands over time: compatible with "
@@ -356,7 +539,20 @@ def reason(patient, analysis, rhy, history=None):
     quality = analysis.get("quality_score")
     quality = float(quality) if type(quality) in (int, float) and math.isfinite(quality) else None
     score_context = None
-    if score is not None:
+    if band in ("held", "unreadable"):
+        # No inference was run/issued: a score value in the record is
+        # inconsistent and must not be displayed as this trace's score
+        # (round-4 probe: held + afib_score 0.95 presented cleanly).
+        score_context = {"afib_score": None, "quality_score": quality,
+                         "locked_thresholds": dict(thr),
+                         "interpretation": "no AFib score issued (quality "
+                                           "gate / governance); absence of "
+                                           "score is not a normal result"
+                                           + ("; a score value present in "
+                                              "the record is disregarded as "
+                                              "inconsistent with this band"
+                                              if score is not None else "")}
+    elif score is not None:
         nearest = min((thr["borderline"], thr["high"]), key=lambda t: abs(score - t))
         score_context = {
             "afib_score": score, "locked_thresholds": dict(thr),
@@ -402,8 +598,14 @@ def reason(patient, analysis, rhy, history=None):
             inconsistencies.append(
                 f"quality_score {quality} at/above locked reject "
                 f"threshold {thr['quality']} but band {band} was scored")
-    if band == "unreadable" and score is not None:
-        inconsistencies.append("unreadable band carrying an afib_score")
+    if band in ("unreadable", "held") and score is not None:
+        inconsistencies.append(f"{band} band carrying an afib_score "
+                               "(no inference issued for this band)")
+    invalid_feats = _invalid_feats(rhy)
+    if invalid_feats:
+        inconsistencies.append(
+            "implausible measured feature(s) disregarded as corrupt: "
+            + ", ".join(invalid_feats))
     out = {"band": band,
            "differential": ([] if _no_inference or not rhy
                             else differential(rhy, band)),
@@ -412,8 +614,13 @@ def reason(patient, analysis, rhy, history=None):
                "no rhythm inference was run on this trace"
                if _no_inference else None),
            "result_inconsistencies": inconsistencies,
+           # sanitised: protocol.rhythm_flags defaults absent to 0 and
+           # would flag implausible values (hr 9999) as observed patterns
            "rhythm_flags": ([] if _no_inference or not rhy
-                            else rhythm_flags(rhy, band)),
+                            else rhythm_flags(
+                                {k: _feat(rhy, k) for k in _PLAUSIBLE
+                                 if _feat(rhy, k) is not None}, band)),
+           "invalid_features_disregarded": invalid_feats,
            "measured_features": measured,
            "not_measured": ["atrial activity (P waves / flutter waves)",
                             "QRS morphology beyond width proxy",
@@ -527,6 +734,48 @@ def reason(patient, analysis, rhy, history=None):
              "trigger": "programme schedule"},
             {"test": "repeat / longer monitoring", "why": "only if symptoms or clinician concern",
              "trigger": "symptom-driven, clinician judgement"}]
+    # Band vs differential discordance must be named, not papered
+    # over by band text: round-4 CinC evaluation found low band +
+    # AF-top differential in 1,059 normal traces under the old
+    # weights (596 after penalty fix) while the assessment read
+    # "Regular rhythm pattern; no AFib signal", and high band +
+    # non-AF top in 33 scored traces. The model and the heuristic
+    # can legitimately disagree; the clinician read resolves it.
+    discordance = None
+    _diff = out["differential"]
+    if _diff and band == "low" and \
+            _diff[0]["condition"] == "atrial fibrillation" and \
+            _diff[0]["evidence_strength"] >= 2:
+        discordance = (
+            "low screening band but RR-pattern differential ranks "
+            "atrial fibrillation first (heuristic strength "
+            f"{_diff[0]['evidence_strength']}); model and pattern "
+            "heuristic disagree")
+        out["assessment"] = (
+            "Low AFib screening band, but the measured RR pattern is "
+            "irregular enough that the differential ranks atrial "
+            "fibrillation first. This is not a regular-rhythm result "
+            "until a clinician reads the trace. Not a diagnosis.")
+        out["next_action"] = (
+            "Clinician visual read of this trace to resolve "
+            "band/differential discordance before the routine "
+            "pathway; if the read is regular/sinus or ectopy-"
+            "explained, routine re-screen per program schedule")
+        out["uncertainty_detail"]["level"] = "high"
+    elif _diff and band == "high" and \
+            _diff[0]["condition"] != "atrial fibrillation":
+        discordance = (
+            "high screening band but RR-pattern differential ranks "
+            f"'{_diff[0]['condition']}' first, not atrial "
+            "fibrillation; model and pattern heuristic disagree")
+        out["assessment"] += (
+            " Note discordance: the RR-pattern differential ranks "
+            f"'{_diff[0]['condition']}' first — clinician visual "
+            "confirmation is essential before any AFib pathway step.")
+        out["uncertainty_detail"]["level"] = "high"
+    out["band_differential_discordance"] = discordance
+    if discordance:
+        out["uncertainty_detail"]["sources"].append(discordance)
     _lo, _hi = DEFAULT_PROTOCOL["urgent_hr_bpm"]
     hr = _feat(rhy, "heart_rate_bpm") if isinstance(rhy, dict) else None
     present = []
@@ -535,26 +784,56 @@ def reason(patient, analysis, rhy, history=None):
                        f"range {_lo}-{_hi} (candidate threshold, protocol "
                        f"{DEFAULT_PROTOCOL['version']} draft)")
     symptoms = analysis.get("symptoms")
+    other_symptoms, malformed_symptoms = [], []
     if isinstance(symptoms, dict):
-        for s in ("chest_pain", "syncope", "severe_breathlessness"):
+        # focal neurology was asked in red_flag_questions but a
+        # recorded focal_weakness=True was silently ignored; and
+        # non-boolean values ("yes", 1) vanished without a trace.
+        for s in ("chest_pain", "syncope", "severe_breathlessness",
+                  "focal_weakness", "speech_change"):
             if symptoms.get(s) is True:
                 present.append(f"reported symptom: {s.replace('_', ' ')}")
+        for s, v in symptoms.items():
+            if v is True and s not in ("chest_pain", "syncope",
+                                       "severe_breathlessness",
+                                       "focal_weakness", "speech_change"):
+                other_symptoms.append(str(s).replace("_", " "))
+            elif v is not None and type(v) is not bool:
+                malformed_symptoms.append(str(s))
     out["red_flags_present"] = present
-    if present and band in ("low", "borderline"):
+    out["other_symptoms_reported"] = other_symptoms
+    out["malformed_symptom_values"] = malformed_symptoms
+    if malformed_symptoms:
+        out["uncertainty_detail"]["sources"].append(
+            "symptom value(s) recorded non-boolean for "
+            + ", ".join(malformed_symptoms)
+            + "; symptom status unknown, ask the patient directly")
+    if present:
         # A low band must never read "routine re-screen" beside a
-        # measured HR of 180 or reported chest pain (round-3 probe).
-        out["next_action"] = ("Same-day clinician escalation for red "
-                              "flag(s) present, regardless of band: "
-                              + "; ".join(present))
+        # measured HR of 180 or reported chest pain (round-3 probe);
+        # round-4: unreadable/held/high also kept their routine
+        # next_action ("re-record", "resolve governance hold")
+        # beside reported chest pain. Escalation leads every band.
+        escalation = ("Same-day clinician escalation for red "
+                      "flag(s) present, regardless of band: "
+                      + "; ".join(present))
+        if band in ("low", "borderline"):
+            out["next_action"] = escalation
+        else:
+            out["next_action"] = escalation + ". Then: " + out["next_action"]
         out["uncertainty_detail"]["sources"].append(
             "red flag present overrides band-based routine pathway")
     if inconsistencies:
         out["assessment"] = ("INCONSISTENT RESULT — do not act on the "
                              "band: " + "; ".join(inconsistencies) +
                              ". Clinician/integrity review required.")
-        out["next_action"] = ("Integrity review of this recording "
-                              "before any clinical pathway step; "
-                              "repeat recording if clinician advises.")
+        integrity = ("Integrity review of this recording "
+                     "before any clinical pathway step; "
+                     "repeat recording if clinician advises.")
+        # a red flag does not stop being urgent because the record
+        # is also inconsistent: keep escalation first
+        out["next_action"] = (out["next_action"] + " " + integrity
+                              if present else integrity)
         out["uncertainty_detail"]["level"] = "high"
         out["uncertainty_detail"]["sources"].append(
             "score/band/quality disagree under locked thresholds")
