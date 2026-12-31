@@ -2402,3 +2402,55 @@ only caught by the audit hash chain; no named-owner roster or
 operator repair tooling yet.
 Suite 261 passed. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+External Chapman offset22 (twenty-sixth disjoint systematic
+sample, verified disjoint before scoring, hash mismatches 0):
+AFIB n=11 (7 high/2 borderline/2 unreadable/0 low, coverage
+81.8% this sample); SR-only 32 low/3 unreadable/0 high;
+flutter 80.5% of scored high; OTHER_noSR 2.9% high.
+Combined n=7,821 unique, 0 overlap: AFIB n=304, 235 high/
+17 borderline/9 low/43 unreadable, coverage 85.9% Wilson
+[0.815,0.893] remains the clear weakness (quality gate rejects
+~1 in 7 AFIB in this 10s/500Hz domain), scored sensitivity high
+235/261 [0.858,0.931], high-or-borderline 252/261
+[0.936,0.982], missed-low 9. SR-only specificity 992/993
+[0.994,1.000], AUC 0.9986. Flutter 75.5% of scored high;
+OTHER_noSR 5.0% high. Subgroups AFIB scored >=65 172/190,
+<65 63/71, female 96/106, male 139/155; SR-only high 1
+(<65 male) - still too small for fairness claims. Caveats
+unchanged: 10s below >=30s preferred, label errata, systematic
+sample not full database. Thresholds NOT changed to chase
+coverage or missed lows. Not clinical validation.
+
+Adversarial: forging referral state pending->completed,
+destination redirected and due pushed a year out in the row
+alone verified 'clean', vanished from overdue tracking, and
+allowed a second active referral for the same recording
+(verified live on a real AFib trace): state/destination/due
+rested on one editable row while history and audit still
+recorded pending at the original destination. Referral row
+must now agree with its history (latest entry) and audit
+copies (creation due + destination hash, latest referral_*
+action) via core.referral_corrupt; creation audit records
+due/dest_sha256 (legacy plain-destination copy still honoured,
+absent audit copy is not a disagreement). referral_overdue
+surfaces corrupt referrals flagged referral_corrupt in any
+state, create_referral treats a corrupt referral as an active
+blocker, referral_transition refuses, integrity flags
+corrupt_referral_state_or_due. Decision-flip/reopen
+cancellation now appends history + referral_cancelled audit
+(core.cancel_referrals) so legitimate cancellation stays in
+agreement. Regression test
+test_forged_referral_state_destination_due_not_clean_or_duplicable.
+Research: closed-loop referral practice (CMS Closing the
+Referral Loop; IHI) - every open referral needs a named
+owner, current status, destination and dated next action,
+tracked until a known closure, never closed on silence; a
+status/destination/due that can be quietly rewritten defeats
+that tracking. Honest limit: copy agreement cannot prove the
+referral was truly sent/received; editing row, history and
+audit consistently is only caught by the audit hash chain; no
+external specialist system, named-owner roster or operator
+repair tooling yet.
+Suite 262 passed. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

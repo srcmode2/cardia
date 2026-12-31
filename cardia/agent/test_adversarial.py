@@ -2006,9 +2006,11 @@ def test_corrupt_referral_due_state_not_invisible_or_duplicable():
     row = [x for x in clinical.referral_overdue()
            if x["id"] == ref["referral_id"]][0]
     assert row["due_corrupt"] is True and row["state_corrupt"] is False
-    c.execute("UPDATE referrals SET due=0 WHERE id=?",
-              (ref["referral_id"],)); c.commit()
-    row = [x for x in clinical.referral_overdue()
+    # restore the recorded due and simulate overdue via now= :
+    # rewriting due alone is now copy disagreement, not a clock
+    c.execute("UPDATE referrals SET due=? WHERE id=?",
+              (ref["due"], ref["referral_id"])); c.commit()
+    row = [x for x in clinical.referral_overdue(now=ref["due"] + 86400)
            if x["id"] == ref["referral_id"]][0]
     assert row["overdue"] is True and row["due_corrupt"] is False
     assert not any(i["check"] == "corrupt_referral_state_or_due"
@@ -2618,4 +2620,51 @@ def test_forged_task_priority_and_tier_not_clean_buried_or_blocking():
     # genuine pathway still works
     core.clinician_decision(r["recording_id"], "afib_confirmed",
                             actor="dr1")
+    assert integrity.verify()["verdict"] == "clean"
+
+def test_forged_referral_state_destination_due_not_clean_or_duplicable():
+    """Forging referral state pending->completed, destination and
+    due in the row alone verified 'clean', vanished from overdue
+    tracking, and allowed a second active referral (verified live
+    on a real AFib trace): state/destination/due rested on one
+    editable row while history/audit still recorded pending at
+    the original destination. Copies must agree."""
+    from agent import integrity
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    rid = r["recording_id"]
+    core.clinician_decision(rid, "afib_confirmed", actor="dr1")
+    ref = clinical.create_referral(rid, "Cardiology")
+    assert integrity.verify()["verdict"] == "clean"
+    c = core.db()
+    orig = dict(c.execute("SELECT state,destination,due FROM referrals "
+                          "WHERE id=?", (ref["referral_id"],)).fetchone())
+    c.execute("UPDATE referrals SET state='completed', "
+              "destination='Elsewhere', due=due+31536000 WHERE id=?",
+              (ref["referral_id"],)); c.commit()
+    v = integrity.verify()
+    assert v["verdict"] != "clean"
+    assert any(i["check"] == "corrupt_referral_state_or_due"
+               for i in v["issues"])
+    over = clinical.referral_overdue()
+    assert [x["id"] for x in over] == [ref["referral_id"]]
+    assert over[0]["referral_corrupt"] and not over[0]["overdue"]
+    with pytest.raises(core.InputError):
+        clinical.create_referral(rid, "Second Cardiology")
+    with pytest.raises(core.InputError):
+        clinical.referral_transition(ref["referral_id"], "sent", "dr1")
+    # restored copies verify clean; genuine pathway still works,
+    # including decision-flip cancellation writing history+audit
+    c.execute("UPDATE referrals SET state=?, destination=?, due=? "
+              "WHERE id=?", (orig["state"], orig["destination"],
+                             orig["due"], ref["referral_id"])); c.commit()
+    assert integrity.verify()["verdict"] == "clean"
+    clinical.referral_transition(ref["referral_id"], "sent", "dr1")
+    assert integrity.verify()["verdict"] == "clean"
+    core.clinician_decision(rid, "inconclusive", actor="dr1")
+    assert c.execute("SELECT state FROM referrals WHERE id=?",
+                     (ref["referral_id"],)).fetchone()[0] == "cancelled"
+    assert integrity.verify()["verdict"] == "clean"
+    core.clinician_decision(rid, "afib_confirmed", actor="dr1")
+    assert clinical.create_referral(rid, "Cardiology")["state"] == "pending"
     assert integrity.verify()["verdict"] == "clean"

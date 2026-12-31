@@ -518,6 +518,110 @@ NOTIFICATION_CHANNELS = ("sms", "whatsapp")
 JOB_KINDS = ("ingest",)
 JOB_STATES = ("pending", "running", "done", "dead_letter")
 
+# Every referral state the pathway creates. Forging a referral row
+# alone (state pending->completed, destination redirected, due
+# pushed a year out) verified 'clean', vanished from overdue
+# tracking, and allowed a second active referral for the same
+# recording (verified live 2026-12-31): state/destination/due
+# rested on one editable row while history and the audit trail
+# still recorded pending at the original destination. The row
+# must agree with its history (latest entry) and audit copies
+# (creation destination/due, latest referral_* action). Absent
+# audit copy (legacy row) is not a disagreement; empty/corrupt
+# history is. Surface, never repair silently.
+REFERRAL_STATES = ("pending", "sent", "acknowledged",
+                   "appointment_booked", "missed", "failed",
+                   "unreachable", "attended", "completed", "cancelled")
+REFERRAL_TERMINAL = ("completed", "cancelled")
+
+def referral_corrupt(c, ref):
+    """Referral row vs history/audit copies (see REFERRAL_STATES)."""
+    def _get(k):
+        try:
+            return ref[k]
+        except Exception:
+            return None
+    state = _get("state")
+    if state not in REFERRAL_STATES:
+        return True
+    if finite_number(_get("due")) is None:
+        return True
+    try:
+        hist = json.loads(_get("history") or "")
+    except Exception:
+        return True
+    if not isinstance(hist, list) or not hist or not all(
+            isinstance(h, dict) and h.get("state") in REFERRAL_STATES
+            for h in hist):
+        return True
+    if hist[0]["state"] != "pending" or hist[-1]["state"] != state:
+        return True
+    tables = {r[0] for r in c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "audit" not in tables:
+        return False
+    rows = c.execute(
+        "SELECT action,detail FROM audit WHERE entity=? AND "
+        "action LIKE 'referral\\_%' ESCAPE '\\' ORDER BY rowid",
+        (_get("id"),)).fetchall()
+    if not rows:
+        return False
+    created = next((r for r in rows if r["action"] == "referral_created"),
+                   None)
+    if created is not None:
+        detail = created["detail"] or ""
+        if detail.startswith("due="):
+            parts = detail.split()
+            recorded = {}
+            for part in parts:
+                if "=" in part:
+                    k, v = part.split("=", 1); recorded[k] = v
+            try:
+                due_bad = abs(float(recorded["due"])
+                              - finite_number(_get("due"))) > 1.0
+            except Exception:
+                due_bad = True
+            dest_hash = hashlib.sha256(
+                str(_get("destination") or "").encode()).hexdigest()[:16]
+            if due_bad or recorded.get("dest_sha256") != dest_hash:
+                return True
+        elif detail != (_get("destination") or ""):
+            return True  # legacy plain-destination copy
+    latest = rows[-1]["action"][len("referral_"):]
+    if latest == "created":
+        latest = "pending"
+    return latest != state
+
+def cancel_referrals(c, recording_id, now, actor, reason=""):
+    """Cancel live referrals, appending history + audit copies so
+    state/history/audit stay in agreement. Corrupt history is left
+    untouched (verifier flags it) but the pathway still stops."""
+    try:
+        rows = c.execute(
+            "SELECT id,history FROM referrals WHERE recording_id=? AND "
+            "state IN ('pending','sent','acknowledged',"
+            "'appointment_booked','missed','failed','unreachable')",
+            (recording_id,)).fetchall()
+    except Exception:
+        return 0  # referrals table not created yet on this DB
+    for r in rows:
+        try:
+            hist = json.loads(r["history"] or "")
+        except Exception:
+            hist = None
+        if isinstance(hist, list) and all(
+                isinstance(h, dict) for h in hist):
+            hist = hist + [{"state": "cancelled", "at": now,
+                            "actor": actor, "reason": reason}]
+            c.execute("UPDATE referrals SET state='cancelled', updated=?, "
+                      "history=? WHERE id=?",
+                      (now, json.dumps(hist), r["id"]))
+        else:
+            c.execute("UPDATE referrals SET state='cancelled', updated=? "
+                      "WHERE id=?", (now, r["id"]))
+        audit(c, actor, "referral_cancelled", r["id"], reason)
+    return len(rows)
+
 def clean_text(value, field, max_len):
     """Reject control characters (log/UI injection) in stored free text."""
     if value is None: return None
@@ -1473,12 +1577,8 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
         c.execute("""UPDATE tasks SET state='cancelled', done=? WHERE recording_id=?
                      AND state='open' AND kind IN ('referral_12lead_echo_labs','treatment_check')""",
                   (now, recording_id))
-        try:
-            c.execute("""UPDATE referrals SET state='cancelled', updated=? WHERE recording_id=?
-                         AND state IN ('pending','sent','acknowledged','appointment_booked',
-                                       'missed','failed','unreachable')""", (now, recording_id))
-        except Exception:
-            pass
+        cancel_referrals(c, recording_id, now, actor,
+                         "decision_flip_" + label)
         if label == "inconclusive":
             c.execute("UPDATE recordings SET state='awaiting_rerecord', updated=? WHERE id=?", (now, recording_id))
             nxt = _task(c, recording_id, rec["patient_id"], "rerecord", 2.0, now + DEFAULT_PROTOCOL["inconclusive_rerecord_days"]*86400, "Repeat recording (inconclusive)")
@@ -1525,13 +1625,7 @@ def reopen_decision(recording_id, reason, actor="clinician"):
     c.execute("""UPDATE tasks SET state='cancelled', done=? WHERE recording_id=?
                  AND state='open' AND kind IN ('referral_12lead_echo_labs','treatment_check')""",
               (now, recording_id))
-    try:
-        c.execute("""UPDATE referrals SET state='cancelled', updated=? WHERE recording_id=?
-                     AND state IN ('pending','sent','acknowledged','appointment_booked',
-                                  'missed','failed','unreachable')""",
-                  (now, recording_id))
-    except Exception:
-        pass
+    cancel_referrals(c, recording_id, now, actor, "decision_reopened")
     c.execute("UPDATE recordings SET state='awaiting_clinician', updated=? WHERE id=?",
               (now, recording_id))
     audit(c, actor, "decision_reopened", recording_id,

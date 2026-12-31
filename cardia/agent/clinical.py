@@ -699,17 +699,27 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
         # 'weird_state' referral coexist with a second active referral
         # (verified live). Block on anything not completed/cancelled,
         # matching the integrity verifier's duplicate definition.
-        dup = c.execute(
-            "SELECT id FROM referrals WHERE recording_id=? AND "
-            "(state IS NULL OR state NOT IN ('completed','cancelled'))",
-            (recording_id,)).fetchone()
-        if dup: raise core.InputError("active referral already exists for this recording")
+        # A referral forged to a terminal state in the row alone
+        # (history/audit still pending) is not terminal: it blocks
+        # a second pathway until integrity review (verified live).
+        for _existing in c.execute(
+                "SELECT * FROM referrals WHERE recording_id=?",
+                (recording_id,)).fetchall():
+            if _existing["state"] not in core.REFERRAL_TERMINAL \
+                    or core.referral_corrupt(c, _existing):
+                raise core.InputError(
+                    "active referral already exists for this recording")
         rid = _uuid.uuid4().hex[:12]; now = time.time()
         hist = [{"state": "pending", "at": now}]
+        due = now + due_days*86400
         c.execute("INSERT INTO referrals(id,recording_id,patient_id,tenant_id,destination,state,due,created,updated,history) VALUES(?,?,?,?,?,?,?,?,?,?)",
                   (rid, recording_id, rec["patient_id"], tenant_id, destination,
-                   "pending", now + due_days*86400, now, now, json.dumps(hist)))
-        core.audit(c, "agent", "referral_created", rid, destination); c.commit()
+                   "pending", due, now, now, json.dumps(hist)))
+        import hashlib as _hashlib
+        core.audit(c, "agent", "referral_created", rid,
+                   f"due={due:.0f} dest_sha256="
+                   + _hashlib.sha256(destination.encode()).hexdigest()[:16])
+        c.commit()
     except Exception:
         c.rollback(); raise
     return {"referral_id": rid, "state": "pending", "due": now + due_days*86400}
@@ -732,6 +742,10 @@ def referral_transition(referral_id, nxt, actor, tenant_id="default"):
             # recording must not be sent/booked for the wrong patient.
             core.recording_patient(c, _rec)
             core.recording_provenance(c, _rec)
+        if core.referral_corrupt(c, r):
+            raise core.InputError(
+                "referral copies disagree (row vs history/audit); "
+                "transition refused, integrity review required")
         if nxt not in REFERRAL_TRANSITIONS.get(r["state"], []):
             raise core.InputError(f"illegal referral transition {r['state']} -> {nxt}")
         try:
@@ -758,21 +772,27 @@ def referral_overdue(tenant_id="default", now=None):
     # numbers), so a corrupt-due referral silently never appeared
     # overdue - the referral pathway aged invisibly (verified live).
     # Surface it flagged, claiming no overdue age, after readable rows.
-    rows = c.execute("""SELECT * FROM referrals WHERE tenant_id=?
-        AND (state IS NULL OR state NOT IN ('completed','cancelled'))""",
-        (tenant_id,)).fetchall()
+    # All states: a referral forged to 'completed' in the row alone
+    # must surface here flagged, not vanish from tracking.
+    rows = c.execute("SELECT * FROM referrals WHERE tenant_id=?",
+                     (tenant_id,)).fetchall()
     out = []
     for r in rows:
         d = dict(r); due = core.finite_number(d["due"])
         d["due_corrupt"] = due is None
         d["state_corrupt"] = d["state"] not in REFERRAL_TRANSITIONS
+        d["referral_corrupt"] = core.referral_corrupt(c, r)
+        if d["state"] in core.REFERRAL_TERMINAL \
+                and not d["referral_corrupt"]:
+            continue
         if due is None:
             d["due"] = None; d["overdue"] = False
             out.append(d)
-        elif due < now:
-            d["due"] = due; d["overdue"] = True
+        elif due < now or d["referral_corrupt"]:
+            d["due"] = due; d["overdue"] = due < now
             out.append(d)
-    out.sort(key=lambda d: (d["due_corrupt"], d["due"] or 0))
+    out.sort(key=lambda d: (not d["referral_corrupt"],
+                            d["due_corrupt"], d["due"] or 0))
     return out
 
 def facility_metrics(tenant_id="default", now=None):

@@ -385,17 +385,16 @@ def verify(tenant_id="default"):
         # Corrupt state/due previously verified 'clean' while the
         # referral was invisible to overdue tracking and could be
         # duplicated. Unknown state is not terminal; non-numeric due
-        # can never become overdue. Surface, never repair silently.
-        known = ("pending", "sent", "acknowledged", "appointment_booked",
-                 "missed", "failed", "unreachable", "attended",
-                 "completed", "cancelled")
+        # can never become overdue. Forging state/destination/due in
+        # the row alone likewise verified 'clean' while history and
+        # audit still recorded pending at the original destination
+        # (verified live 2026-12-31): copies must agree.
+        # Surface, never repair silently.
         corrupt_ref = sum(
             1 for r in c.execute(
-                "SELECT state,due FROM referrals WHERE tenant_id=?",
+                "SELECT * FROM referrals WHERE tenant_id=?",
                 (tenant_id,))
-            if r["state"] not in known or (
-                r["state"] not in ("completed", "cancelled")
-                and core.finite_number(r["due"]) is None))
+            if core.referral_corrupt(c, r))
         if corrupt_ref:
             issues.append({"check": "corrupt_referral_state_or_due",
                            "count": corrupt_ref,
