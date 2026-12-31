@@ -1,0 +1,28 @@
+name: HF mass test
+on:
+  push:
+    branches: [hf-mass-test]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r cardia/requirements.txt huggingface_hub
+      - name: Run PTB-XL (from Hugging Face) through the ingest path
+        run: |
+          set -o pipefail
+          mkdir -p cardia/reports
+          python cardia/validation/hf_mass_test.py 2>&1 | tee cardia/reports/hf-mass-test.log
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f cardia/reports/hf-mass-test*
+          git commit -m "HF mass test results [skip ci]" && git push
