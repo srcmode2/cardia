@@ -2225,3 +2225,56 @@ def test_relabelled_recording_tenant_not_clean_or_decidable():
         rid, "afib_confirmed", actor="dr")["label"] == "afib_confirmed"
     assert clinical.create_referral(
         rid, "Hospital", tenant_id="clinicA")["state"] == "pending"
+
+def test_relabelled_recording_patient_not_clean_or_decidable():
+    from . import integrity
+    pid = _patient()
+    other = core.add_patient("Other", 70, consent_status="granted")
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    rid = r["recording_id"]
+    assert r["band"] == "high"
+    assert integrity.verify()["verdict"] == "clean"
+    c = core.db()
+    # Recording relabelled to another patient alone: tasks still name
+    # the original. Previously verified 'clean', the queue showed the
+    # original patient unflagged, and decision + referral were created
+    # for the wrong patient.
+    c.execute("UPDATE recordings SET patient_id=? WHERE id=?",
+              (other, rid)); c.commit()
+    assert any(i["check"] == "corrupt_patient_linkage"
+               for i in integrity.verify()["issues"])
+    q = core.queue()
+    assert q and all(t["patient_corrupt"] for t in q)
+    with pytest.raises(core.InputError):
+        core.clinician_decision(rid, "afib_confirmed", actor="dr")
+    with pytest.raises(core.InputError):
+        clinical.create_referral(rid, "Hospital")
+    tid = q[0]["id"]
+    with pytest.raises(core.InputError):
+        core.complete_task(tid, actor="dr")
+    assert c.execute("SELECT COUNT(*) FROM outcomes WHERE recording_id=?",
+                     (rid,)).fetchone()[0] == 0
+    # restored link: clean, queue unflagged, genuine pathway works
+    # (no write lock leaked by the refused decision above), and the
+    # referral then belongs to the original patient.
+    c.execute("UPDATE recordings SET patient_id=? WHERE id=?",
+              (pid, rid)); c.commit()
+    assert integrity.verify()["verdict"] == "clean"
+    assert not any(t["patient_corrupt"] for t in core.queue())
+    assert core.clinician_decision(
+        rid, "afib_confirmed", actor="dr")["label"] == "afib_confirmed"
+    ref = clinical.create_referral(rid, "Hospital")
+    assert ref["state"] == "pending"
+    assert c.execute("SELECT patient_id FROM referrals WHERE id=?",
+                     (ref["referral_id"],)).fetchone()[0] == pid
+    # referral patient relabelled alone: transition must refuse rather
+    # than send/book the referral for the wrong patient
+    c.execute("UPDATE referrals SET patient_id=? WHERE id=?",
+              (other, ref["referral_id"])); c.commit()
+    assert any(i["check"] == "corrupt_patient_linkage"
+               for i in integrity.verify()["issues"])
+    with pytest.raises(core.InputError):
+        clinical.referral_transition(ref["referral_id"], "sent",
+                                     actor="dr")
+    assert c.execute("SELECT state FROM referrals WHERE id=?",
+                     (ref["referral_id"],)).fetchone()[0] == "pending"

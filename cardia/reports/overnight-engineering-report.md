@@ -1944,3 +1944,55 @@ still reads the task/recording column (gates now refuse, queue
 flags, verifier flags). Separate stores/RLS remain a pilot gate.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 11 + corrupt patient linkage; suite 252
+Sixteenth disjoint systematic Chapman sample, offset 11 (n=299,
+hash mismatches 0; reports/external-chapman-offset11.json, verified
+disjoint against all prior samples before scoring): AFIB n=11,
+8 high / 2 borderline / 0 low / 1 unreadable (coverage 90.9% this
+sample); SR-only 34 low / 3 unreadable / 0 high; flutter 67.4% of
+scored high; OTHER_noSR 7.3% high.
+Combined n=4831, 4831 unique, 0 overlap
+(reports/external-chapman-results-combined.json): AFIB n=186,
+141 high / 12 borderline / 6 low / 27 unreadable - coverage 85.5%
+Wilson [0.797,0.898] remains the clear weakness (quality gate
+rejects ~1 in 7 AFIB in this 10s/500Hz domain); scored sensitivity
+high 141/159 Wilson [0.828,0.927], high-or-borderline 153/159
+[0.920,0.983], missed-low 6. SR-only n=642: 611 low / 8 borderline
+/ 23 unreadable / 0 high, specificity 619/619 Wilson [0.994,1.0],
+AUC AFIB vs SR-only scored 0.998 (small-n AFIB, not certainty).
+Flutter n=850: 74.5% of scored high (clinically reviewable, false
+positive for an AFib label). OTHER_noSR n=2900: 5.0% high.
+Subgroups combined: AFIB scored >=65 99/111 high, <65 42/48,
+female 59/65, male 82/94; SR-only 0 high in every subgroup -
+still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage or the missed lows. Not clinical
+validation.
+Adversarial probe patient copies verified live on a real AFib
+trace: relabelling recordings.patient_id to another patient alone
+(tasks still naming the original) verified 'clean', left the queue
+showing the original patient unflagged, and a clinician decision +
+referral were then created for the wrong patient. Patient identity
+rested on each row's editable label, never on their agreement.
+Fix: core.recording_patient requires task/referral/idempotency
+patient links to agree with the recording; clinician decision,
+reopen, governance-hold release, referral creation, task
+completion and referral transition all gate on it with rollback,
+no lock leak. Queue rows carry a patient_corrupt flag when task
+and recording patient links disagree. Integrity flags
+corrupt_patient_linkage. Regression test
+test_relabelled_recording_patient_not_clean_or_decidable added.
+Suite 252.
+Research check: Joint Commission National Patient Safety Goal 1 -
+use at least two patient identifiers when providing care, to
+reliably identify the individual and match the service to that
+individual; wrong-patient EHR attribution is a named failure mode.
+Honest limit: Cardia has no second identifier check at the point
+of care (no wristband/barcode/DOB confirmation in the workflow);
+agreement of stored copies cannot prove the recording was taken
+from the named patient in the first place. Point-of-care identity
+verification remains a pilot gate.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

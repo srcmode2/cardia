@@ -773,6 +773,7 @@ def release_governance_hold(recording_id, actor="clinician"):
     try:
         _env = recording_environment(rec)
         recording_tenant(c, rec)
+        recording_patient(c, rec)
     except InputError:
         c.rollback(); raise
     hold = governance_hold_reasons(patient, _env)
@@ -859,7 +860,7 @@ def queue(limit=100, offset=0, tenant_id=None):
     # beyond any real queue yet inside int64: semantics unchanged.
     limit = min(max(limit, 1), 500); offset = min(max(offset, 0), 10**12)
     c = db()
-    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail
+    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
         WHERE (t.state='open' OR t.state IS NULL
@@ -886,6 +887,12 @@ def queue(limit=100, offset=0, tenant_id=None):
                     (r.pop("patient_tenant", None) or "default"),
                     (r.pop("recording_tenant", None) or "default")}
         r["tenant_corrupt"] = len(_tenants) > 1
+        # Patient link is likewise per-row: a recording relabelled to
+        # another patient left this queue naming the original patient
+        # with no signal, while decisions/referrals followed the new
+        # label. Disagreement is flagged, never hidden.
+        r["patient_corrupt"] = (
+            r.pop("recording_patient", None) != r.get("patient_id"))
         r["priority_corrupt"] = finite_number(r.get("priority")) is None
         r["due_corrupt"] = finite_number(r.get("due")) is None
         if r["priority_corrupt"]: r["priority"] = None
@@ -980,6 +987,36 @@ def recording_tenant(c, rec):
             "review required before any clinical pathway")
     return validate_tenant_id(rec_tenant)
 
+def recording_patient(c, rec):
+    """Patient only if every linked copy agrees on who this recording
+    belongs to. Relabelling recordings.patient_id to another patient
+    alone (tasks still naming the original) previously verified
+    'clean', left the queue showing the original patient, and a
+    clinician decision + referral were then created for the wrong
+    patient (verified live 2026-12-31). Tasks, referrals and the
+    idempotency row are independent copies of the patient link;
+    disagreement is a wrong-patient hazard, never a pathway.
+    Raises InputError."""
+    pid = rec["patient_id"]
+    if not pid or c.execute("SELECT 1 FROM patients WHERE id=?",
+                            (pid,)).fetchone() is None:
+        raise InputError("recording patient missing; integrity "
+                         "review required before any clinical pathway")
+    tables = {r[0] for r in c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    for tbl in ("tasks", "referrals", "idempotency"):
+        if tbl not in tables:
+            continue
+        bad = c.execute(
+            f"SELECT COUNT(*) n FROM {tbl} WHERE recording_id=? "
+            "AND (patient_id IS NULL OR patient_id<>?)",
+            (rec["id"], pid)).fetchone()["n"]
+        if bad:
+            raise InputError(
+                f"recording/{tbl} patient links disagree; integrity "
+                "review required before any clinical pathway")
+    return pid
+
 def clinician_decision(recording_id, label, note="", actor="clinician"):
     """Human owns diagnosis. Append-only outcomes; guarded transitions."""
     require_actor(actor); clean_text(note, "note", 2000)
@@ -995,6 +1032,7 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
     try:
         _env = recording_environment(rec)
         recording_tenant(c, rec)
+        recording_patient(c, rec)
     except InputError:
         c.rollback(); raise
     if _env != "clinical":
@@ -1072,6 +1110,7 @@ def reopen_decision(recording_id, reason, actor="clinician"):
     try:
         _env = recording_environment(rec)
         recording_tenant(c, rec)
+        recording_patient(c, rec)
     except InputError:
         c.rollback(); raise
     if _env != "clinical":
@@ -1123,8 +1162,15 @@ def complete_task(task_id, note="", actor="agent"):
         c.rollback(); raise InputError(
             "task kind is corrupt/unknown; cannot complete work whose "
             "type cannot be verified - integrity review required")
+    _rec = c.execute("SELECT * FROM recordings WHERE id=?",
+                     (t["recording_id"],)).fetchone()
+    if _rec is not None:
+        try:
+            recording_patient(c, _rec)
+        except InputError:
+            c.rollback(); raise
     if t["kind"] == "governance_hold":
-        rec = c.execute("SELECT * FROM recordings WHERE id=?", (t["recording_id"],)).fetchone()
+        rec = _rec
         if rec and rec["state"] == "on_hold_governance":
             c.rollback(); raise InputError("governance hold task cannot close while recording is held; release the hold instead")
     if t["kind"] in ("urgent_symptom_review", "clinician_confirm"):

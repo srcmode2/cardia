@@ -159,6 +159,27 @@ def verify(tenant_id="default"):
                                    "task/referral/notification rows "
                                    "disagree on tenant; isolation "
                                    "cannot be proved"})
+    # Patient links are per-row copies too: relabelling a recording
+    # to another patient verified 'clean' while its tasks still named
+    # the original, and decision/referral then followed the new label
+    # - care attributed to the wrong patient. Linked rows must agree.
+    corrupt_patient = 0
+    for tbl in ("tasks", "referrals", "idempotency"):
+        if tbl not in _tables_now:
+            continue
+        corrupt_patient += c.execute(
+            f"""SELECT COUNT(*) n FROM {tbl} x
+                JOIN recordings r ON r.id=x.recording_id
+                WHERE COALESCE(r.tenant_id,'default')=?
+                AND (x.patient_id IS NULL OR x.patient_id<>r.patient_id)""",
+            (tenant_id,)).fetchone()["n"]
+    if corrupt_patient:
+        issues.append({"check": "corrupt_patient_linkage",
+                       "count": corrupt_patient,
+                       "severity": "critical: linked task/referral/"
+                                   "idempotency rows disagree with the "
+                                   "recording on patient; wrong-patient "
+                                   "attribution cannot be excluded"})
     prov_rows = {r["recording_id"]: r for r in c.execute(
         "SELECT recording_id,band,afib_score,quality_score,"
         "quality_threshold,borderline_threshold,high_threshold "
