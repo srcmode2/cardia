@@ -770,7 +770,11 @@ def release_governance_hold(recording_id, actor="clinician"):
     if rec["state"] != "on_hold_governance":
         c.rollback(); raise InputError(f"recording is {rec['state']}, not on governance hold")
     patient = c.execute("SELECT * FROM patients WHERE id=?", (rec["patient_id"],)).fetchone()
-    hold = governance_hold_reasons(patient, rec["environment"] or "clinical")
+    try:
+        _env = recording_environment(rec)
+    except InputError:
+        c.rollback(); raise
+    hold = governance_hold_reasons(patient, _env)
     if hold:
         c.rollback(); raise InputError("governance hold remains: " + "; ".join(hold))
     lead, lead_status, lead_note = normalize_lead_config(rec["lead_config"])
@@ -779,7 +783,7 @@ def release_governance_hold(recording_id, actor="clinician"):
     res.update({"model_version": MODEL_VERSION, "protocol_version": PROTOCOL_VERSION,
                 "preprocessing_version": PREPROCESSING_VERSION,
                 "thresholds_locked": dict(DEFAULT_PROTOCOL["thresholds_locked"]),
-                "environment": rec["environment"] or "clinical",
+                "environment": _env,
                 "lead_config": lead,
                 "lead_validation": {"status": lead_status, "note": lead_note},
                 "validation_report": "docs/model-card-and-validation-report.md",
@@ -916,6 +920,35 @@ def attributable_outcome(c, recording_id):
         return None
     return out["clinician_label"]
 
+def recording_environment(rec):
+    """Environment only if the column is a known environment AND the
+    detail copy agrees. Relabelling a research recording 'clinical'
+    in the column alone previously verified 'clean' and entered the
+    clinician decision/referral pathway (verified live 2026-12-31):
+    environment separation rested on one editable label. Column NULL
+    keeps the legacy clinical default only when detail does not say
+    otherwise; unparseable detail fails closed. Raises InputError."""
+    env = rec["environment"] or "clinical"
+    if env not in ENVIRONMENTS:
+        raise InputError(
+            f"recording environment {env!r} is corrupt/unknown; "
+            "integrity review required before any clinical pathway")
+    try:
+        detail = json.loads(rec["detail"] or "{}")
+    except Exception:
+        raise InputError("recording detail is corrupt; integrity "
+                         "review required before any clinical pathway")
+    if not isinstance(detail, dict):
+        raise InputError("recording detail is corrupt; integrity "
+                         "review required before any clinical pathway")
+    detail_env = detail.get("environment")
+    if detail_env is not None and detail_env != env:
+        raise InputError(
+            f"recording environment copies disagree (column {env!r}, "
+            f"detail {detail_env!r}); integrity review required "
+            "before any clinical pathway")
+    return env
+
 def clinician_decision(recording_id, label, note="", actor="clinician"):
     """Human owns diagnosis. Append-only outcomes; guarded transitions."""
     require_actor(actor); clean_text(note, "note", 2000)
@@ -928,7 +961,11 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
     rec = c.execute("SELECT * FROM recordings WHERE id=?", (recording_id,)).fetchone()
     if not rec:
         c.rollback(); raise ValueError("unknown recording")
-    if (rec["environment"] or "clinical") != "clinical":
+    try:
+        _env = recording_environment(rec)
+    except InputError:
+        c.rollback(); raise
+    if _env != "clinical":
         c.rollback(); raise InputError("research/development recordings cannot enter clinical decision pathway")
     if rec["band"] == "held" or rec["state"] == "on_hold_governance":
         c.rollback(); raise InputError("governance-held recording was not screened; release the hold before any decision")
@@ -1000,7 +1037,11 @@ def reopen_decision(recording_id, reason, actor="clinician"):
     rec = c.execute("SELECT * FROM recordings WHERE id=?", (recording_id,)).fetchone()
     if not rec:
         c.rollback(); raise ValueError("unknown recording")
-    if (rec["environment"] or "clinical") != "clinical":
+    try:
+        _env = recording_environment(rec)
+    except InputError:
+        c.rollback(); raise
+    if _env != "clinical":
         c.rollback(); raise InputError("research/development recordings cannot enter clinical decision pathway")
     if rec["state"] not in ("closed_not_afib", "in_care", "closed_routine"):
         c.rollback(); raise InputError(f"reopen not allowed from state {rec['state']}")

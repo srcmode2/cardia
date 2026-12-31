@@ -7,7 +7,7 @@ from . import core
 def verify(tenant_id="default"):
     tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db(); issues = []
-    recs = c.execute("SELECT id,band,state,detail,afib_score,quality_score "
+    recs = c.execute("SELECT id,band,state,detail,afib_score,quality_score,environment "
                      "FROM recordings WHERE tenant_id=?",
                      (tenant_id,)).fetchall()
     # Corrupt band/score/state previously verified 'clean': band='low'
@@ -75,6 +75,32 @@ def verify(tenant_id="default"):
                        "severity": "critical: stored band is not the locked-"
                                    "threshold function of the stored score, "
                                    "or state hides an open finding"})
+    # Environment is two copies (column + detail) and separation
+    # rested on the column alone: relabelling a research recording
+    # 'clinical' in the column verified 'clean' and entered the
+    # decision/referral pathway. Unknown environment, or copies
+    # that disagree, is corrupt. Column NULL is the legacy default
+    # only when detail does not say otherwise.
+    def _corrupt_environment(r):
+        env = r["environment"] or "clinical"
+        if env not in core.ENVIRONMENTS:
+            return True
+        try:
+            detail = json.loads(r["detail"] or "{}")
+        except Exception:
+            return False  # already counted corrupt_recording above
+        if not isinstance(detail, dict):
+            return False
+        detail_env = detail.get("environment")
+        return detail_env is not None and detail_env != env
+    corrupt_env = sum(1 for r in recs if _corrupt_environment(r))
+    if corrupt_env:
+        issues.append({"check": "corrupt_recording_environment",
+                       "count": corrupt_env,
+                       "severity": "critical: environment copies "
+                                   "disagree or environment unknown; "
+                                   "research/clinical separation "
+                                   "cannot be proved"})
     prov_rows = {r["recording_id"]: r for r in c.execute(
         "SELECT recording_id,band,afib_score,quality_score,"
         "quality_threshold,borderline_threshold,high_threshold "

@@ -1839,3 +1839,55 @@ limit: corrupt jobs are surfaced, not auto-repaired; no DLQ
 alerting/replay tooling or provider idempotency key yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 9 + corrupt recording environment; suite 250
+Fourteenth disjoint systematic Chapman sample, offset 9 (n=299,
+hash mismatches 0; reports/external-chapman-offset9.json, verified
+disjoint against all prior samples before scoring): AFIB n=13,
+10 high / 1 borderline / 1 low / 1 unreadable (coverage 92.3% this
+sample, a sixth missed-low counted not hidden); SR-only 36 low /
+2 unreadable / 0 high; flutter 80.0% of scored high; OTHER_noSR
+2.9% high.
+Combined n=4233, 4233 unique, 0 overlap
+(reports/external-chapman-results-combined.json): AFIB n=166,
+126 high / 9 borderline / 6 low / 25 unreadable - coverage 84.9%
+Wilson [0.787,0.896] remains the clear weakness (quality gate
+rejects ~1 in 7 AFIB in this 10s/500Hz domain); scored sensitivity
+high 126/141 Wilson [0.832,0.935], high-or-borderline 135/141
+[0.910,0.980], missed-low 6. SR-only n=564: 537 low / 7 borderline
+/ 20 unreadable / 0 high, specificity 544/544 Wilson [0.993,1.0],
+AUC AFIB vs SR-only scored 0.998 (small-n AFIB, not certainty).
+Flutter n=745: 74.8% of scored high (clinically reviewable, false
+positive for an AFib label). OTHER_noSR n=2544: 4.8% high.
+Subgroups combined: AFIB scored >=65 91/101 high, <65 35/40,
+female 53/59, male 73/82; SR-only 0 high in every subgroup -
+still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage or the missed lows. Not clinical
+validation.
+Adversarial probe environment copies verified live on a real AFib
+trace: a research recording relabelled 'clinical' in the column
+alone (detail copy still 'research') verified 'clean' and entered
+the clinician decision pathway - afib_confirmed decision recorded
+and referral task created for a research trace. Environment
+separation rested on one editable label; unknown environment
+('weird') likewise had no verifier check.
+Fix: core.recording_environment requires a known environment and
+column/detail agreement (legacy NULL column only when detail does
+not say otherwise; unparseable detail fails closed); clinician
+decision, reopen, governance-hold release and referral creation
+all gate on it with rollback, no lock leak. Integrity flags
+corrupt_recording_environment. Regression test
+test_relabelled_research_recording_cannot_enter_clinical_pathway
+added. Suite 250.
+Research check: ISO 27001 Annex A 8.31 separation of development,
+test and production environments - a test/research action must not
+create production records or participant decisions. Honest limit:
+Cardia environments are labels in one database, not separate
+databases/accounts; an attacker editing both copies consistently
+is only caught by audit chain/waveform hash, and queue/stats SQL
+still reads the column (decision/referral gates now refuse, the
+verifier flags). Separate stores remain a pilot gate.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

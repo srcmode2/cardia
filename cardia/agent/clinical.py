@@ -644,7 +644,7 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
             raise core.InputError("cross-tenant referral denied")
         if core.attributable_outcome(c, recording_id) != "afib_confirmed":
             raise core.InputError("referral requires clinician-confirmed AFib")
-        if (rec["environment"] or "clinical") != "clinical":
+        if core.recording_environment(rec) != "clinical":
             raise core.InputError("research/development recordings cannot be referred")
         core.clean_text(destination, "destination", 200)
         if not destination or not destination.strip(): raise core.InputError("destination required, not invented")

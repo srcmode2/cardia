@@ -2148,3 +2148,43 @@ def test_corrupt_notification_state_not_invisible_or_resurrectable():
             for x in out["corrupt_notifications"]] == [n2["notification_id"]]
     assert any(i["check"] == "corrupt_notification_state_or_channel"
                for i in integrity.verify()["issues"])
+
+def test_relabelled_research_recording_cannot_enter_clinical_pathway():
+    from . import integrity
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300, environment="research")
+    rid = r["recording_id"]
+    assert r["band"] == "high"
+    c = core.db()
+    # column-only relabel research -> clinical: detail copy still
+    # says research. Previously verified 'clean' and a clinician
+    # decision + referral task were created for a research trace.
+    c.execute("UPDATE recordings SET environment='clinical' WHERE id=?",
+              (rid,)); c.commit()
+    assert any(i["check"] == "corrupt_recording_environment"
+               for i in integrity.verify()["issues"])
+    with pytest.raises(core.InputError):
+        core.clinician_decision(rid, "afib_confirmed", actor="dr")
+    with pytest.raises(core.InputError):
+        clinical.create_referral(rid, "Hospital")
+    assert c.execute("SELECT COUNT(*) FROM outcomes WHERE recording_id=?",
+                     (rid,)).fetchone()[0] == 0
+    # corrupt/unknown environment also fails closed, never clinical
+    c.execute("UPDATE recordings SET environment='weird' WHERE id=?",
+              (rid,)); c.commit()
+    assert any(i["check"] == "corrupt_recording_environment"
+               for i in integrity.verify()["issues"])
+    with pytest.raises(core.InputError):
+        core.clinician_decision(rid, "afib_confirmed", actor="dr")
+    # restored research label: clean, and still not decidable
+    c.execute("UPDATE recordings SET environment='research' WHERE id=?",
+              (rid,)); c.commit()
+    assert not any(i["check"] == "corrupt_recording_environment"
+                   for i in integrity.verify()["issues"])
+    with pytest.raises(core.InputError):
+        core.clinician_decision(rid, "afib_confirmed", actor="dr")
+    # genuine clinical trace still decides (no lock leaked above)
+    r2 = clinical.ingest_with_safety(pid, AFIB, 300)
+    assert core.clinician_decision(
+        r2["recording_id"], "afib_confirmed", actor="dr")["label"] \
+        == "afib_confirmed"
