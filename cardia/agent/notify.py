@@ -34,7 +34,11 @@ def _ensure(c):
         body TEXT, state TEXT, created REAL, updated REAL)""")
     cols = {r[1] for r in c.execute("PRAGMA table_info(notifications)")}
     for col, typ in (("attempts", "INT DEFAULT 0"), ("provider_message_id", "TEXT"),
-                     ("last_error", "TEXT")):
+                     ("last_error", "TEXT"),
+                     # human-response sequence linkage + receipt evidence
+                     ("task_id", "TEXT"), ("recipient_clinician_id", "TEXT"),
+                     ("recipient_name", "TEXT"), ("dispatched_at", "REAL"),
+                     ("receipt_id", "TEXT"), ("receipt_at", "REAL")):
         if col not in cols:
             try:
                 c.execute(f"ALTER TABLE notifications ADD COLUMN {col} {typ}")
@@ -90,8 +94,10 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
     # Unknown state is not terminal: consent withdrawal must cancel
     # it too, or a later failure report could resurrect outreach.
     c.execute("""UPDATE notifications SET state='cancelled_consent'
-                 WHERE tenant_id=? AND (state IS NULL OR state NOT IN
-                   ('sent','failed_escalated','cancelled_consent','sending'))
+                 WHERE tenant_id=? AND recipient_clinician_id IS NULL
+                   AND (state IS NULL OR state NOT IN
+                   ('sent','delivered','delivery_failed',
+                    'failed_escalated','cancelled_consent','sending'))
                    AND patient_id IN (SELECT id FROM patients
                      WHERE COALESCE(consent_status,'unknown')!='granted')""",
               (tenant_id,))
@@ -105,9 +111,20 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
                    "WHERE tenant_id=?", (tenant_id,))
                if r["state"] not in core.NOTIFICATION_STATES
                or r["channel"] not in core.NOTIFICATION_CHANNELS]
+    # clinician_roster may not exist on a DB that never configured
+    # one; create-if-absent keeps the JOIN honest (no roster = no
+    # clinician alert rows can exist either).
+    c.execute("""CREATE TABLE IF NOT EXISTS clinician_roster(
+        id TEXT PRIMARY KEY, tenant_id TEXT, name TEXT, role TEXT,
+        channel TEXT, phone TEXT, escalation_order INT,
+        active INT DEFAULT 1, created REAL, created_by TEXT)""")
     rows = c.execute(
-        """SELECT n.*, p.phone FROM notifications n
-           JOIN patients p ON p.id=n.patient_id
+        """SELECT n.*, p.phone, r.phone roster_phone,
+                  r.active roster_active
+           FROM notifications n
+           LEFT JOIN patients p ON p.id=n.patient_id
+           LEFT JOIN clinician_roster r
+             ON r.id=n.recipient_clinician_id
            WHERE n.tenant_id=? AND n.state IN
              ('queued_no_provider','failed_retry_pending')
            ORDER BY n.created LIMIT ?""", (tenant_id, limit)).fetchall()
@@ -126,15 +143,19 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
         if cur.rowcount != 1:
             skipped.append({"notification_id": n["id"], "reason": "claimed_by_other_dispatcher"})
             continue
+        clinician_alert = bool(n["recipient_clinician_id"])
         # Consent rechecked after claim, immediately before send:
-        # withdrawal racing the dispatcher must not send.
-        consent = c.execute(
+        # withdrawal racing the dispatcher must not send patient
+        # outreach. Clinician alerts are not patient outreach.
+        consent = None if clinician_alert else c.execute(
             "SELECT consent_status, consent_version FROM patients WHERE id=?",
             (n["patient_id"],)).fetchone()
-        if not consent or (consent["consent_status"] or "unknown") != "granted" \
+        if not clinician_alert and (
+                not consent
+                or (consent["consent_status"] or "unknown") != "granted"
                 or core.consent_corrupt(c, n["patient_id"],
                                         consent["consent_status"],
-                                        consent["consent_version"]):
+                                        consent["consent_version"])):
             c.execute("""UPDATE notifications SET state='cancelled_consent',
                          updated=? WHERE id=? AND state='sending'""",
                       (time.time(), n["id"]))
@@ -142,8 +163,9 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
             skipped.append({"notification_id": n["id"],
                             "reason": "consent_not_granted_at_dispatch"})
             continue
-        if core.patient_identity_corrupt(c, n["patient_id"]) \
-                or core.patient_tenant_corrupt(c, n["patient_id"]):
+        if not clinician_alert and (
+                core.patient_identity_corrupt(c, n["patient_id"])
+                or core.patient_tenant_corrupt(c, n["patient_id"])):
             # Destination forged after queueing: never send, leave
             # queued and visible pending integrity review.
             c.execute("""UPDATE notifications SET state=
@@ -153,7 +175,18 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
             skipped.append({"notification_id": n["id"],
                             "reason": "patient_identity_or_tenant_corrupt"})
             continue
-        dest = core._dec(n["phone"])
+        if clinician_alert and not n["roster_active"]:
+            # Alert addressed to a clinician no longer on the roster:
+            # never send, leave visible for escalation/integrity.
+            c.execute("""UPDATE notifications SET state=
+                         'failed_retry_pending', updated=? WHERE id=?
+                         AND state='sending'""", (time.time(), n["id"]))
+            c.commit()
+            skipped.append({"notification_id": n["id"],
+                            "reason": "recipient_not_on_active_roster"})
+            continue
+        dest = core._dec(n["roster_phone"] if clinician_alert
+                         else n["phone"])
         if not dest or dest == core.UNDECRYPTABLE:
             # Never send to the undecryptable placeholder: corrupt/
             # wrong-key phone is a visible failure, not a destination.
@@ -170,13 +203,21 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
             failed.append(notification_failed(n["id"], f"{type(e).__name__}", actor))
             continue
         mid = core._audit_clean(str(mid), 128)
+        dispatched_at = time.time()
         c.execute("""UPDATE notifications SET state='sent', provider_message_id=?,
-                     updated=? WHERE id=? AND state='sending'""",
-                  (mid, time.time(), n["id"]))
+                     dispatched_at=?, updated=? WHERE id=? AND state='sending'""",
+                  (mid, dispatched_at, dispatched_at, n["id"]))
+        # Dispatched != delivered: receipt is a separate recorded step.
+        core.audit(c, actor, "notification_dispatched", n["id"],
+                   f"{n['channel']} provider_accepted "
+                   f"to={n['recipient_name'] or 'patient'} "
+                   f"task={n['task_id'] or '-'} awaiting_receipt")
         core.audit(c, actor, "notification_sent", n["id"], n["channel"])
         c.commit()
         sent.append({"notification_id": n["id"], "provider_message_id": mid})
     return {"sent": sent, "failed": failed, "skipped_no_provider": skipped,
             "corrupt_notifications": corrupt,
             "configured_channels": configured_channels(),
-            "note": "sent = provider accepted; delivery/clinical closure not implied"}
+            "note": "sent = provider accepted (dispatched); NOT "
+                    "delivered until a provider receipt is recorded; "
+                    "clinical closure never implied"}

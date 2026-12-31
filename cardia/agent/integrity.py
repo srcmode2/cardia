@@ -1,10 +1,10 @@
 """Clinical integrity verifier: checks the record can prove what happened.
 Read-only. Reports gaps honestly; never repairs silently."""
-import hashlib, json, zlib
+import hashlib, json, time, zlib
 import numpy as np
 from . import core
 
-def verify(tenant_id="default"):
+def verify(tenant_id="default", now=None):
     tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db(); issues = []
     recs = c.execute("SELECT id,band,state,detail,afib_score,quality_score,environment,created,"
@@ -524,6 +524,106 @@ def verify(tenant_id="default"):
                        "severity": "patient tenant disagrees with "
                                    "creation audit stamp; owning "
                                    "clinic not provable"})
+    # Human-response sequence integrity: dispatched is not delivered,
+    # acknowledged-by-anyone is not accountable, escalated-to-nobody
+    # is not escalation. Each broken step is counted, never repaired.
+    _now = core.validate_now(now)
+    _now = time.time() if _now is None else _now
+    _nc = ({r[1] for r in c.execute("PRAGMA table_info(notifications)")}
+           if "notifications" in tables else set())
+    if {"receipt_id", "dispatched_at", "task_id",
+            "recipient_clinician_id"} <= _nc:
+        from .human_response import RECEIPT_WINDOW_S
+        dispatched_no_receipt = delivered_no_receipt = 0
+        for r in c.execute(
+                "SELECT state,dispatched_at,receipt_id,receipt_at "
+                "FROM notifications WHERE tenant_id=?", (tenant_id,)):
+            if r["state"] == "sent":
+                d = core.finite_number(r["dispatched_at"])
+                # No dispatch stamp, or receipt window long past with
+                # no receipt: delivery unproven, sequence broken.
+                if d is None or _now - d > RECEIPT_WINDOW_S:
+                    dispatched_no_receipt += 1
+            if r["state"] in ("delivered", "delivery_failed") and (
+                    not r["receipt_id"]
+                    or core.finite_number(r["receipt_at"]) is None):
+                delivered_no_receipt += 1
+        if dispatched_no_receipt:
+            issues.append({
+                "check": "dispatched_no_delivery_receipt",
+                "count": dispatched_no_receipt,
+                "severity": "provider accepted but no delivery "
+                            "receipt recorded; reaching a human "
+                            "is unproven"})
+        if delivered_no_receipt:
+            issues.append({
+                "check": "delivery_state_without_receipt_evidence",
+                "count": delivered_no_receipt,
+                "severity": "critical: delivered/failed claimed "
+                            "without receipt id+timestamp"})
+        # Alert addressed to nobody / non-roster recipient.
+        if "clinician_roster" in tables:
+            orphan_alerts = c.execute(
+                """SELECT COUNT(*) n FROM notifications n
+                   WHERE n.tenant_id=? AND n.task_id IS NOT NULL
+                     AND (n.recipient_clinician_id IS NULL
+                          OR NOT EXISTS (SELECT 1 FROM clinician_roster r
+                            WHERE r.id=n.recipient_clinician_id
+                              AND COALESCE(r.active,1)=1))""",
+                (tenant_id,)).fetchone()["n"]
+            if orphan_alerts:
+                issues.append({
+                    "check": "alert_to_unnamed_or_inactive_recipient",
+                    "count": orphan_alerts,
+                    "severity": "clinician alert addressed to nobody "
+                                "on the active roster"})
+    _tc = {r[1] for r in c.execute("PRAGMA table_info(tasks)")}
+    if "clinician_roster" in tables:
+        roster_names = {r[0] for r in c.execute(
+            "SELECT name FROM clinician_roster WHERE tenant_id=? "
+            "AND COALESCE(active,1)=1", (tenant_id,))}
+        if roster_names:
+            unnamed_ack = sum(
+                1 for r in c.execute(
+                    "SELECT acknowledged_by FROM tasks WHERE tenant_id=? "
+                    "AND acknowledged_by IS NOT NULL", (tenant_id,))
+                if r["acknowledged_by"] not in roster_names)
+            if unnamed_ack:
+                issues.append({
+                    "check": "acknowledged_by_unnamed_clinician",
+                    "count": unnamed_ack,
+                    "severity": "acknowledgement not attributable to "
+                                "a named roster clinician"})
+    if "assigned_name" in _tc:
+        # Escalation exhausted / assigned name with no roster backing:
+        # the sequence reached nobody accountable.
+        no_backup = c.execute(
+            "SELECT COUNT(*) n FROM audit WHERE tenant_id=? "
+            "AND action='ack_escalation_no_backup' AND entity IN "
+            "(SELECT id FROM tasks WHERE tenant_id=? AND state='open' "
+            " AND acknowledged_by IS NULL)",
+            (tenant_id, tenant_id)).fetchone()["n"]
+        if no_backup:
+            issues.append({
+                "check": "ack_escalation_to_nobody",
+                "count": no_backup,
+                "severity": "critical: missed acknowledgement "
+                            "escalated past the end of the roster; "
+                            "no accountable human reached"})
+        overdue_unacked = sum(
+            1 for r in c.execute(
+                "SELECT ack_deadline FROM tasks WHERE tenant_id=? "
+                "AND state='open' AND acknowledged_by IS NULL "
+                "AND assigned_name IS NOT NULL", (tenant_id,))
+            if (core.finite_number(r["ack_deadline"]) is not None
+                and r["ack_deadline"] < _now))
+        if overdue_unacked:
+            issues.append({
+                "check": "ack_deadline_missed_unacknowledged",
+                "count": overdue_unacked,
+                "severity": "named clinician has not acknowledged "
+                            "within the candidate (UNAPPROVED) SLA; "
+                            "monitor/escalation required"})
     # audit hash chain: verify linkage + recompute hashes
     chained = c.execute("SELECT * FROM audit WHERE entry_hash IS NOT NULL ORDER BY id").fetchall()
     unchained = c.execute("SELECT COUNT(*) n FROM audit WHERE entry_hash IS NULL").fetchone()["n"]

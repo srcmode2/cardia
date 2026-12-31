@@ -215,12 +215,26 @@ acknowledgement stored with actor+time, first ack stands; sweep escalates overdu
 tiers; unresolved-findings view lists undecided high band with age; integrity
 verifier reports `undecided_high_band` count; referral cannot close on silence —
 overdue/corrupt referrals surface.
-Gaps: **notification provider: none.** Outbox honestly reports
-`queued_no_provider`; no SMS/WhatsApp has ever been delivered by this system, so
-"reaches a clinician" currently means "sits in a queue a clinician must open."
-Actor strings caller-asserted (no SSO), so accountability is only as strong as
-the login that does not exist yet. No site has a roster, no SLA has been measured,
-no high-priority case has ever reached a real clinician.
+Sequence now implemented in code (`agent/human_response.py`, tests
+`agent/test_human_response.py` with a labelled test-double provider): named
+roster with escalation order → alert queued to a named clinician → dispatch
+(`sent` = provider accepted, **never** reported delivered) → provider delivery
+receipt recorded (only path to `delivered`; receipt-before-dispatch and
+conflicting receipts fail closed) → acknowledgement bound to roster names
+(unnamed ack refused when a roster exists) → ack-deadline monitor → missed ack
+or delivery failure escalates to the next NAMED person, roster exhaustion
+recorded as escalation-to-nobody → every step in the hash-chained audit trail.
+Integrity verifier flags dispatched-no-receipt, delivered-without-receipt,
+unnamed ack, alert-to-inactive-recipient, escalation-to-nobody, and
+deadline-missed-unacknowledged. Postgres schema carries roster + receipt
+columns with a delivered-requires-receipt CHECK, RLS-forced (gate 37 checks).
+Gaps: **notification provider: none; no site roster exists.** Production still
+honestly reports `queued_no_provider` / `no_roster`; no SMS/WhatsApp has ever
+been delivered by this system, so "reaches a clinician" is proven only as
+mechanics against a test double, not as a real human reached. Candidate ack
+SLA (urgent 30 min, high 240 min) is **UNAPPROVED** pending the clinical owner
+(approval pack Rule 8) and not operational. Actor strings caller-asserted
+(no SSO). No SLA has been measured in service.
 Acceptance: contracted notification provider with delivery receipts; per-site
 named clinician roster + acknowledgement SLA (e.g. high band ack ≤4 working hours,
 urgent ≤30 min — clinical owner sets numbers); 30-day silent-mode log proving

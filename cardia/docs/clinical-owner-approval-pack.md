@@ -228,9 +228,18 @@ Signature: ____________   Date: ____________   Review-by date: ____________
   (`review_sla_hours`). Overdue sweep escalates tier 1 (>0–2 days overdue),
   tier 2 (>2–7 days), tier 3 (>7 days), adding tier to queue priority
   (`agent/core.py: sweep`). Acknowledgement is stored/idempotent (first ack
-  stands, actor+time recorded) but **no acknowledgement SLA is implemented or
-  approved** — ack timing is measured, not governed. No roster, no notification
-  provider (`queued_no_provider`): nothing currently reaches a real clinician.
+  stands, actor+time recorded). The human-response acceptance sequence is now
+  implemented (`agent/human_response.py`): named roster with escalation order,
+  alert dispatch, provider delivery receipt as the only path to `delivered`
+  (`sent` = provider accepted, never delivered), roster-bound acknowledgement,
+  ack-deadline monitoring, missed-ack escalation to the next NAMED person
+  (roster exhaustion recorded as escalation-to-nobody), full audit trail, and
+  integrity checks for each broken step. Candidate ack SLA: urgent 30 min,
+  high 240 min (`ack_sla.candidate_minutes`) — **UNAPPROVED, not operational**
+  until you sign below; mechanics run for silent-mode measurement only.
+  Still no notification provider and no real roster at any site
+  (`queued_no_provider` / `no_roster`): nothing currently reaches a real
+  clinician, and test-double receipts in tests prove mechanics, not delivery.
 - **Evidence/source:** Engineering candidates; no site staffing model, no
   measured ack/review times, actor strings caller-asserted (no SSO) so
   accountability is not yet attributable to a verified person.
@@ -238,10 +247,14 @@ Signature: ____________   Date: ____________   Review-by date: ____________
   escalation that only reorders a queue nobody opens does not reach an
   accountable clinician; urgent 4 h may be far too slow for Rule 3/5 cases, or
   unachievable and therefore ignored.
-- **Decision needed:** Set acknowledgement and review SLAs per band (including
-  out-of-hours), named roster + second-human escalation per site, and breach
-  consequences. This rule cannot be approved in the abstract — it needs named
-  people.
+- **Decision needed:** Approve/change the candidate ack SLA (urgent 30 min,
+  high 240 min) and review SLAs per band (including out-of-hours), confirm
+  named roster + second-human escalation per site, breach consequences, and
+  the 30-day silent-mode evidence standard (100% of high/urgent cases
+  receipt-delivered and acknowledged by a named clinician within SLA or
+  escalated to a second named human; zero escalation-to-nobody). The SLA is
+  not an operational clinical rule until you sign. This rule cannot be
+  approved in the abstract — it needs named people.
 
 ```
 Decision:  [ ] Approve as implemented   [ ] Change to: ____________   [ ] Reject

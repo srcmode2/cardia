@@ -228,13 +228,18 @@ def set_consent(patient_id, status, version, actor):
                         "AND kind IN ('rerecord','repeat_recording','low_band_audit')", (patient_id,))
         cancelled["tasks"] = cur.rowcount
         try:
+            from . import notify as _notify
+            _notify._ensure(c)  # recipient_clinician_id column exists
             # failed_retry_pending must also stop: dispatch would
             # otherwise send after consent withdrawal (2026-12-31).
             # Unknown/corrupt state is not terminal either: it must
             # not survive withdrawal to be resurrected later.
             cur = c.execute("UPDATE notifications SET state='cancelled_consent' WHERE patient_id=? "
+                            "AND recipient_clinician_id IS NULL "
                             "AND (state IS NULL OR state NOT IN "
-                            "('sent','failed_escalated','cancelled_consent'))", (patient_id,))
+                            "('sent','delivered','delivery_failed',"
+                            "'failed_escalated','cancelled_consent'))", (patient_id,))
+
             cancelled["notifications"] = cur.rowcount
         except Exception:
             pass
@@ -480,7 +485,12 @@ def delete_patient_data(patient_id, actor, legal_hold=False):
             "jobs_deleted": jobs_deleted}
 
 def acknowledge_task(task_id, actor):
-    """Task acknowledgement: urgent work is not handled by notification alone."""
+    """Task acknowledgement: urgent work is not handled by notification
+    alone, and acknowledgement must be by a NAMED clinician. When the
+    tenant has a clinician roster, an actor who is not on it cannot
+    acknowledge (unnamed accountability is the gap this closes);
+    with no roster configured, legacy ack still works but is audited
+    as roster=none so the sequence is never claimed proven."""
     core.require_actor(actor)  # newline actor was stored verbatim
     # in acknowledged_by and shown in the queue (forgeable ownership)
     c = core.db()
@@ -498,15 +508,41 @@ def acknowledge_task(task_id, actor):
         return {"task_id": task_id, "acknowledged_by": t["acknowledged_by"],
                 "acknowledged_at": t["acknowledged_at"], "kind": t["kind"],
                 "idempotent_replay": True}
+    # Named-clinician binding: roster exists -> actor must be on it.
+    roster_names = []
+    try:
+        roster_names = [r[0] for r in c.execute(
+            "SELECT name FROM clinician_roster WHERE tenant_id=? "
+            "AND COALESCE(active,1)=1",
+            (t["tenant_id"] or "default",))]
+    except Exception:
+        roster_names = []  # no roster table yet = no roster configured
+    if roster_names and actor not in roster_names:
+        c.rollback()
+        raise core.InputError(
+            f"acknowledgement by {actor!r} refused: not a named "
+            "clinician on this tenant's roster "
+            f"({', '.join(roster_names)})")
     now = time.time()
     cur = c.execute("UPDATE tasks SET acknowledged_by=?, acknowledged_at=? WHERE id=? AND acknowledged_by IS NULL",
               (actor, now, task_id))
     if cur.rowcount != 1:
         c.rollback()
         raise core.InputError("task acknowledgement raced; retry")
-    core.audit(c, actor, "task_acknowledged", task_id, t["kind"]); c.commit()
+    assigned = None
+    try:
+        assigned = t["assigned_name"]
+    except Exception:
+        assigned = None
+    core.audit(c, actor, "task_acknowledged", task_id,
+               f"{t['kind']} named_clinician={actor} "
+               f"assigned={assigned or '-'} "
+               f"roster={'yes' if roster_names else 'none_legacy_unproven'}")
+    c.commit()
     return {"task_id": task_id, "acknowledged_by": actor,
-            "acknowledged_at": now, "kind": t["kind"]}
+            "acknowledged_at": now, "kind": t["kind"],
+            "assigned_to": assigned,
+            "named_roster_ack": bool(roster_names)}
 
 EPISODE_TRANSITIONS = {
     "CREATED": ["CONSENT_PENDING", "ELIGIBILITY_PENDING", "CANCELLED"],

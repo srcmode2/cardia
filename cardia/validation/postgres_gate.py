@@ -71,7 +71,9 @@ def main():
         cur.execute("INSERT INTO referrals(id,recording_id,patient_id,tenant_id,destination,state)"
                     " VALUES(%s,%s,%s,%s,'dest','pending')", (f"ref-{t}", f"r-{t}", f"p-{t}", t))
         cur.execute("INSERT INTO notifications(id,patient_id,tenant_id,channel,state)"
-                    " VALUES(%s,%s,%s,'sms','queued')", (f"n-{t}", f"p-{t}", t))
+                    " VALUES(%s,%s,%s,'sms','queued_no_provider')", (f"n-{t}", f"p-{t}", t))
+        cur.execute("INSERT INTO clinician_roster(id,tenant_id,name,channel,escalation_order)"
+                    " VALUES(%s,%s,'Dr Seed','sms',1)", (f"roster-{t}", t))
         cur.execute("INSERT INTO jobs(id,kind,state,tenant_id) VALUES(%s,'ingest','pending',%s)",
                     (f"j-{t}", t))
         cur.execute("INSERT INTO audit(tenant_id,actor,action,entity) VALUES(%s,'dr','seed',%s)",
@@ -89,6 +91,7 @@ def main():
         "waveforms": ("recording_id", "r-clinic-b"),
         "idempotency": ("patient_id", "p-clinic-b"),
         "inference_provenance": ("recording_id", "r-clinic-b"),
+        "clinician_roster": ("id", "roster-clinic-b"),
     }
     for tbl, (col, bid) in tables.items():
         c = conn(uri, "clinic-a"); cur = c.cursor()

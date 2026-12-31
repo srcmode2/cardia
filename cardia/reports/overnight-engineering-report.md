@@ -2766,3 +2766,25 @@ cannot prove the original backup was taken from an untampered live
 DB, and deletion replay after restore remains a pilot gate.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
 Not clinical validation, not pilot-ready.
+
+## Human-response acceptance sequence (2026-12-31)
+Implemented `agent/human_response.py`: named clinician roster with
+escalation order; high-priority alert assignment; dispatch where
+`sent` = provider accepted and is never reported delivered; provider
+delivery receipt as the only path to `delivered` (receipt before
+dispatch and conflicting receipts fail closed); acknowledgement bound
+to roster names (unnamed ack refused when a roster exists);
+ack-deadline monitor; missed ack / delivery failure escalates to the
+next NAMED person, roster exhaustion recorded as
+escalation-to-nobody; every step in the hash-chained audit trail;
+integrity checks for dispatched-no-receipt,
+delivered-without-receipt, unnamed ack, alert-to-inactive-recipient,
+escalation-to-nobody, deadline-missed-unacknowledged. Candidate ack
+SLA urgent 30 min / high 240 min is UNAPPROVED pending the named
+clinical owner (approval pack Rule 8), not operational; 30-day
+silent-mode evidence still to collect. Tests use a labelled
+test-double provider only; production remains `queued_no_provider` /
+`no_roster` - no real provider, no site roster, no human yet reached.
+Postgres schema: roster + receipt columns, delivered-requires-receipt
+CHECK, RLS forced; gate 37 checks PASS. Suite 312 passed. Locked
+thresholds untouched. Readiness item 7 remains NOT PROVEN.

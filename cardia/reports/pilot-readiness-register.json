@@ -113,12 +113,14 @@
   {
    "id": 7,
    "name": "Every high-priority case reaches an accountable clinician",
-   "state": "NOT_PROVEN",
+   "state": "NOT PROVEN",
    "evidence": [
     "agent/notify.py",
-    "agent/integrity.py"
+    "agent/integrity.py",
+    "agent/human_response.py",
+    "agent/test_human_response.py"
    ],
-   "blocker": "Notification provider none (queued_no_provider); no roster; no SLA measured; actor strings caller-asserted",
+   "blocker": "Sequence mechanics implemented+tested vs test-double provider (roster, dispatch, receipt-only delivered, roster-bound ack, deadline monitor, named-backup escalation, audit, integrity checks); NO real provider, NO site roster, ack SLA candidate UNAPPROVED pending clinical owner; 30-day silent-mode evidence not yet collected",
    "owner": "Glen + clinical owner + Everest"
   }
  ],

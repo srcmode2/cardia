@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open','done','cancelled')),
   detail TEXT, escalated_tier INT NOT NULL DEFAULT 0,
   acknowledged_by TEXT, acknowledged_at TIMESTAMPTZ,
+  assigned_clinician_id TEXT, assigned_name TEXT,
+  ack_deadline TIMESTAMPTZ, ack_escalation_level INT NOT NULL DEFAULT 0,
   created TIMESTAMPTZ NOT NULL DEFAULT now(), done TIMESTAMPTZ);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_task_singleton
   ON tasks(recording_id, kind) WHERE state='open'
@@ -103,10 +105,27 @@ CREATE UNIQUE INDEX IF NOT EXISTS referrals_one_active_v2
 CREATE TABLE IF NOT EXISTS notifications (
   id TEXT PRIMARY KEY, patient_id TEXT REFERENCES patients(id),
   tenant_id TEXT NOT NULL, channel TEXT, template TEXT, body TEXT,
-  state TEXT NOT NULL, attempts INT NOT NULL DEFAULT 0,
+  state TEXT NOT NULL CHECK (state IN ('queued_no_provider','sending',
+    'sent','delivered','delivery_failed','failed_retry_pending',
+    'failed_escalated','cancelled_consent')),
+  attempts INT NOT NULL DEFAULT 0,
   provider_message_id TEXT, last_error TEXT,
+  task_id TEXT, recipient_clinician_id TEXT, recipient_name TEXT,
+  dispatched_at TIMESTAMPTZ, receipt_id TEXT, receipt_at TIMESTAMPTZ,
+  -- delivered is a receipt claim: no receipt evidence, no delivered
+  CHECK (state NOT IN ('delivered','delivery_failed')
+         OR (receipt_id IS NOT NULL AND receipt_at IS NOT NULL)),
   created TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated TIMESTAMPTZ NOT NULL DEFAULT now());
+
+-- Named clinician roster: escalation order for the human-response
+-- acceptance sequence. An alert to nobody is a broken sequence.
+CREATE TABLE IF NOT EXISTS clinician_roster (
+  id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL,
+  role TEXT, channel TEXT CHECK (channel IN ('sms','whatsapp')),
+  phone TEXT, escalation_order INT NOT NULL DEFAULT 1,
+  active INT NOT NULL DEFAULT 1, created_by TEXT,
+  created TIMESTAMPTZ NOT NULL DEFAULT now());
 
 CREATE TABLE IF NOT EXISTS jobs (
   id TEXT PRIMARY KEY, kind TEXT, payload TEXT, state TEXT NOT NULL,
@@ -140,7 +159,8 @@ DO $$
 DECLARE t TEXT;
 BEGIN
   FOREACH t IN ARRAY ARRAY['patients','recordings','tasks','audit',
-                           'referrals','notifications','jobs','deletion_log']
+                           'referrals','notifications','jobs','deletion_log',
+                           'clinician_roster']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
@@ -186,7 +206,7 @@ CREATE POLICY tenant_isolation ON idempotency
 -- Grants: app role gets DML, audit/outcome_history/deletion_log append-only.
 GRANT SELECT, INSERT, UPDATE, DELETE ON patients, recordings, tasks,
   outcomes, waveforms, idempotency, inference_provenance, referrals,
-  notifications, jobs TO cardia_app;
+  notifications, jobs, clinician_roster TO cardia_app;
 GRANT SELECT, INSERT ON audit, outcome_history, deletion_log TO cardia_app;
 REVOKE UPDATE, DELETE ON audit, outcome_history, deletion_log FROM cardia_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO cardia_app;

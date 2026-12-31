@@ -17,6 +17,15 @@ DEFAULT_PROTOCOL = {
     # distinct, narrower gate: low band must not auto-close outside this
     "low_band_safety_hr_bpm": [50, 110], "wide_qrs_s": 0.12,
     "review_sla_hours": {"high": 24, "borderline": 72, "urgent": 4},
+    # Acknowledgement SLA: CANDIDATE values for silent-mode
+    # measurement only. UNAPPROVED pending a named clinical owner
+    # (docs/clinical-owner-approval-pack.md Rule 8); not operational
+    # clinical rules until signed. 30-day silent-mode log must prove
+    # the sequence before any SLA is claimed as met in service.
+    "ack_sla": {"status": "UNAPPROVED - pending named clinical owner",
+                "approved_by": None,
+                "candidate_minutes": {"urgent": 30, "high": 240},
+                "silent_mode_evidence_days": 30},
     "referral_days": 7, "treatment_check_days": 30,
     "inconclusive_rerecord_days": 3, "repeated_unreadable_threshold": 2,
     "low_band_audit_every": 20, "low_band_audit_due_days": 14,
