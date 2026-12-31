@@ -2188,3 +2188,40 @@ def test_relabelled_research_recording_cannot_enter_clinical_pathway():
     assert core.clinician_decision(
         r2["recording_id"], "afib_confirmed", actor="dr")["label"] \
         == "afib_confirmed"
+
+def test_relabelled_recording_tenant_not_clean_or_decidable():
+    from . import integrity
+    pid = _patient("clinicA")
+    r = clinical.ingest_with_safety(pid, AFIB, 300, tenant_id="clinicA")
+    rid = r["recording_id"]
+    assert r["band"] == "high"
+    assert integrity.verify("clinicA")["verdict"] == "clean"
+    c = core.db()
+    # Recording relabelled to another clinic alone: patient/tasks stay
+    # in clinicA. Previously verified 'clean' in both tenants, the
+    # clinicA queue still pointed at it unflagged, and a clinician
+    # decision was recorded for a recording filed under clinicB.
+    c.execute("UPDATE recordings SET tenant_id='clinicB' WHERE id=?",
+              (rid,)); c.commit()
+    for tenant in ("clinicA", "clinicB"):
+        assert any(i["check"] == "corrupt_tenant_linkage"
+                   for i in integrity.verify(tenant)["issues"])
+    q = core.queue(tenant_id="clinicA")
+    assert q and all(t["tenant_corrupt"] for t in q)
+    with pytest.raises(core.InputError):
+        core.clinician_decision(rid, "afib_confirmed", actor="dr")
+    with pytest.raises(core.InputError):
+        clinical.create_referral(rid, "Hospital", tenant_id="clinicB")
+    assert c.execute("SELECT COUNT(*) FROM outcomes WHERE recording_id=?",
+                     (rid,)).fetchone()[0] == 0
+    # restored stamp: clean, queue unflagged, genuine pathway works
+    # (no write lock leaked by the refused decision above)
+    c.execute("UPDATE recordings SET tenant_id='clinicA' WHERE id=?",
+              (rid,)); c.commit()
+    assert integrity.verify("clinicA")["verdict"] == "clean"
+    assert not any(t["tenant_corrupt"]
+                   for t in core.queue(tenant_id="clinicA"))
+    assert core.clinician_decision(
+        rid, "afib_confirmed", actor="dr")["label"] == "afib_confirmed"
+    assert clinical.create_referral(
+        rid, "Hospital", tenant_id="clinicA")["state"] == "pending"

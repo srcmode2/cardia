@@ -1891,3 +1891,56 @@ still reads the column (decision/referral gates now refuse, the
 verifier flags). Separate stores remain a pilot gate.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 10 + corrupt tenant linkage; suite 251
+Fifteenth disjoint systematic Chapman sample, offset 10 (n=299,
+hash mismatches 0; reports/external-chapman-offset10.json, verified
+disjoint against all prior samples before scoring): AFIB n=9,
+7 high / 1 borderline / 0 low / 1 unreadable (coverage 88.9% this
+sample); SR-only 40 low / 1 borderline / 0 high; flutter 77.8% of
+scored high; OTHER_noSR 5.4% high.
+Combined n=4532, 4532 unique, 0 overlap
+(reports/external-chapman-results-combined.json): AFIB n=175,
+133 high / 10 borderline / 6 low / 26 unreadable - coverage 85.1%
+Wilson [0.791,0.897] remains the clear weakness (quality gate
+rejects ~1 in 7 AFIB in this 10s/500Hz domain); scored sensitivity
+high 133/149 Wilson [0.833,0.933], high-or-borderline 143/149
+[0.915,0.981], missed-low 6. SR-only n=605: 577 low / 8 borderline
+/ 20 unreadable / 0 high, specificity 585/585 Wilson [0.994,1.0],
+AUC AFIB vs SR-only scored 0.998 (small-n AFIB, not certainty).
+Flutter n=795: 75.0% of scored high (clinically reviewable, false
+positive for an AFib label). OTHER_noSR n=2723: 4.9% high.
+Subgroups combined: AFIB scored >=65 93/104 high, <65 40/45,
+female 55/61, male 78/88; SR-only 0 high in every subgroup -
+still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage or the missed lows. Not clinical
+validation.
+Adversarial probe tenant copies verified live on a real AFib
+trace: relabelling a recording's tenant_id to another clinic
+alone (patient/tasks still in the owning clinic) verified 'clean'
+in both tenants, left the owning clinic's danger queue pointing
+at a recording now filed elsewhere with no flag, and still
+entered the clinician decision pathway. Tenant isolation rested
+on each row's editable label, never on linked rows agreeing.
+Fix: core.recording_tenant requires recording/patient tenant
+stamps to agree (NULL = legacy default); clinician decision,
+reopen, governance-hold release and referral creation all gate
+on it with rollback, no lock leak. Queue rows carry a
+tenant_corrupt flag when task/patient/recording stamps disagree.
+Integrity flags corrupt_tenant_linkage across recordings, tasks,
+referrals and notifications. Regression test
+test_relabelled_recording_tenant_not_clean_or_decidable added.
+Suite 251.
+Research check: OWASP tenant-isolation testing (WSTG-ATHZ-06) -
+every component handling tenant data must enforce the boundary,
+and a check covering the tenant named in the request but not the
+objects that request names is a named failure cause. Honest
+limit: tenant isolation remains app-level labels in one database
+(Postgres RLS not executed); editing every linked stamp
+consistently is only caught by audit chain, and queue/stats SQL
+still reads the task/recording column (gates now refuse, queue
+flags, verifier flags). Separate stores/RLS remain a pilot gate.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

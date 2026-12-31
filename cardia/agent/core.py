@@ -772,6 +772,7 @@ def release_governance_hold(recording_id, actor="clinician"):
     patient = c.execute("SELECT * FROM patients WHERE id=?", (rec["patient_id"],)).fetchone()
     try:
         _env = recording_environment(rec)
+        recording_tenant(c, rec)
     except InputError:
         c.rollback(); raise
     hold = governance_hold_reasons(patient, _env)
@@ -858,7 +859,7 @@ def queue(limit=100, offset=0, tenant_id=None):
     # beyond any real queue yet inside int64: semantics unchanged.
     limit = min(max(limit, 1), 500); offset = min(max(offset, 0), 10**12)
     c = db()
-    rows = c.execute("""SELECT t.*, p.name patient_name, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail
+    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
         WHERE (t.state='open' OR t.state IS NULL
@@ -878,6 +879,13 @@ def queue(limit=100, offset=0, tenant_id=None):
     for r in out:
         r["state_corrupt"] = r.get("state") not in TASK_STATES
         r["kind_corrupt"] = r.get("kind") not in TASK_KINDS
+        # Tenant stamps are per-row labels: a recording relabelled to
+        # another clinic left this queue (old clinic) pointing at it
+        # with no signal. Disagreement is flagged, never hidden.
+        _tenants = {(r.get("tenant_id") or "default"),
+                    (r.pop("patient_tenant", None) or "default"),
+                    (r.pop("recording_tenant", None) or "default")}
+        r["tenant_corrupt"] = len(_tenants) > 1
         r["priority_corrupt"] = finite_number(r.get("priority")) is None
         r["due_corrupt"] = finite_number(r.get("due")) is None
         if r["priority_corrupt"]: r["priority"] = None
@@ -949,6 +957,29 @@ def recording_environment(rec):
             "before any clinical pathway")
     return env
 
+def recording_tenant(c, rec):
+    """Tenant only if recording and patient tenant stamps agree.
+    Relabelling a recording's tenant alone (patient/tasks still in
+    the owning clinic) previously verified 'clean' in both tenants,
+    left the danger queue in the old clinic pointing at a recording
+    now filed under another, and still entered the decision pathway
+    (verified live 2026-12-31): tenant isolation rested on each
+    row's editable label, never on their agreement. NULL is the
+    legacy 'default' on either side. Raises InputError."""
+    rec_tenant = rec["tenant_id"] or "default"
+    patient = c.execute("SELECT tenant_id FROM patients WHERE id=?",
+                        (rec["patient_id"],)).fetchone()
+    if patient is None:
+        raise InputError("recording patient missing; integrity "
+                         "review required before any clinical pathway")
+    patient_tenant = patient["tenant_id"] or "default"
+    if rec_tenant != patient_tenant:
+        raise InputError(
+            f"recording/patient tenant stamps disagree (recording "
+            f"{rec_tenant!r}, patient {patient_tenant!r}); integrity "
+            "review required before any clinical pathway")
+    return validate_tenant_id(rec_tenant)
+
 def clinician_decision(recording_id, label, note="", actor="clinician"):
     """Human owns diagnosis. Append-only outcomes; guarded transitions."""
     require_actor(actor); clean_text(note, "note", 2000)
@@ -963,6 +994,7 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
         c.rollback(); raise ValueError("unknown recording")
     try:
         _env = recording_environment(rec)
+        recording_tenant(c, rec)
     except InputError:
         c.rollback(); raise
     if _env != "clinical":
@@ -1039,6 +1071,7 @@ def reopen_decision(recording_id, reason, actor="clinician"):
         c.rollback(); raise ValueError("unknown recording")
     try:
         _env = recording_environment(rec)
+        recording_tenant(c, rec)
     except InputError:
         c.rollback(); raise
     if _env != "clinical":

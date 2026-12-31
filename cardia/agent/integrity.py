@@ -101,6 +101,64 @@ def verify(tenant_id="default"):
                                    "disagree or environment unknown; "
                                    "research/clinical separation "
                                    "cannot be proved"})
+    # Tenant stamps are per-row labels and were never cross-checked:
+    # relabelling a recording to another clinic verified 'clean' in
+    # both tenants while its tasks/patient stayed behind and the
+    # decision pathway still accepted it. Linked rows must agree on
+    # tenant (NULL = legacy 'default'); disagreement is corrupt.
+    def _tenant(v):
+        return v or "default"
+    corrupt_tenant = 0
+    for r in c.execute(
+            """SELECT r.tenant_id rt, p.tenant_id pt FROM recordings r
+               LEFT JOIN patients p ON p.id=r.patient_id
+               WHERE COALESCE(r.tenant_id,'default')=?""", (tenant_id,)):
+        if r["pt"] is None and _tenant(r["rt"]) != "default":
+            pass  # orphan patient counted below, not double-counted
+        elif _tenant(r["rt"]) != _tenant(r["pt"]):
+            corrupt_tenant += 1
+    for r in c.execute(
+            """SELECT t.tenant_id tt, r.tenant_id rt, p.tenant_id pt
+               FROM tasks t
+               LEFT JOIN recordings r ON r.id=t.recording_id
+               LEFT JOIN patients p ON p.id=t.patient_id
+               WHERE COALESCE(t.tenant_id,'default')=?""", (tenant_id,)):
+        stamps = {_tenant(r["tt"])}
+        if r["rt"] is not None or r["pt"] is not None:
+            stamps.add(_tenant(r["rt"])); stamps.add(_tenant(r["pt"]))
+        if len(stamps) > 1:
+            corrupt_tenant += 1
+    _tables_now = {r[0] for r in c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "referrals" in _tables_now:
+        for r in c.execute(
+                """SELECT x.tenant_id xt, r.tenant_id rt, p.tenant_id pt
+                   FROM referrals x
+                   LEFT JOIN recordings r ON r.id=x.recording_id
+                   LEFT JOIN patients p ON p.id=x.patient_id
+                   WHERE COALESCE(x.tenant_id,'default')=?""",
+                (tenant_id,)):
+            stamps = {_tenant(r["xt"])}
+            if r["rt"] is not None or r["pt"] is not None:
+                stamps.add(_tenant(r["rt"])); stamps.add(_tenant(r["pt"]))
+            if len(stamps) > 1:
+                corrupt_tenant += 1
+    if "notifications" in _tables_now:
+        for r in c.execute(
+                """SELECT x.tenant_id xt, p.tenant_id pt
+                   FROM notifications x
+                   LEFT JOIN patients p ON p.id=x.patient_id
+                   WHERE COALESCE(x.tenant_id,'default')=?""",
+                (tenant_id,)):
+            if r["pt"] is not None and _tenant(r["xt"]) != _tenant(r["pt"]):
+                corrupt_tenant += 1
+    if corrupt_tenant:
+        issues.append({"check": "corrupt_tenant_linkage",
+                       "count": corrupt_tenant,
+                       "severity": "critical: linked patient/recording/"
+                                   "task/referral/notification rows "
+                                   "disagree on tenant; isolation "
+                                   "cannot be proved"})
     prov_rows = {r["recording_id"]: r for r in c.execute(
         "SELECT recording_id,band,afib_score,quality_score,"
         "quality_threshold,borderline_threshold,high_threshold "
