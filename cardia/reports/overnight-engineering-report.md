@@ -2054,3 +2054,53 @@ consistently is only caught by audit chain/model hashes, and
 signed releases/verified deployment remain a pilot gate.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 13 + forged provenance model hashes; suite 254
+Eighteenth disjoint systematic Chapman sample, offset 13 (n=299,
+hash mismatches 0; reports/external-chapman-offset13.json, verified
+disjoint against all prior samples before scoring): AFIB n=10,
+10 high / 0 borderline / 0 low / 0 unreadable (coverage 100% this
+sample); SR-only 40 low / 0 high; flutter 71.7% of scored high;
+OTHER_noSR 6.8% high.
+Combined n=5429, 5429 unique, 0 overlap
+(reports/external-chapman-results-combined.json): AFIB n=209,
+158 high / 12 borderline / 7 low / 32 unreadable - coverage 84.7%
+Wilson [0.792,0.889] remains the clear weakness (quality gate
+rejects ~1 in 7 AFIB in this 10s/500Hz domain); scored sensitivity
+high 158/177 Wilson [0.838,0.930], high-or-borderline 170/177
+[0.921,0.981], missed-low 7. SR-only n=722: 689 low / 8 borderline
+/ 24 unreadable / 1 high, specificity 697/698 Wilson [0.992,1.000],
+AUC AFIB vs SR-only scored 0.998 (small-n AFIB, not certainty).
+Flutter n=955: 74.8% of scored high (clinically reviewable, false
+positive for an AFib label). OTHER_noSR n=3250: 5.1% high.
+Subgroups combined: AFIB scored >=65 113/126 high, <65 45/51,
+female 67/73, male 91/104; SR-only high 1 (<65, male), 0 in
+>=65/female subgroups - still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage or missed lows.
+Not clinical validation.
+Adversarial probe provenance model hashes (real AFib trace): the
+model version encodes the AFib model digest prefix, but forging
+inference_provenance quality/afib model hashes alone verified
+'clean' and a clinician decision was accepted - the registry that
+proves which model ran could name a model that never existed.
+Fix: core.model_hash_corrupt requires well-formed 64-hex hashes
+and AFib-hash agreement with the model-version digest prefix
+(absent legacy hashes and historical hashes differing from today's
+models are not flagged); recording_provenance gate, queue
+provenance_corrupt flag, and integrity corrupt_provenance_identity
+all enforce it. Regression test
+test_forged_provenance_model_hash_not_clean_or_decidable added.
+Suite 254.
+Research check: FDA PCCP final guidance (Dec 2024, reissued
+Aug 2025) - model modifications need a pre-authorized change
+protocol with traceability mapping each change to its methods, or
+a new submission; a result whose recorded model hash cannot be
+tied to its named model version cannot be tied to any authorized
+version. Honest limit: hash/version agreement cannot prove the
+named model actually ran; editing every copy consistently is only
+caught by audit chain/model-file hashes, and signed
+releases/verified deployment remain a pilot gate.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

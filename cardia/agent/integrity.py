@@ -184,7 +184,8 @@ def verify(tenant_id="default"):
     prov_rows = {r["recording_id"]: r for r in c.execute(
         "SELECT recording_id,band,afib_score,quality_score,"
         "quality_threshold,borderline_threshold,high_threshold,"
-        "model_version,lead_config,fs,n_samples "
+        "model_version,lead_config,fs,n_samples,"
+        "quality_model_sha256,afib_model_sha256 "
         "FROM inference_provenance")}
     prov = set(prov_rows)
     # Provenance is the third copy of band/score/thresholds; editing it
@@ -223,7 +224,10 @@ def verify(tenant_id="default"):
                              prov["lead_config"] if prov else None)
                 or (prov is not None and _disagree(r["fs"], prov["fs"]))
                 or (prov is not None
-                    and _disagree(r["n_samples"], prov["n_samples"])))
+                    and _disagree(r["n_samples"], prov["n_samples"]))
+                or (prov is not None and core.model_hash_corrupt(
+                    r["model_version"], prov["quality_model_sha256"],
+                    prov["afib_model_sha256"])))
     corrupt_identity = sum(1 for r in recs if _corrupt_identity(r))
     if corrupt_identity:
         issues.append({"check": "corrupt_provenance_identity",

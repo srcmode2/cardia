@@ -2328,3 +2328,37 @@ def test_forged_model_lead_identity_not_clean_or_decidable():
         rid, "afib_confirmed", actor="dr")["label"] == "afib_confirmed"
     assert clinical.create_referral(
         rid, "Hospital")["state"] == "pending"
+
+def test_forged_provenance_model_hash_not_clean_or_decidable():
+    from . import integrity
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    rid = r["recording_id"]
+    assert r["band"] == "high"
+    assert integrity.verify()["verdict"] == "clean"
+    c = core.db()
+    orig = tuple(c.execute(
+        "SELECT quality_model_sha256,afib_model_sha256 "
+        "FROM inference_provenance WHERE recording_id=?",
+        (rid,)).fetchone())
+    # Model version encodes the AFib model digest prefix; forging the
+    # registry hashes alone must not verify clean or remain decidable.
+    c.execute("UPDATE inference_provenance SET afib_model_sha256=? "
+              "WHERE recording_id=?", ("0" * 64, rid)); c.commit()
+    assert any(i["check"] == "corrupt_provenance_identity"
+               for i in integrity.verify()["issues"])
+    with pytest.raises(core.InputError):
+        core.clinician_decision(rid, "afib_confirmed", actor="dr")
+    c.execute("UPDATE inference_provenance SET afib_model_sha256=?,"
+              "quality_model_sha256='not-a-hash' WHERE recording_id=?",
+              (orig[1], rid)); c.commit()
+    assert any(i["check"] == "corrupt_provenance_identity"
+               for i in integrity.verify()["issues"])
+    with pytest.raises(core.InputError):
+        core.clinician_decision(rid, "afib_confirmed", actor="dr")
+    c.execute("UPDATE inference_provenance SET quality_model_sha256=?,"
+              "afib_model_sha256=? WHERE recording_id=?",
+              (*orig, rid)); c.commit()
+    assert integrity.verify()["verdict"] == "clean"
+    assert core.clinician_decision(
+        rid, "afib_confirmed", actor="dr")["label"] == "afib_confirmed"

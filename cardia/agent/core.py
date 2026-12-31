@@ -3,7 +3,7 @@ Autonomy in operations, humans own diagnosis:
  ingest -> quality gate (auto re-record) -> triage (danger-ordered queue)
  -> clinician confirmation -> referral -> follow-up/escalation -> outcome learning.
 SQLite state, full audit trail. No demo data: empty until real recordings arrive."""
-import hashlib, json, os, sqlite3, sys, time, uuid, zlib
+import hashlib, json, os, re, sqlite3, sys, time, uuid, zlib
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from engine2 import sqi_features, rhythm_features
@@ -861,7 +861,7 @@ def queue(limit=100, offset=0, tenant_id=None):
     # beyond any real queue yet inside int64: semantics unchanged.
     limit = min(max(limit, 1), 500); offset = min(max(offset, 0), 10**12)
     c = db()
-    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n
+    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
         LEFT JOIN inference_provenance ip ON ip.recording_id=r.id
@@ -925,7 +925,10 @@ def queue(limit=100, offset=0, tenant_id=None):
             or _disagree(r.pop("recording_fs", None),
                          r.pop("prov_fs", None))
             or _disagree(r.pop("recording_n", None),
-                         r.pop("prov_n", None)))
+                         r.pop("prov_n", None))
+            or model_hash_corrupt(r.get("model_version"),
+                                  r.pop("prov_qhash", None),
+                                  r.pop("prov_ahash", None)))
         flags = []
         try:
             flags = (json.loads(detail or "{}").get("reasoning") or {}).get("rhythm_flags") or []
@@ -1044,6 +1047,24 @@ def recording_patient(c, rec):
                 "review required before any clinical pathway")
     return pid
 
+def model_hash_corrupt(model_version, quality_hash, afib_hash):
+    """Provenance model hashes must be well-formed and, where the
+    model version encodes the AFib digest prefix (cardia-v2-onnx-
+    <12 hex>), must actually carry that prefix. Forging the registry
+    hashes alone previously verified 'clean' and remained decidable:
+    the registry that proves which model ran could name a model that
+    never existed. Absent legacy hashes are not a disagreement.
+    Historical hashes differing from today's models are legitimate
+    and are NOT flagged here."""
+    for h in (quality_hash, afib_hash):
+        if h is not None and not (isinstance(h, str)
+                                  and re.fullmatch(r"[0-9a-fA-F]{64}", h)):
+            return True
+    m = re.search(r"-([0-9a-f]{12})$", model_version or "")
+    if m and afib_hash is not None:
+        return not afib_hash.lower().startswith(m.group(1))
+    return False
+
 def recording_provenance(c, rec):
     """Model/protocol/lead identity only if every copy agrees.
     Forging recordings.model_version/protocol_version/lead_config
@@ -1069,7 +1090,8 @@ def recording_provenance(c, rec):
         "SELECT name FROM sqlite_master WHERE type='table'")}
     if "inference_provenance" in tables:
         prov = c.execute(
-            "SELECT model_version,lead_config,fs,n_samples "
+            "SELECT model_version,lead_config,fs,n_samples,"
+            "quality_model_sha256,afib_model_sha256 "
             "FROM inference_provenance WHERE recording_id=?",
             (rec["id"],)).fetchone()
     def _agree(name, *vals):
@@ -1088,6 +1110,14 @@ def recording_provenance(c, rec):
     if prov is not None:
         _agree("fs", rec["fs"], prov["fs"])
         _agree("n_samples", rec["n_samples"], prov["n_samples"])
+        if model_hash_corrupt(rec["model_version"]
+                              or detail.get("model_version"),
+                              prov["quality_model_sha256"],
+                              prov["afib_model_sha256"]):
+            raise InputError(
+                "provenance model hashes are malformed or disagree "
+                "with the model version digest; integrity review "
+                "required before any clinical pathway")
     return rec["model_version"] or detail.get("model_version")
 
 def clinician_decision(recording_id, label, note="", actor="clinician"):
