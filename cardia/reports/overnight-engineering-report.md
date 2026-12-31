@@ -1388,3 +1388,50 @@ alone. Consistent with Chapman reporting here (coverage 81.6%
 beside scored sensitivity, missed-low counted). Locked thresholds
 untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 100 + corrupt task queue/sweep; suite 241
+Chapman fifth disjoint systematic sample (every 151st .hea from
+offset 100, n=306, hash mismatches 0; reports/external-chapman-
+offset100.json): AFIB n=11, 7 high / 1 borderline / 3 unreadable /
+0 low; SR-only 36 low / 2 unreadable / 0 high; flutter 72.7% of
+scored high; OTHER_noSR 5.2% high.
+Combined offsets 0+25+50+75+100 (n=1533, 1533 unique, 0 overlap;
+validation/combine_chapman.py now reproduces the combined file and
+refuses overlap/model/threshold mismatch;
+reports/external-chapman-results-combined.json): AFIB n=60,
+44 high / 3 borderline / 1 low / 12 unreadable - coverage 80.0%
+Wilson [0.682,0.882] remains the clear weakness (quality gate
+rejects 1 in 5 AFIB in this 10s/500Hz domain); scored sensitivity
+high 44/48 Wilson [0.805,0.967], high-or-borderline 47/48
+[0.891,0.996], missed-low 1. SR-only n=206: 194 low /
+3 borderline / 9 unreadable / 0 high, specificity 197/197 Wilson
+[0.981,1.0], AUC AFIB vs SR-only scored 0.9997 (AFIB n still
+small, not certainty). Flutter n=260: 73.8% of scored high
+(clinically reviewable, false positive for an AFib label).
+OTHER_noSR n=942: 5.2% high. Subgroups combined: AFIB scored
+>=65 33/37 high, <65 11/11, female 20/22, male 24/26; SR-only
+0 high in every subgroup - still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage. Not clinical validation.
+Adversarial probe corrupt task rows found queue/sweep failures,
+all verified live on a real AFib trace: escalated_tier='x' crashed
+sweep with TypeError and leaked the BEGIN IMMEDIATE write lock
+(database locked for later writers); text/NULL due never matched
+due<now so the task silently never escalated; text priority sorts
+above every numeric priority in SQLite storage-class order
+(NULL < numbers < text < blob), jumping a junk row to the
+danger-queue head. Fix: sweep surfaces corrupt-due tasks in
+corrupt_due_tasks claiming no overdue age, unknown tier counts as
+never-escalated (clamped 0..3), corrupt priority escalates from a
+0 base and is flagged, transaction rolls back on any error;
+queue sorts unknown priority/due last and returns them as None
+with priority_corrupt/due_corrupt flags. Regression test added.
+Suite 241.
+Research check: SQLite storage-class ordering is documented
+behaviour, not a bug - any danger-ordered queue built on dynamic
+typing must guard typeof() explicitly or corrupt values reorder
+clinical work. Honest limit: corrupt tasks are surfaced, not
+auto-repaired; no operator repair tooling or alerting yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

@@ -803,9 +803,22 @@ def queue(limit=100, offset=0, tenant_id=None):
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
         WHERE t.state='open' AND COALESCE(r.environment,'clinical')='clinical'
-        AND (? IS NULL OR COALESCE(t.tenant_id,'default')=?) ORDER BY t.priority DESC, t.due ASC LIMIT ? OFFSET ?""", (tenant_id, tenant_id, limit, offset)).fetchall()
+        AND (? IS NULL OR COALESCE(t.tenant_id,'default')=?)
+        ORDER BY CASE WHEN typeof(t.priority) IN ('integer','real')
+                      THEN t.priority ELSE -1e18 END DESC,
+                 CASE WHEN typeof(t.due) IN ('integer','real')
+                      THEN t.due ELSE 1e18 END ASC
+        LIMIT ? OFFSET ?""", (tenant_id, tenant_id, limit, offset)).fetchall()
+    # Corrupt priority (text) sorted ABOVE every numeric priority in
+    # SQLite type order, jumping a junk row to the danger-queue head;
+    # corrupt due sorted unpredictably. Unknown sorts last, is flagged,
+    # and is never presented as a real priority/due value.
     out=[dict(r) for r in rows]
     for r in out:
+        r["priority_corrupt"] = finite_number(r.get("priority")) is None
+        r["due_corrupt"] = finite_number(r.get("due")) is None
+        if r["priority_corrupt"]: r["priority"] = None
+        if r["due_corrupt"]: r["due"] = None
         r["patient_name"]=_dec(r.get("patient_name"))
         detail = r.pop("recording_detail", None)
         flags = []
@@ -969,26 +982,52 @@ def sweep(now=None, tenant_id=None):
     now = validate_now(now)  # inf escalated EVERY task to tier 3,
     # NaN silently escalated none; both corrupt the danger queue
     now = time.time() if now is None else now
-    c = db(); escalated = []
+    c = db(); escalated = []; corrupt = []
     c.execute("BEGIN IMMEDIATE")  # concurrent sweeps: one escalates
-    q = "SELECT * FROM tasks WHERE state='open' AND due<?"
-    args = [now]
-    if tenant_id is not None:
-        q += " AND COALESCE(tenant_id,'default')=?"; args.append(tenant_id)
-    for t in c.execute(q, args).fetchall():
-        overdue_days = (now - t["due"]) / 86400
-        tier = 3 if overdue_days > 7 else 2 if overdue_days > 2 else 1
-        # Escalate once per tier: repeated sweeps must not spam audit or
-        # inflate priority. Original due date preserved.
-        if tier <= (t["escalated_tier"] or 0):
-            continue
-        c.execute("UPDATE tasks SET escalated_tier=?, priority=priority+? WHERE id=?",
-                  (tier, tier, t["id"]))
-        audit(c, "agent", "escalated_overdue", t["id"],
-              f"{t['kind']} overdue {overdue_days:.1f}d tier {tier}")
-        escalated.append({"task_id": t["id"], "kind": t["kind"],
-                          "overdue_days": round(overdue_days, 1), "tier": tier})
-    c.commit(); return {"escalated": escalated}
+    try:
+        q = "SELECT * FROM tasks WHERE state='open'"
+        args = []
+        if tenant_id is not None:
+            q += " AND COALESCE(tenant_id,'default')=?"; args.append(tenant_id)
+        for t in c.execute(q, args).fetchall():
+            due = finite_number(t["due"])
+            if due is None:
+                # Text/NULL due never matched due<now in SQLite, so the
+                # task silently never escalated; surface it, claim no
+                # overdue age from a corrupt value.
+                corrupt.append({"task_id": t["id"], "kind": t["kind"],
+                                "due_corrupt": True})
+                continue
+            if due >= now:
+                continue
+            overdue_days = (now - due) / 86400
+            tier = 3 if overdue_days > 7 else 2 if overdue_days > 2 else 1
+            # Corrupt escalated_tier ('x') crashed sweep with TypeError
+            # and leaked the BEGIN IMMEDIATE write lock (database locked
+            # for every later writer). Unknown tier = never escalated;
+            # out-of-range clamps to the 0..3 tier scale.
+            prev = t["escalated_tier"]
+            prev = prev if type(prev) is int else 0
+            prev = min(max(prev, 0), 3)
+            # Escalate once per tier: repeated sweeps must not spam
+            # audit or inflate priority. Original due preserved.
+            if tier <= prev:
+                continue
+            prio = finite_number(t["priority"])
+            c.execute("UPDATE tasks SET escalated_tier=?, priority=? WHERE id=?",
+                      (tier, (prio if prio is not None else 0.0) + tier,
+                       t["id"]))
+            audit(c, "agent", "escalated_overdue", t["id"],
+                  f"{t['kind']} overdue {overdue_days:.1f}d tier {tier}")
+            escalated.append({"task_id": t["id"], "kind": t["kind"],
+                              "overdue_days": round(overdue_days, 1),
+                              "tier": tier,
+                              "priority_corrupt": prio is None})
+        c.commit()
+    except Exception:
+        c.rollback()  # never leak the write lock on a corrupt row
+        raise
+    return {"escalated": escalated, "corrupt_due_tasks": corrupt}
 
 def stats(tenant_id=None):
     tenant_id = validate_tenant_optional(tenant_id)

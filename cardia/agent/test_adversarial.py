@@ -1940,3 +1940,34 @@ def test_corrupt_timestamps_do_not_crash_verifier_or_views():
     c.execute("UPDATE audit SET ts=NULL "
               "WHERE id=(SELECT MIN(id) FROM audit)"); c.commit()
     assert integrity.verify()["audit_chain_breaks"] >= 1
+
+def test_corrupt_task_priority_due_tier_do_not_crash_or_jump_queue():
+    """Corrupt escalated_tier crashed sweep (TypeError) and leaked the
+    BEGIN IMMEDIATE write lock; text due silently never escalated;
+    text priority sorted above all numeric priorities in SQLite type
+    order, jumping a junk row to the danger-queue head."""
+    import time as _time
+    pid = _patient()
+    r = core.ingest(pid, AFIB, 300)
+    assert r["band"] == "high"
+    c = core.db()
+    tid = c.execute("SELECT id FROM tasks WHERE recording_id=? AND state='open'",
+                    (r["recording_id"],)).fetchone()["id"]
+    # corrupt tier + corrupt priority, genuinely overdue
+    c.execute("UPDATE tasks SET escalated_tier='x', priority='zzz', due=? "
+              "WHERE id=?", (_time.time() - 10 * 86400, tid)); c.commit()
+    q = core.queue()
+    row = [x for x in q if x["id"] == tid][0]
+    assert row["priority"] is None and row["priority_corrupt"] is True
+    assert q[-1]["id"] == tid  # unknown priority sorts last, never head
+    out = core.sweep()
+    esc = [e for e in out["escalated"] if e["task_id"] == tid]
+    assert esc and esc[0]["tier"] == 3 and esc[0]["priority_corrupt"] is True
+    # repeat sweep: no re-escalation, no lock leak (write still works)
+    assert core.sweep()["escalated"] == []
+    c.execute("UPDATE tasks SET due='junk' WHERE id=?", (tid,)); c.commit()
+    out2 = core.sweep()
+    assert out2["escalated"] == []
+    assert any(x["task_id"] == tid for x in out2["corrupt_due_tasks"])
+    q2 = [x for x in core.queue() if x["id"] == tid][0]
+    assert q2["due"] is None and q2["due_corrupt"] is True
