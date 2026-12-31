@@ -85,8 +85,8 @@ def main():
     neg, af, fl = (y == 0) & ok, (y == 1) & ok, (y == 2) & ok
     locked_hit = s >= LOCKED_HIGH
     cand_hit = c >= CAND_THR
-    res = {"windows": len(rows), "scored_by_locked": int(ok.sum()), "records": len(set(rec)),
-           "skipped": dict(skipped), "candidate_threshold": CAND_THR, "locked_threshold": LOCKED_HIGH,
+    res = {"windows": int(len(rows)), "scored_by_locked": int(ok.sum()), "records": int(len(set(rec))),
+           "skipped": {k: int(v) for k, v in skipped.items()}, "candidate_threshold": CAND_THR, "locked_threshold": LOCKED_HIGH,
            "locked_unreadable_windows": {"af": int(((y == 1) & ~ok).sum()), "flutter": int(((y == 2) & ~ok).sum())},
            "locked_high": {"af": rate(locked_hit, af), "flutter": rate(locked_hit, fl), "other_false_alarm": rate(locked_hit, neg)},
            "candidate_high": {"af": rate(cand_hit, af), "flutter": rate(cand_hit, fl), "other_false_alarm": rate(cand_hit, neg)}}
@@ -103,9 +103,9 @@ def main():
             if m.any():
                 out.append(hit_arr[m].mean() >= 0.5)
         return out
-    res["record_level_afib_caught"] = [sum(rec_hit(y == 1, locked_hit)), sum(
-        1 for rr in recs if ((rec == rr) & ok & (y == 1)).any())], [sum(rec_hit(y == 1, cand_hit)), sum(
-        1 for rr in recs if ((rec == rr) & ok & (y == 1)).any())]
+    n_af_recs = sum(1 for rr in recs if ((rec == rr) & ok & (y == 1)).any())
+    res["record_level_afib_caught"] = {"locked": [int(sum(rec_hit(y == 1, locked_hit))), int(n_af_recs)],
+                                       "candidate": [int(sum(rec_hit(y == 1, cand_hit))), int(n_af_recs)]}
     print(json.dumps(res, indent=1))
     json.dump(res, open(os.path.join(REP, "hf-afdb-test.json"), "w"), indent=1)
 
