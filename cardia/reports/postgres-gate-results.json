@@ -1,0 +1,202 @@
+{
+ "checks": [
+  {
+   "name": "schema executes twice (idempotent)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "RLS enabled+forced on all 13 tables",
+   "ok": true,
+   "detail": "audit,deletion_log,idempotency,inference_provenance,jobs,notifications,outcome_history,outcomes,patients,recordings,referrals,tasks,waveforms"
+  },
+  {
+   "name": "cardia_app is non-superuser, no BYPASSRLS",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "held band accepted; both tenants seeded via app role",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "cross-tenant patients: select/update/delete blocked",
+   "ok": true,
+   "detail": "seen=0 upd=0 del=0"
+  },
+  {
+   "name": "cross-tenant recordings: select/update/delete blocked",
+   "ok": true,
+   "detail": "seen=0 upd=0 del=0"
+  },
+  {
+   "name": "cross-tenant tasks: select/update/delete blocked",
+   "ok": true,
+   "detail": "seen=0 upd=0 del=0"
+  },
+  {
+   "name": "cross-tenant referrals: select/update/delete blocked",
+   "ok": true,
+   "detail": "seen=0 upd=0 del=0"
+  },
+  {
+   "name": "cross-tenant notifications: select/update/delete blocked",
+   "ok": true,
+   "detail": "seen=0 upd=0 del=0"
+  },
+  {
+   "name": "cross-tenant jobs: select/update/delete blocked",
+   "ok": true,
+   "detail": "seen=0 upd=0 del=0"
+  },
+  {
+   "name": "cross-tenant outcomes: select/update/delete blocked",
+   "ok": true,
+   "detail": "seen=0 upd=0 del=0"
+  },
+  {
+   "name": "cross-tenant outcome_history: select/update/delete blocked",
+   "ok": true,
+   "detail": "seen=0 upd=0 del=0"
+  },
+  {
+   "name": "cross-tenant waveforms: select/update/delete blocked",
+   "ok": true,
+   "detail": "seen=0 upd=0 del=0"
+  },
+  {
+   "name": "cross-tenant idempotency: select/update/delete blocked",
+   "ok": true,
+   "detail": "seen=0 upd=0 del=0"
+  },
+  {
+   "name": "cross-tenant inference_provenance: select/update/delete blocked",
+   "ok": true,
+   "detail": "seen=0 upd=0 del=0"
+  },
+  {
+   "name": "cross-tenant audit select blocked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "append-only: UPDATE audit denied",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "append-only: DELETE FROM denied",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "append-only: UPDATE outcome_history denied",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "append-only: DELETE FROM denied",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "append-only: DELETE FROM denied",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "insert blocked: patients tenant spoof",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "insert blocked: recordings tenant spoof",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "insert blocked: outcome child of other tenant",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "insert blocked: waveform child of other tenant",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "insert blocked: idempotency child of other tenant",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "insert blocked: audit tenant spoof",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "insert blocked: jobs tenant spoof",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no tenant set: zero rows, insert refused",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "own-tenant access works",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pg_dump backup",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "cross-tenant erase_patient refused",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pg_restore into fresh database",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pre-deletion backup does contain patient (replay is load-bearing)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "deletion replay: erased patient scrubbed, recordings gone, other tenant intact",
+   "ok": true,
+   "detail": "tombstone=('[deleted]', 'withdrawn') recordings=0 other=1"
+  },
+  {
+   "name": "RLS enforced after restore",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "failures": [],
+ "postgres": "PostgreSQL 16.2 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 10.2.1 20210130 (Red Hat 10.2.1-11), 64-bit",
+ "rls_forced_tables": [
+  "audit",
+  "deletion_log",
+  "idempotency",
+  "inference_provenance",
+  "jobs",
+  "notifications",
+  "outcome_history",
+  "outcomes",
+  "patients",
+  "recordings",
+  "referrals",
+  "tasks",
+  "waveforms"
+ ],
+ "verdict": "PASS"
+}

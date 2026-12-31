@@ -32,3 +32,34 @@ jobs:
         run: python -c "from agent import api; print(api.app.version)"
       - name: Docker build
         run: docker build -t cardia:ci .
+  postgres-gate:
+    # Hard gate (2026-12-31): real Postgres schema + RLS attacked with
+    # direct SQL as the app role, backup/restore + deletion replay.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install gate dependencies
+        run: pip install pgserver psycopg2-binary
+      - name: Postgres/RLS gate
+        run: python validation/postgres_gate.py
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Docker build
+        run: docker build -t cardia:ci .
+      - name: Docker smoke (production fail-closed config, /health)
+        run: |
+          KEY=$(python3 -c "import secrets; print(secrets.token_urlsafe(48))")
+          PHI=$(python3 -c "import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())")
+          docker run -d --name cardia-ci -p 8790:8790 \
+            -e CARDIA_API_KEYS="$KEY:admin:ci:default" \
+            -e CARDIA_PHI_KEY="$PHI" cardia:ci
+          for i in $(seq 1 30); do
+            curl -fs http://127.0.0.1:8790/health && exit 0; sleep 2
+          done
+          docker logs cardia-ci; exit 1

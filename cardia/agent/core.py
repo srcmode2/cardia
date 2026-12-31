@@ -236,22 +236,31 @@ def audit(c, actor, action, entity, detail="", tenant_id=None):
               "VALUES(?,?,?,?,?,?,?,?)",
               (ts, actor, action, entity, detail, tenant_id, prev_hash, entry_hash))
 
-# PHI field encryption at rest when CARDIA_PHI_KEY (Fernet) is set.
+# PHI field encryption at rest when CARDIA_PHI_KEY(S) set.
+# Rotation: CARDIA_PHI_KEYS="new,old" (comma-separated, newest first):
+# writes encrypt under the newest key only, reads decrypt under any
+# listed key (MultiFernet). CARDIA_PHI_KEY remains the single-key form.
+# Rotate procedure: deploy "new,old", run rotate_phi_keys() to
+# re-encrypt stored PHI under new, then deploy "new" alone.
 _PHI_KEY = os.environ.get("CARDIA_PHI_KEY")
 UNDECRYPTABLE = "[undecryptable]"
+def _phi_keys():
+    raw = os.environ.get("CARDIA_PHI_KEYS") or _PHI_KEY or ""
+    return [k.strip() for k in raw.split(",") if k.strip()]
 def _fernet():
-    from cryptography.fernet import Fernet
+    from cryptography.fernet import Fernet, MultiFernet
+    keys = _phi_keys()
     try:
-        return Fernet(_PHI_KEY.encode())
+        return MultiFernet([Fernet(k.encode()) for k in keys])
     except Exception:
         # Never echo key material; a bad key must fail before PHI is
         # stored, not crash raw (or worse, fall back to plaintext).
-        raise InputError("CARDIA_PHI_KEY is not a valid Fernet key")
+        raise InputError("CARDIA_PHI_KEY(S) is not a valid Fernet key list")
 def _enc(v):
-    if not _PHI_KEY or v is None: return v
+    if not _phi_keys() or v is None: return v
     return "enc:" + _fernet().encrypt(str(v).encode()).decode()
 def _dec(v):
-    if not _PHI_KEY or not isinstance(v, str) or not v.startswith("enc:"): return v
+    if not _phi_keys() or not isinstance(v, str) or not v.startswith("enc:"): return v
     # Corrupt ciphertext, a rotated/wrong key, or legacy plaintext that
     # merely starts "enc:" (stored before a key was enabled) must not
     # crash the clinician queue/duplicates/dispatch with InvalidToken:
@@ -263,6 +272,33 @@ def _dec(v):
         return _fernet().decrypt(v[4:].encode()).decode()
     except (InvalidToken, InputError, UnicodeDecodeError, ValueError):
         return UNDECRYPTABLE
+def rotate_phi_keys(actor="key-rotation"):
+    """Re-encrypt every stored PHI field under the newest key.
+    Requires CARDIA_PHI_KEYS="new,old...". Rows that decrypt under no
+    listed key are left untouched and counted, never overwritten."""
+    actor = require_actor(actor)
+    if len(_phi_keys()) < 1:
+        raise InputError("no PHI key configured; nothing to rotate")
+    c = db(); rotated = undecryptable = 0
+    for row in c.execute("SELECT id, name, phone FROM patients").fetchall():
+        updates = {}
+        for col in ("name", "phone"):
+            v = row[col]
+            if isinstance(v, str) and v.startswith("enc:"):
+                plain = _dec(v)
+                if plain == UNDECRYPTABLE:
+                    undecryptable += 1
+                else:
+                    updates[col] = _enc(plain)
+        if updates:
+            c.execute("UPDATE patients SET " +
+                      ", ".join(f"{k}=?" for k in updates) + " WHERE id=?",
+                      (*updates.values(), row["id"]))
+            rotated += 1
+    audit(c, actor, "phi_keys_rotated", "patients",
+          f"{rotated} patients re-encrypted, {undecryptable} fields undecryptable")
+    c.commit()
+    return {"patients_rotated": rotated, "fields_undecryptable": undecryptable}
 
 def phone_hash(phone):
     """Keyed hash for duplicate detection without plaintext comparison.

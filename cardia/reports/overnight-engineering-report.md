@@ -2725,3 +2725,16 @@ genuine real-trace backup restorable, orphaned copy rejected).
 Honest limit: schema+orphan checks do not prove audit-chain or
 content integrity of a restored copy; deletion replay after restore
 remains a pilot gate.
+
+Postgres/RLS hard gate executed 2026-12-31 (Glen directive):
+validation/postgres_gate.py on embedded Postgres 16.2, schema applied
+twice, RLS forced on 13 tables, direct-SQL cross-tenant attacks as
+cardia_app blocked on every table, insert spoofing refused, no-tenant
+fail-closed, append-only audit/history/deletion_log, erase_patient
+SECURITY DEFINER tenant-checked, pg_dump/pg_restore + deletion replay
+verified. 36/36 PASS, reports/postgres-gate-results.json. MultiFernet
+PHI key rotation implemented + tested. CI gained postgres-gate and
+docker build+smoke jobs; gate/import steps executed locally. Docker
+image NOT built: no docker/podman/buildah binary in environment;
+local equivalent (production uvicorn CMD, /health 200) executed.
+App still SQLite; Postgres port remains. Locked thresholds untouched.

@@ -84,16 +84,18 @@ def _check_startup_config(keys=None):
         raise RuntimeError(
             "production API keys must be at least 32 characters "
             "(use long random secrets, not human-chosen words)")
-    phi = os.environ.get("CARDIA_PHI_KEY") or ""
-    if not phi or phi != phi.strip():
+    # CARDIA_PHI_KEYS="new,old" during rotation; CARDIA_PHI_KEY single.
+    phi = os.environ.get("CARDIA_PHI_KEYS") or os.environ.get("CARDIA_PHI_KEY") or ""
+    keys = [k.strip() for k in phi.split(",") if k.strip()]
+    if not keys or phi != phi.strip():
         raise RuntimeError(
-            "CARDIA_PHI_KEY required in production (fail closed; "
+            "CARDIA_PHI_KEY(S) required in production (fail closed; "
             "PHI must not fall back to plaintext)")
     try:
         from cryptography.fernet import Fernet
-        Fernet(phi.encode())
+        for k in keys: Fernet(k.encode())
     except Exception:
-        raise RuntimeError("CARDIA_PHI_KEY is not a valid Fernet key")
+        raise RuntimeError("CARDIA_PHI_KEY(S) is not a valid Fernet key list")
     return "production"
 
 ENVIRONMENT = _check_startup_config()

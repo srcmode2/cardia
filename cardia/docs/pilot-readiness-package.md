@@ -69,7 +69,7 @@ Kill criteria already coded (`agent/kill_criteria.py`, UNKNOWN never passes):
 ITD sensitivity <85 / specificity <90, inconclusive >10%, yield <0.5%,
 confirmation <70%, treatment <50%.
 
-## 2. Verified database and tenant isolation — PARTIAL (app-level only)
+## 2. Verified database and tenant isolation — PARTIAL (Postgres/RLS executed; app port + Docker build remain)
 
 Evidence: SQLite with per-test DB isolation (`conftest.py`, order-independence
 proven reversed/normal); tenant-scoped queue/sweep/stats/audit export; copy-agreement
@@ -80,18 +80,37 @@ environment, model/lead/hash identity all fail closed and flag in queue/integrit
 validated at choke point; PHI Fernet encryption, undecryptable rows surface visibly
 instead of crashing the queue; backup refuses sidecars/hardlink aliases
 (`agent/backup.py`); deletion scrubs tombstone, purges queued jobs, cannot resurrect.
-Gaps: **Postgres schema + RLS written (`agent/postgres_schema.sql`,
-`docs/postgres-migration.md`) but never executed; Docker/CI written
-(`Dockerfile`, `docker-compose.yml`, `.github/workflows/ci.yml`) but never executed.**
-Isolation is app-level labels in one database; editing every linked stamp
-consistently is caught only by the audit chain. Single PHI key, no rotation/
-MultiFernet; rotating without the old key orphans ciphertext. No MFA/SSO — actor
-strings are caller-asserted. No production backup schedule/offsite copy, no
-restore-time erasure replay.
-Acceptance: Postgres+RLS executed in CI with cross-tenant attack tests passing at
-the database layer; Docker image built and smoke-tested in CI; key rotation drill;
-backup/restore drill with erasure replay. Owner: Everest (execution), Glen
-(hosting/keys decision).
+Executed 2026-12-31 (Glen's hard gate): `validation/postgres_gate.py` ran the
+real schema on embedded Postgres 16.2 (pgserver), twice (idempotent), RLS
+enabled+forced on all 13 tables incl. outcome_history/idempotency/
+inference_provenance/referrals/notifications/jobs/deletion_log, held band
+accepted. **36/36 checks PASS** (`reports/postgres-gate-results.json`):
+direct-SQL cross-tenant SELECT/UPDATE/DELETE blocked on every table as
+non-superuser `cardia_app`, insert tenant-spoofing and child-of-other-tenant
+inserts refused, no-tenant-set fail-closed, audit/outcome_history/deletion_log
+append-only, cross-tenant `erase_patient()` refused, pg_dump -> pg_restore
+into a fresh database -> deletion_log replay scrubbed the erased patient
+(recordings gone, other tenant intact, RLS still enforced after restore).
+Static gaps fixed to get there: missing tables/columns, child-table RLS
+WITH CHECK, append-only grants, SECURITY DEFINER erasure (append-only
+history vs erasure), pgcrypto dependency removed. Harness bug caught live:
+rollback reverted SET ROLE, so attacks briefly ran as superuser — fixed to
+autocommit/session tenant, and that failure mode is documented in the gate.
+PHI key rotation executed: MultiFernet `CARDIA_PHI_KEYS=new,old`,
+`core.rotate_phi_keys()` re-encrypts stored PHI, old-key records survive,
+new writes unreadable under old key alone, old key then droppable
+(`test_phi_key_rotation_old_records_survive`).
+CI: `.github/workflows/ci.yml` now has postgres-gate and docker
+build+smoke jobs; gate and import steps executed locally 2026-12-31.
+Gaps remaining: **Docker image itself not built — no docker/podman/buildah
+binary in this environment (honest blocker)**; local equivalent executed
+(production env, fail-closed keys, uvicorn CMD, /health 200, model
+cardia-v2-onnx-3583d4962b34). App layer still runs on SQLite — Postgres
+schema/RLS proven, app port to Postgres not done. No MFA/SSO; actor strings
+caller-asserted. No production backup schedule/offsite copy yet.
+Acceptance: docker build+smoke green in CI on a runner with Docker; app
+ported to Postgres with SET LOCAL tenant per transaction and gate rerun
+against it; scheduled backups + offsite copy. Owner: Everest, Glen (hosting).
 
 ## 3. Durable ingestion and recovery — PARTIAL
 

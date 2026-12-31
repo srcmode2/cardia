@@ -2900,3 +2900,32 @@ def test_forged_acquisition_attribution_not_clean_or_decidable():
     assert detail["acquisition"]["site"] == "site-A"
     assert detail["symptoms"] == {"palpitations": True}
     assert integrity.verify()["verdict"] == "clean"
+
+def test_phi_key_rotation_old_records_survive(monkeypatch):
+    """MultiFernet rotation: records written under old key stay
+    readable with CARDIA_PHI_KEYS=new,old; new writes use new key
+    only; rotate_phi_keys re-encrypts so old key can be dropped."""
+    from cryptography.fernet import Fernet
+    old = Fernet.generate_key().decode(); new = Fernet.generate_key().decode()
+    monkeypatch.setenv("CARDIA_PHI_KEYS", old); monkeypatch.delenv("CARDIA_PHI_KEY", raising=False)
+    monkeypatch.setattr(core, "_PHI_KEY", None)
+    pid = core.add_patient("Rotate Me", 71, phone="+254700000001",
+                           consent_status="granted", consent_version="v1")
+    # deploy new+old: old record readable, new write under new only
+    monkeypatch.setenv("CARDIA_PHI_KEYS", f"{new},{old}")
+    assert core._dec(core.db().execute(
+        "SELECT name FROM patients WHERE id=?", (pid,)).fetchone()[0]) == "Rotate Me"
+    pid2 = core.add_patient("New Key Patient", 72, consent_status="granted",
+                            consent_version="v1")
+    enc2 = core.db().execute("SELECT name FROM patients WHERE id=?",
+                             (pid2,)).fetchone()[0]
+    monkeypatch.setenv("CARDIA_PHI_KEYS", old)
+    assert core._dec(enc2) == core.UNDECRYPTABLE  # new writes not under old
+    # rotate, then drop old entirely: everything still readable
+    monkeypatch.setenv("CARDIA_PHI_KEYS", f"{new},{old}")
+    out = core.rotate_phi_keys(actor="gate-test")
+    assert out["patients_rotated"] >= 1 and out["fields_undecryptable"] == 0
+    monkeypatch.setenv("CARDIA_PHI_KEYS", new)
+    names = [core._dec(r[0]) for r in core.db().execute(
+        "SELECT name FROM patients WHERE id IN (?,?)", (pid, pid2))]
+    assert sorted(names) == ["New Key Patient", "Rotate Me"]
