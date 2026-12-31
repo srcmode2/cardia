@@ -44,6 +44,23 @@ Caveats that block any product change:
 
 Across external tests so far: AFDB passes the rule; both cross-source transfer tests and both escalation tests failed on false alarms.
 
+## Pre-registered test on CPSC 2021 paroxysmal AF (real Holter-type ECG, 2 leads, 250 Hz)
+
+Source: Hugging Face release dayveedd/ecg-af-250hz, CPSC 2021 subset (CC BY 4.0). Set: first 1000 recordings by name; 457 contributed labelled windows; up to 20 windows per recording; labels from rhythm episodes; lead I; footer units mV for all used recordings. Flutter is not labelled in this set.
+
+| View | AF caught | Normal false alarm |
+|---|---|---|
+| Pass rule (scored windows): locked -> candidate | 96.7% -> 98.4% | 3.9% -> 5.0% (rise 1.08 > 0.5) |
+| Post-hoc (unreadable counted as miss): locked -> candidate | 65.3% -> 98.7% | 3.2% -> 12.9% |
+| Post-hoc record level (AF recordings caught): locked -> candidate | 265/378 -> 375/378 | |
+
+Result: FAIL on the pre-registered rule.
+
+Important findings:
+- The live model's quality gate refused 1,443 of 4,442 AF windows (32%) and 171 of 914 normal windows (19%) on this real data.
+- The candidate has no gate. On the windows the live model refused, it raised false alarms; the post-hoc normal false-alarm rate of 12.9% is a safety concern.
+- Limits: only 457 of 1000 recordings had eligible labelled windows; sampling is capped at 20 per recording; ambulatory, not handheld.
+
 ## Weaknesses
 
 | Weakness | Status |
@@ -58,6 +75,6 @@ Across external tests so far: AFDB passes the rule; both cross-source transfer t
 | Older repo tests use constructed inputs | Owner has not decided; not removed. |
 
 ## Next
-1. Do not replace the live model with the candidate yet. A quality-gate decision needs noise data before any swap.
+1. Do not replace the live model with the candidate yet. The quality gate is now the main issue: 32% of AF windows are refused on real Holter data. A quality-gate decision needs noise data before any swap.
 2. Get own-device, cardiologist-labelled recordings (see HANDOFF.md).
 3. Both transfer-tested options fail the false-alarm limit. Any new candidate needs a new pre-registered rule and a new untouched test set; do not retune on these.
