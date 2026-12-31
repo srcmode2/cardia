@@ -1,0 +1,341 @@
+{
+ "skipped": {
+  "chapman:UnicodeDecodeError": 45152,
+  "chapman:unexpected_header": 2,
+  "chapman:hash_mismatch": 5,
+  "chapman:InputError": 1
+ },
+ "used": 66943,
+ "thresholds_from_validation": {
+  "replacement": 0.20316218860356078,
+  "escalate_only": 0.4741990530077404
+ },
+ "test": {
+  "chapman": {
+   "locked_high": {
+    "afib": [
+     269,
+     301,
+     89.37
+    ],
+    "flutter": [
+     993,
+     1339,
+     74.16
+    ],
+    "false_alarm": [
+     272,
+     6603,
+     4.12
+    ]
+   },
+   "candidate_replacement": {
+    "afib": [
+     298,
+     301,
+     99.0
+    ],
+    "flutter": [
+     1228,
+     1339,
+     91.71
+    ],
+    "false_alarm": [
+     254,
+     6603,
+     3.85
+    ]
+   },
+   "locked_flagged": {
+    "afib": [
+     295,
+     301,
+     98.01
+    ],
+    "flutter": [
+     1117,
+     1339,
+     83.42
+    ],
+    "false_alarm": [
+     495,
+     6603,
+     7.5
+    ]
+   },
+   "locked_plus_escalation": {
+    "afib": [
+     300,
+     301,
+     99.67
+    ],
+    "flutter": [
+     1192,
+     1339,
+     89.02
+    ],
+    "false_alarm": [
+     528,
+     6603,
+     8.0
+    ]
+   },
+   "auc": {
+    "locked": 0.9385,
+    "candidate": 0.9902
+   },
+   "pass_candidate_replacement": true,
+   "pass_locked_plus_escalation": true,
+   "quality_gate_sweep_validation": {
+    "0.05": {
+     "coverage_of_af_flutter": [
+      1709,
+      1953,
+      87.51
+     ],
+     "af_flutter_high": [
+      1318,
+      1953,
+      67.49
+     ],
+     "other_high": [
+      265,
+      7098,
+      3.73
+     ]
+    },
+    "0.1": {
+     "coverage_of_af_flutter": [
+      1778,
+      1953,
+      91.04
+     ],
+     "af_flutter_high": [
+      1363,
+      1953,
+      69.79
+     ],
+     "other_high": [
+      280,
+      7098,
+      3.94
+     ]
+    },
+    "0.2": {
+     "coverage_of_af_flutter": [
+      1837,
+      1953,
+      94.06
+     ],
+     "af_flutter_high": [
+      1396,
+      1953,
+      71.48
+     ],
+     "other_high": [
+      292,
+      7098,
+      4.11
+     ]
+    },
+    "0.5": {
+     "coverage_of_af_flutter": [
+      1903,
+      1953,
+      97.44
+     ],
+     "af_flutter_high": [
+      1437,
+      1953,
+      73.58
+     ],
+     "other_high": [
+      304,
+      7098,
+      4.28
+     ]
+    },
+    "1.01": {
+     "coverage_of_af_flutter": [
+      1953,
+      1953,
+      100.0
+     ],
+     "af_flutter_high": [
+      1468,
+      1953,
+      75.17
+     ],
+     "other_high": [
+      326,
+      7098,
+      4.59
+     ]
+    }
+   }
+  },
+  "ptbxl": {
+   "locked_high": {
+    "afib": [
+     111,
+     139,
+     79.86
+    ],
+    "flutter": [
+     2,
+     6,
+     33.33
+    ],
+    "false_alarm": [
+     52,
+     1990,
+     2.61
+    ]
+   },
+   "candidate_replacement": {
+    "afib": [
+     128,
+     139,
+     92.09
+    ],
+    "flutter": [
+     3,
+     6,
+     50.0
+    ],
+    "false_alarm": [
+     57,
+     1990,
+     2.86
+    ]
+   },
+   "locked_flagged": {
+    "afib": [
+     129,
+     139,
+     92.81
+    ],
+    "flutter": [
+     2,
+     6,
+     33.33
+    ],
+    "false_alarm": [
+     151,
+     1990,
+     7.59
+    ]
+   },
+   "locked_plus_escalation": {
+    "afib": [
+     132,
+     139,
+     94.96
+    ],
+    "flutter": [
+     3,
+     6,
+     50.0
+    ],
+    "false_alarm": [
+     157,
+     1990,
+     7.89
+    ]
+   },
+   "auc": {
+    "locked": 0.9677,
+    "candidate": 0.9781
+   },
+   "pass_candidate_replacement": true,
+   "pass_locked_plus_escalation": true,
+   "quality_gate_sweep_validation": {
+    "0.05": {
+     "coverage_of_af_flutter": [
+      141,
+      156,
+      90.38
+     ],
+     "af_flutter_high": [
+      105,
+      156,
+      67.31
+     ],
+     "other_high": [
+      67,
+      2027,
+      3.31
+     ]
+    },
+    "0.1": {
+     "coverage_of_af_flutter": [
+      148,
+      156,
+      94.87
+     ],
+     "af_flutter_high": [
+      112,
+      156,
+      71.79
+     ],
+     "other_high": [
+      67,
+      2027,
+      3.31
+     ]
+    },
+    "0.2": {
+     "coverage_of_af_flutter": [
+      152,
+      156,
+      97.44
+     ],
+     "af_flutter_high": [
+      114,
+      156,
+      73.08
+     ],
+     "other_high": [
+      68,
+      2027,
+      3.35
+     ]
+    },
+    "0.5": {
+     "coverage_of_af_flutter": [
+      154,
+      156,
+      98.72
+     ],
+     "af_flutter_high": [
+      114,
+      156,
+      73.08
+     ],
+     "other_high": [
+      70,
+      2027,
+      3.45
+     ]
+    },
+    "1.01": {
+     "coverage_of_af_flutter": [
+      156,
+      156,
+      100.0
+     ],
+     "af_flutter_high": [
+      115,
+      156,
+      73.72
+     ],
+     "other_high": [
+      74,
+      2027,
+      3.65
+     ]
+    }
+   }
+  }
+ }
+}
