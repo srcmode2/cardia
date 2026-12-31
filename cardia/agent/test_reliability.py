@@ -188,3 +188,31 @@ print(core.sweep(now=__import__('time').time() + 10*86400))
     core.sweep(now=time.time() + 10 * 86400)
     assert c.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == n_tasks
     assert integrity.verify()["verdict"] == "clean"
+
+def test_verify_restore_rejects_schema_incompatible_backup(tmp_path):
+    """Four table names are not a restorable backup: a foreign/crafted
+    SQLite file verified restorable=True before this fix. Restore
+    verification must require the current schema and no orphans."""
+    import sqlite3
+    from agent import backup
+    fake = str(tmp_path / "fake.db")
+    c = sqlite3.connect(fake)
+    for t in ("patients", "recordings", "tasks", "audit"):
+        c.execute(f"CREATE TABLE {t}(id TEXT)")
+    c.execute("INSERT INTO patients VALUES('p1')"); c.commit(); c.close()
+    v = backup.verify_restore(fake)
+    assert v["restorable"] is False and v["schema_ok"] is False
+    assert "recordings" in v["missing"]
+    # Genuine backup of a live DB with a real trace verifies restorable.
+    pid = patient()
+    clinical.ingest_with_safety(pid, AFIB, 300, idempotency_key="bk1")
+    real = backup.backup(str(tmp_path / "real.db"))
+    v = backup.verify_restore(real["path"])
+    assert v["restorable"] is True and v["schema_ok"] is True
+    assert v["orphans"] == {} and v["counts"]["recordings"] >= 1
+    # Orphaned rows in an otherwise schema-complete copy: not restorable.
+    c = sqlite3.connect(real["path"])
+    c.execute("PRAGMA foreign_keys=OFF")
+    c.execute("DELETE FROM patients"); c.commit(); c.close()
+    v = backup.verify_restore(real["path"])
+    assert v["restorable"] is False and v["orphans"]

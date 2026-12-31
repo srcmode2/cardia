@@ -2701,3 +2701,27 @@ audited attribution-correction workflow remain pilot gates.
 Suite 273 passed (parallel lanes included). Locked thresholds
 untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Chapman offset 28 + restore-verification fix (2026-12-31)
+Offset 28 verified disjoint before combining (299 rows, 0 overlap vs
+combined n=9,017; model/thresholds/hash-mismatches agree). Combined
+n=9,316 unique, 0 overlap: AFIB n=352, 274 high / 22 borderline /
+9 low / 47 unreadable; coverage 86.7% Wilson [0.827, 0.898] remains
+the weakness. Scored sensitivity high 274/305 [0.859, 0.928],
+high-or-borderline 296/305 [0.945, 0.984]; intention-to-diagnose
+high 274/352 = 77.8%. SR-only specificity 1192/1193, AUC 0.9986.
+Flutter 75.3% of scored high; OTHER_noSR 5.0% high. Caveats: 10 s
+below >=30 s preferred, label errata, systematic sample, record-
+level not patient-level. Thresholds not changed.
+Reliability fix: backup.verify_restore accepted any SQLite file with
+patients/recordings/tasks/audit table names as restorable (verified
+live with a crafted id-only schema) - restoring it would lose every
+clinical column. It now requires the current schema (tables+key
+columns incl. tenant/environment/model/provenance copies) and zero
+orphaned recordings/tasks/outcomes/waveforms/provenance, reporting
+schema_ok/missing/orphans. Regression test
+test_verify_restore_rejects_schema_incompatible_backup (fake rejected,
+genuine real-trace backup restorable, orphaned copy rejected).
+Honest limit: schema+orphan checks do not prove audit-chain or
+content integrity of a restored copy; deletion replay after restore
+remains a pilot gate.
