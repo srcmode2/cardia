@@ -639,10 +639,14 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
         if not destination or not destination.strip(): raise core.InputError("destination required, not invented")
         if isinstance(due_days, bool) or not isinstance(due_days, int) or not (1 <= due_days <= 90):
             raise core.InputError("due_days must be an integer 1-90")
+        # Unknown/corrupt state is not terminal: an allowlist guard let a
+        # 'weird_state' referral coexist with a second active referral
+        # (verified live). Block on anything not completed/cancelled,
+        # matching the integrity verifier's duplicate definition.
         dup = c.execute(
-            "SELECT id FROM referrals WHERE recording_id=? AND state IN (%s)"
-            % ",".join("?" * len(ACTIVE_REFERRAL_STATES)),
-            (recording_id, *ACTIVE_REFERRAL_STATES)).fetchone()
+            "SELECT id FROM referrals WHERE recording_id=? AND "
+            "(state IS NULL OR state NOT IN ('completed','cancelled'))",
+            (recording_id,)).fetchone()
         if dup: raise core.InputError("active referral already exists for this recording")
         rid = _uuid.uuid4().hex[:12]; now = time.time()
         hist = [{"state": "pending", "at": now}]
@@ -687,10 +691,26 @@ def referral_transition(referral_id, nxt, actor, tenant_id="default"):
 def referral_overdue(tenant_id="default", now=None):
     tenant_id = core.validate_tenant_id(tenant_id); now = core.validate_now(now)
     now = time.time() if now is None else now; c = core.db(); _referrals_ensure(c)
-    rows = c.execute("""SELECT * FROM referrals WHERE tenant_id=? AND due<?
-        AND state NOT IN ('completed','cancelled') ORDER BY due""",
-        (tenant_id, now)).fetchall()
-    return [dict(r) for r in rows]
+    # Text/NULL due never satisfies due<now in SQLite (text sorts above
+    # numbers), so a corrupt-due referral silently never appeared
+    # overdue - the referral pathway aged invisibly (verified live).
+    # Surface it flagged, claiming no overdue age, after readable rows.
+    rows = c.execute("""SELECT * FROM referrals WHERE tenant_id=?
+        AND (state IS NULL OR state NOT IN ('completed','cancelled'))""",
+        (tenant_id,)).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r); due = core.finite_number(d["due"])
+        d["due_corrupt"] = due is None
+        d["state_corrupt"] = d["state"] not in REFERRAL_TRANSITIONS
+        if due is None:
+            d["due"] = None; d["overdue"] = False
+            out.append(d)
+        elif due < now:
+            d["due"] = due; d["overdue"] = True
+            out.append(d)
+    out.sort(key=lambda d: (d["due_corrupt"], d["due"] or 0))
+    return out
 
 def facility_metrics(tenant_id="default", now=None):
     tenant_id = core.validate_tenant_id(tenant_id); now = core.validate_now(now)

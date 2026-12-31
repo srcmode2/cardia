@@ -1435,3 +1435,49 @@ clinical work. Honest limit: corrupt tasks are surfaced, not
 auto-repaired; no operator repair tooling or alerting yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 125 + corrupt referral due/state; suite 242
+Chapman sixth disjoint systematic sample (every 151st .hea from
+offset 125, n=306, hash mismatches 0; reports/external-chapman-
+offset125.json): AFIB n=13, 12 high / 1 borderline / 0 unreadable /
+0 low (coverage 100% this sample); SR-only 36 low / 1 unreadable /
+0 high; flutter 82.0% of scored high; OTHER_noSR 2.9% high.
+Combined offsets 0+25+50+75+100+125 (n=1839, 1839 unique, 0
+overlap; reports/external-chapman-results-combined.json): AFIB
+n=73, 56 high / 4 borderline / 1 low / 12 unreadable - coverage
+83.6% Wilson [0.734,0.903] remains the clear weakness (quality gate
+rejects ~1 in 6 AFIB in this 10s/500Hz domain); scored sensitivity
+high 56/61 Wilson [0.822,0.965], high-or-borderline 60/61
+[0.913,0.997], missed-low 1. SR-only n=243: 230 low / 3 borderline
+/ 10 unreadable / 0 high, specificity 233/233 Wilson [0.984,1.0],
+AUC AFIB vs SR-only scored 0.9998 (small-n AFIB, not certainty).
+Flutter n=317: 75.3% of scored high (clinically reviewable, false
+positive for an AFib label). OTHER_noSR n=1126: 4.8% high.
+Subgroups combined: AFIB scored >=65 43/47 high, <65 13/14,
+female 23/26, male 33/35; SR-only 0 high in every subgroup -
+still too small for fairness claims. Caveats unchanged: 10s below
+>=30s preferred, known label errata, site mix, systematic sample
+not full database. Thresholds NOT changed to chase coverage. Not
+clinical validation.
+Adversarial probe corrupt referral rows found three failures, all
+verified live on a real AFib trace: text/NULL due never satisfies
+due<now in SQLite (text sorts above numbers), so referral_overdue
+silently never listed the referral - the pathway aged invisibly;
+unknown state ('weird_state') passed the single-active allowlist
+guard in create_referral, allowing a second active referral for
+the same recording; integrity.verify reported both 'clean'. Fix:
+create guard blocks on any state not completed/cancelled (matching
+the verifier duplicate definition); referral_overdue surfaces
+corrupt-due/state rows flagged due_corrupt/state_corrupt claiming
+no overdue age, after readable overdue rows; verifier flags
+corrupt_referral_state_or_due. Regression test added. Suite 242.
+Research check: closed-loop referral practice (CMS Closing the
+Referral Loop measure; IHI/NPSF) - every open referral needs a
+named owner, current status and dated next action, with an aging
+queue that flags overdue referrals; a referral whose status/due
+cannot be read has none of these and must surface as an exception,
+not vanish from the queue. Honest limit: corrupt referrals are
+surfaced, not auto-repaired; no operator repair tooling, external
+specialist system, or named-owner roster yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

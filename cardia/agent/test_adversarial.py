@@ -1971,3 +1971,41 @@ def test_corrupt_task_priority_due_tier_do_not_crash_or_jump_queue():
     assert any(x["task_id"] == tid for x in out2["corrupt_due_tasks"])
     q2 = [x for x in core.queue() if x["id"] == tid][0]
     assert q2["due"] is None and q2["due_corrupt"] is True
+
+def test_corrupt_referral_due_state_not_invisible_or_duplicable():
+    """Text/NULL referral due never satisfied due<now, so the referral
+    silently never appeared overdue; unknown state passed the
+    single-active allowlist guard, allowing a duplicate active
+    referral; integrity verified both 'clean'. All verified live."""
+    from agent import integrity
+    pid = _patient()
+    r = core.ingest(pid, AFIB, 300)
+    assert r["band"] == "high"
+    core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr")
+    ref = clinical.create_referral(r["recording_id"], "Hospital")
+    c = core.db()
+    c.execute("UPDATE referrals SET due='junk', state='weird_state' WHERE id=?",
+              (ref["referral_id"],)); c.commit()
+    over = clinical.referral_overdue()
+    row = [x for x in over if x["id"] == ref["referral_id"]]
+    assert row and row[0]["due"] is None and row[0]["due_corrupt"] is True
+    assert row[0]["state_corrupt"] is True and row[0]["overdue"] is False
+    # unknown state is not terminal: no second active referral
+    with pytest.raises(core.InputError):
+        clinical.create_referral(r["recording_id"], "Other Hospital")
+    v = integrity.verify()
+    assert any(i["check"] == "corrupt_referral_state_or_due"
+               for i in v["issues"])
+    # NULL due + known state also surfaced; readable overdue still first
+    c.execute("UPDATE referrals SET due=NULL, state='pending' WHERE id=?",
+              (ref["referral_id"],)); c.commit()
+    row = [x for x in clinical.referral_overdue()
+           if x["id"] == ref["referral_id"]][0]
+    assert row["due_corrupt"] is True and row["state_corrupt"] is False
+    c.execute("UPDATE referrals SET due=0 WHERE id=?",
+              (ref["referral_id"],)); c.commit()
+    row = [x for x in clinical.referral_overdue()
+           if x["id"] == ref["referral_id"]][0]
+    assert row["overdue"] is True and row["due_corrupt"] is False
+    assert not any(i["check"] == "corrupt_referral_state_or_due"
+                   for i in integrity.verify()["issues"])
