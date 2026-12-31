@@ -15,6 +15,15 @@ Rule (fixed before running): on each test set, AF and flutter caught must both r
 Both transfer tests break the false-alarm limit (rises of 2.4 and 2.9 points).
 Same-source passes are optimistic: those test sets were used in earlier design choices.
 
+## Pre-registered escalation test (second check, locked-low recordings only)
+
+| Test | AF caught | Flutter caught | False alarm (locked -> with escalation) | Result |
+|---|---|---|---|---|
+| Train Chapman, test PTB-XL | 94.0% -> 97.5% | 38.2% -> 47.1% | 6.9% -> 7.8% | Fail (rise 0.9 > 0.5) |
+| Train PTB-XL, test Chapman | 97.2% -> 99.2% | 84.7% -> 89.4% | 7.5% -> 8.9% | Fail (rise 1.3 > 0.5) |
+
+Thresholds were fixed on each training source's validation split. The rule was not changed after seeing results.
+
 ## Weaknesses
 
 | Weakness | Status |
@@ -31,4 +40,4 @@ Same-source passes are optimistic: those test sets were used in earlier design c
 ## Next
 1. Do not replace the live model with the candidate yet.
 2. Get own-device, cardiologist-labelled recordings (see HANDOFF.md).
-3. Optional, after the rule is fixed: test whether the second-opinion check helps on transfer data, using the same rule.
+3. Both transfer-tested options fail the false-alarm limit. Any new candidate needs a new pre-registered rule and a new untouched test set; do not retune on these.
