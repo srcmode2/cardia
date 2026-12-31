@@ -439,10 +439,16 @@ def verify(tenant_id="default"):
     # job never ran, sync misreported it as uploaded_unconfirmed,
     # and its waveform payload was retained indefinitely.
     if "jobs" in tables:
+        # jobs may predate tenant_id (bare table created by deletion
+        # path): scope only when column exists, never crash verifier.
+        _jc = {r[1] for r in c.execute("PRAGMA table_info(jobs)")}
+        _jsql = ("SELECT state,kind FROM jobs "
+                 "WHERE COALESCE(tenant_id,'default')=?"
+                 if "tenant_id" in _jc
+                 else "SELECT state,kind FROM jobs")
+        _jargs = (tenant_id,) if "tenant_id" in _jc else ()
         corrupt_jobs = sum(
-            1 for r in c.execute(
-                "SELECT state,kind FROM jobs "
-                "WHERE COALESCE(tenant_id,'default')=?", (tenant_id,))
+            1 for r in c.execute(_jsql, _jargs)
             if r["state"] not in core.JOB_STATES
             or r["kind"] not in core.JOB_KINDS)
         if corrupt_jobs:
@@ -468,6 +474,18 @@ def verify(tenant_id="default"):
                        "severity": "consent row disagrees with audit "
                                    "trail; screening/outreach consent "
                                    "not provable"})
+    # Demographics row vs creation-audit hash: forging age/sex/risk
+    # alone verified 'clean' (verified live 2026-12-31).
+    corrupt_demo = sum(
+        1 for r in c.execute(
+            "SELECT id FROM patients WHERE tenant_id=?", (tenant_id,))
+        if core.patient_demographics_corrupt(c, r["id"]))
+    if corrupt_demo:
+        issues.append({"check": "corrupt_patient_demographics",
+                       "count": corrupt_demo,
+                       "severity": "patient demographics disagree with "
+                                   "creation audit hash; eligibility/"
+                                   "stroke-risk/priority not provable"})
     # audit hash chain: verify linkage + recompute hashes
     chained = c.execute("SELECT * FROM audit WHERE entry_hash IS NOT NULL ORDER BY id").fetchall()
     unchained = c.execute("SELECT COUNT(*) n FROM audit WHERE entry_hash IS NULL").fetchone()["n"]

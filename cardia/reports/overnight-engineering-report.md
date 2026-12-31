@@ -2454,3 +2454,53 @@ external specialist system, named-owner roster or operator
 repair tooling yet.
 Suite 262 passed. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+External Chapman offset23 (twenty-seventh disjoint systematic
+sample, verified disjoint before scoring, hash mismatches 0):
+AFIB n=14 (12 high/2 borderline/0 unreadable/0 low, coverage
+100% this sample); SR-only 39 low/1 unreadable/0 high;
+flutter 81.4% of scored high; OTHER_noSR 5.4% high.
+Combined n=8,120 unique, 0 overlap: AFIB n=318, 247 high/
+19 borderline/9 low/43 unreadable, coverage 86.5% Wilson
+[0.823,0.898] remains the clear weakness (quality gate rejects
+~1 in 7 AFIB in this 10s/500Hz domain), scored sensitivity high
+247/275 [0.857,0.929], high-or-borderline 266/275
+[0.939,0.983], missed-low 9. SR-only specificity 1031/1032
+[0.995,1.000], AUC 0.9986. Flutter 75.7% of scored high;
+OTHER_noSR 5.0% high. Subgroups AFIB scored >=65 182/202,
+<65 65/73, female 104/115, male 143/160; SR-only high 1
+(<65 male) - still too small for fairness claims. Caveats
+unchanged: 10s below >=30s preferred, label errata, systematic
+sample not full database. Thresholds NOT changed to chase
+coverage or missed lows. Not clinical validation.
+
+Adversarial: forging patient demographics age 78->40, sex
+female->male and risk factors (hypertension/diabetes/prior
+stroke) to empty in the patient row alone verified 'clean',
+queue unflagged, and a clinician afib_confirmed decision was
+accepted (verified live on a real AFib trace): eligibility,
+CHA2DS2-VA (age>=75 +2, hypertension/diabetes +1 each, prior
+stroke +2; ESC 2024) and queue priority rested on one editable
+row, and no legitimate demographics-update path exists.
+Demographics are now two copies from creation: row + SHA256
+hash (no PHI values) in the patient_added audit detail.
+core.patient_demographics_corrupt enforces agreement in the
+governance hold (new screening held, never scored on forged
+age/risk), the recording_provenance gate (decision/reopen/
+referral/task paths refuse), queue demographics_corrupt flag,
+and integrity corrupt_patient_demographics. Governed deletion
+tombstone must stay scrubbed and verifies clean; the same
+regression exposed integrity crashing (no such column:
+tenant_id) when the bare jobs table was created by the deletion
+path before jobs._ensure - verifier now scopes jobs only when
+the column exists. Regression test
+test_forged_patient_demographics_not_clean_scored_or_decidable.
+Research: ESC 2024 CHA2DS2-VA components/thresholds above;
+medical-record amendment practice - corrections preserve the
+original entry with author/date/reason in an audit trail, never
+silent overwrite. Honest limit: hash agreement cannot prove
+demographics were correct at creation, and there is still no
+named audited correction workflow for a genuine demographics
+error - that workflow is a pilot gate, not a silent edit.
+Suite 263 passed. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

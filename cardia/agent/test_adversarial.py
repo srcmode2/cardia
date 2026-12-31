@@ -2668,3 +2668,45 @@ def test_forged_referral_state_destination_due_not_clean_or_duplicable():
     core.clinician_decision(rid, "afib_confirmed", actor="dr1")
     assert clinical.create_referral(rid, "Cardiology")["state"] == "pending"
     assert integrity.verify()["verdict"] == "clean"
+
+def test_forged_patient_demographics_not_clean_scored_or_decidable():
+    """Age/sex/risk drive eligibility, CHA2DS2-VA and priority, yet
+    lived only in the patient row: forging 78F+3 risk factors to
+    40M+none verified 'clean' and a decision was accepted (verified
+    live). Creation-audit hash copy must agree."""
+    from agent import integrity
+    pid = core.add_patient("Demo", 78, sex="female",
+                           risk={"hypertension": True, "diabetes": True,
+                                 "prior_stroke": True},
+                           consent_status="granted", consent_version="v1")
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    assert r["band"] == "high"
+    assert integrity.verify()["verdict"] == "clean"
+    c = core.db()
+    c.execute("UPDATE patients SET age=40, sex='male', risk='{}' "
+              "WHERE id=?", (pid,)); c.commit()
+    v = integrity.verify()
+    assert v["verdict"] != "clean"
+    assert any(i["check"] == "corrupt_patient_demographics"
+               for i in v["issues"])
+    q = core.queue()
+    assert q and q[0]["demographics_corrupt"]
+    with pytest.raises(core.InputError):
+        core.clinician_decision(r["recording_id"], "afib_confirmed",
+                                actor="dr1")
+    # new screening is governance-held, never scored on forged age/risk
+    held = clinical.ingest_with_safety(pid, NORM, 300)
+    assert held["band"] == "held"
+    # restored row verifies clean and genuine pathway works
+    c.execute("UPDATE patients SET age=78, sex='female', risk=? "
+              "WHERE id=?",
+              ('{"hypertension": true, "diabetes": true, '
+               '"prior_stroke": true}', pid)); c.commit()
+    assert integrity.verify()["verdict"] == "clean"
+    assert not core.queue()[0]["demographics_corrupt"]
+    core.clinician_decision(r["recording_id"], "afib_confirmed",
+                            actor="dr1")
+    assert integrity.verify()["verdict"] == "clean"
+    # governed deletion tombstone stays clean (scrubbed, not forged)
+    clinical.delete_patient_data(pid, actor="privacy1")
+    assert integrity.verify()["verdict"] == "clean"
