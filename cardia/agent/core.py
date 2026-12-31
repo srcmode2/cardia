@@ -596,8 +596,26 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
                 raise InputError("idempotency key reused with different payload")
             rec = c.execute("SELECT * FROM recordings WHERE id=?",
                             (prev["recording_id"],)).fetchone()
-            return {"recording_id": rec["id"], "state": rec["state"],
-                    **json.loads(rec["detail"]), "idempotent_replay": True}
+            # Replay must not trust the detail-JSON copy alone: a
+            # tampered/corrupt detail previously returned a forged
+            # low band for a high recording (and crashed on bad
+            # JSON). Columns + locked protocol are authoritative;
+            # any disagreement fails closed, never reassures.
+            try:
+                detail = json.loads(rec["detail"] or "")
+            except (TypeError, ValueError):
+                detail = None
+            if (not isinstance(detail, dict)
+                    or detail.get("band") != rec["band"]
+                    or detail.get("afib_score") != rec["afib_score"]
+                    or detail.get("quality_score") != rec["quality_score"]
+                    or detail.get("thresholds_locked")
+                    != dict(DEFAULT_PROTOCOL["thresholds_locked"])):
+                raise InputError(
+                    "recording detail inconsistent with stored result; "
+                    "idempotent replay refused pending integrity review")
+            return {"recording_id": rec["id"], **detail,
+                    "state": rec["state"], "idempotent_replay": True}
     rid = uuid.uuid4().hex[:12]
     hold = governance_hold_reasons(patient, environment)
     if hold:

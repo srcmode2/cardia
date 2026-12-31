@@ -1586,3 +1586,51 @@ attacker editing all copies consistently is only caught by the
 audit chain / waveform hash, not by copy agreement.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 3 + replay integrity; suite 245
+Ninth disjoint systematic Chapman sample, offset 3 from the
+deduplicated universe (n=299, hash mismatches 0;
+reports/external-chapman-offset3.json): AFIB n=12, 9 high / 1 low /
+2 unreadable - a third missed-low AFIB, counted not hidden;
+SR-only 33 low / 2 borderline / 3 unreadable / 0 high; flutter
+66.7% of scored high; OTHER_noSR 5.6% high.
+Combined n=2738, 2738 unique, 0 overlap
+(reports/external-chapman-results-combined.json): AFIB n=96,
+73 high / 5 borderline / 3 low / 15 unreadable - coverage 84.4%
+Wilson [0.758,0.903] remains the clear weakness (quality gate
+rejects ~1 in 6 AFIB in this 10s/500Hz domain); scored sensitivity
+high 73/81 Wilson [0.817,0.949], high-or-borderline 78/81
+[0.897,0.987], missed-low 3. SR-only n=361: 339 low /
+6 borderline / 16 unreadable / 0 high, specificity 345/345
+Wilson [0.989,1.0], AUC AFIB vs SR-only scored 0.998 (small-n
+AFIB, not certainty). Flutter n=484: 74.1% of scored high
+(clinically reviewable, false positive for an AFib label).
+OTHER_noSR n=1661: 4.9% high. Subgroups combined: AFIB scored
+>=65 55/61 high, <65 18/20, female 28/32, male 45/49; SR-only
+0 high in every subgroup - still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage or the missed lows. Not clinical
+validation.
+Adversarial follow-through on the previous batch: the verifier
+flagged tampered detail JSON, but idempotent replay still read
+detail alone - replay returned the forged low/0.01 result for a
+stored high recording and crashed with JSONDecodeError on corrupt
+detail (verified live on real A00004). Fix in agent/core.py:
+replay cross-checks detail band/afib_score/quality_score against
+the recording columns and thresholds_locked against the locked
+protocol; any disagreement or unparseable/non-dict detail raises
+InputError (fail closed, integrity review) and the column state
+wins over any detail state. Regression test
+test_idempotent_replay_refuses_tampered_detail added; clean replay
+still returns high. Suite 245.
+Research check: idempotency practice - a replay must receive the
+same stored outcome as the original attempt; a stored copy that
+disagrees with the authoritative record is not a replayable
+outcome, and returning it would let the caller believe a
+screening result that never happened. Honest limit: replay now
+refuses, but there is still no operator repair tooling/alerting,
+and an attacker editing all copies consistently is only caught by
+audit chain / waveform hash.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

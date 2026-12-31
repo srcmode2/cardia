@@ -405,3 +405,31 @@ def test_detail_and_provenance_tamper_not_verified_clean(pid):
                   "afib_score=?, high_threshold=0.15", (r["afib_score"],))
         c.commit()
     assert "corrupt_provenance_band_score_thresholds" not in checks()
+
+def test_idempotent_replay_refuses_tampered_detail(pid):
+    # Verifier flagged tampered detail, but replay still returned the
+    # forged low result and crashed on corrupt JSON. Replay must fail
+    # closed; the stored high columns are authoritative.
+    import json as _json
+    r = clinical.ingest_with_safety(pid, load("A00004"), 300,
+                                    idempotency_key="replay-tamper-k")
+    assert r["band"] == "high"
+    replay = clinical.ingest_with_safety(pid, load("A00004"), 300,
+                                         idempotency_key="replay-tamper-k")
+    assert replay["band"] == "high" and replay["idempotent_replay"]
+    c = core.db()
+    orig = c.execute("SELECT detail FROM recordings WHERE id=?",
+                     (r["recording_id"],)).fetchone()[0]
+    for bad in (_json.dumps({**_json.loads(orig), "band": "low",
+                             "afib_score": 0.01}),
+                "not json", "[]"):
+        c.execute("UPDATE recordings SET detail=? WHERE id=?",
+                  (bad, r["recording_id"])); c.commit()
+        with pytest.raises(core.InputError):
+            clinical.ingest_with_safety(pid, load("A00004"), 300,
+                                        idempotency_key="replay-tamper-k")
+    c.execute("UPDATE recordings SET detail=? WHERE id=?",
+              (orig, r["recording_id"])); c.commit()
+    assert clinical.ingest_with_safety(
+        pid, load("A00004"), 300,
+        idempotency_key="replay-tamper-k")["band"] == "high"
