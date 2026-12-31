@@ -222,6 +222,13 @@ def evaluate(model_version, protocol_version, env=None, today=None):
             bad(f"approval expired {expiry} (today {today})")
         if approved and expiry and expiry <= approved:
             bad("expiry must be after approval_date")
+        if approved and expiry and (expiry - approved).days > 366:
+            # Chained attack (round 2): a genuine signature with a
+            # decades-long expiry would keep pilot mode GO long
+            # after evidence, model and workflow have moved on.
+            # Approvals are reviewable evidence, capped at ~1 year.
+            bad("approval validity exceeds 366 days; re-review "
+                "and re-sign instead of a long-lived GO")
         if rec["software_version"] != SOFTWARE_VERSION:
             bad(f"software_version {rec['software_version']!r} != "
                 f"running {SOFTWARE_VERSION!r}")
@@ -263,6 +270,19 @@ def evaluate(model_version, protocol_version, env=None, today=None):
         except (InvalidSignature, Exception):
             bad("signature invalid (forged/edited/backdated record)")
 
+    # Separation of duties: one pinned approver signing all seven
+    # areas is a single point of compromise/coercion, however valid
+    # each signature is. GO requires at least three distinct named
+    # approvers across the seven readiness areas.
+    distinct = {r.get("approver_name") for r in records
+                if isinstance(r, dict)
+                and isinstance(r.get("approver_name"), str)
+                and r["approver_name"].strip()}
+    if records and len(distinct) < 3:
+        reasons.append(
+            f"only {len(distinct)} distinct approver(s) across the "
+            "7 readiness areas; at least 3 required (separation "
+            "of duties)")
     return {"verdict": "GO" if not reasons else "NO-GO",
             "reasons": reasons, "areas": areas,
             "software_version": SOFTWARE_VERSION,

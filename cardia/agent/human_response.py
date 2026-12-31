@@ -396,6 +396,17 @@ def monitor_ack_deadlines(now=None, tenant_id=None, actor="agent"):
                 if t["assigned_clinician_id"] else failed
             deadline = core.finite_number(t["ack_deadline"])
             overdue = deadline is not None and deadline < now
+            # Chained attack (round 2, verified live): corrupting
+            # ack_deadline to text, or forging it years into the
+            # future, left an assigned unacknowledged high-priority
+            # task "awaiting_ack" forever -- deadline monitoring
+            # silently never escalated. An assigned task whose
+            # deadline is missing/corrupt, or implausibly beyond
+            # now + candidate SLA (+1h clock allowance), is a
+            # broken sequence and escalates like a missed deadline.
+            deadline_invalid = bool(t["assigned_clinician_id"]) and (
+                deadline is None
+                or deadline > now + _sla_minutes(t["kind"]) * 60 + 3600)
             if not t["assigned_clinician_id"]:
                 # In sequence scope but never assigned: start it, or
                 # surface no-roster. Never leave it silently queued.
@@ -408,6 +419,9 @@ def monitor_ack_deadlines(now=None, tenant_id=None, actor="agent"):
             if current_failed:
                 escalated.append(_escalate(c, t, people, now, actor,
                                            "delivery_failed"))
+            elif deadline_invalid:
+                escalated.append(_escalate(c, t, people, now, actor,
+                                           "ack_deadline_invalid"))
             elif overdue:
                 escalated.append(_escalate(c, t, people, now, actor,
                                            "ack_deadline_missed"))

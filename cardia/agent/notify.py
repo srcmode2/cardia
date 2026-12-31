@@ -119,8 +119,9 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
         channel TEXT, phone TEXT, escalation_order INT,
         active INT DEFAULT 1, created REAL, created_by TEXT)""")
     rows = c.execute(
-        """SELECT n.*, p.phone, r.phone roster_phone,
-                  r.active roster_active
+        """SELECT n.*, p.phone, p.tenant_id patient_tenant,
+                  r.phone roster_phone, r.active roster_active,
+                  r.tenant_id roster_tenant, r.name roster_name
            FROM notifications n
            LEFT JOIN patients p ON p.id=n.patient_id
            LEFT JOIN clinician_roster r
@@ -143,7 +144,48 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
         if cur.rowcount != 1:
             skipped.append({"notification_id": n["id"], "reason": "claimed_by_other_dispatcher"})
             continue
-        clinician_alert = bool(n["recipient_clinician_id"])
+        # Chained-attack guard (round 2, verified live): the JOINs
+        # above carried no tenant predicates, so a notification
+        # relabelled to clinic-a dispatched to clinic-b's patient
+        # phone, and a clinician alert dispatched to another
+        # tenant's roster phone. Forging recipient_clinician_id onto
+        # a patient notification also flipped it to "clinician
+        # alert", bypassing the consent recheck and sending the
+        # patient body to a roster phone after consent withdrawal.
+        # Tenant, template and recipient copies must all agree
+        # before anything sends; disagreement stays visible.
+        clinician_alert = n["template"] == "clinician_alert"
+        chain_bad = None
+        if clinician_alert:
+            if not n["recipient_clinician_id"] or not n["task_id"]:
+                chain_bad = "clinician_alert_without_named_recipient_or_task"
+            elif (n["roster_tenant"] or "default") != tenant_id:
+                chain_bad = "recipient_roster_tenant_mismatch"
+            elif n["recipient_name"] != n["roster_name"]:
+                chain_bad = "recipient_name_roster_mismatch"
+        elif n["recipient_clinician_id"]:
+            chain_bad = "patient_notification_with_clinician_recipient"
+        if chain_bad is None and n["patient_id"] is not None and \
+                (n["patient_tenant"] or "default") != tenant_id:
+            chain_bad = "patient_identity_or_tenant_corrupt"
+        if chain_bad is None and clinician_alert:
+            task = c.execute(
+                "SELECT tenant_id, patient_id FROM tasks WHERE id=?",
+                (n["task_id"],)).fetchone()
+            if task is None or \
+                    (task["tenant_id"] or "default") != tenant_id or \
+                    task["patient_id"] != n["patient_id"]:
+                chain_bad = "alert_task_tenant_or_patient_mismatch"
+        if chain_bad is not None:
+            c.execute("""UPDATE notifications SET state=
+                         'failed_retry_pending', updated=? WHERE id=?
+                         AND state='sending'""", (time.time(), n["id"]))
+            core.audit(c, actor, "notification_chain_mismatch",
+                       n["id"], chain_bad, tenant_id=tenant_id)
+            c.commit()
+            skipped.append({"notification_id": n["id"],
+                            "reason": chain_bad})
+            continue
         # Consent rechecked after claim, immediately before send:
         # withdrawal racing the dispatcher must not send patient
         # outreach. Clinician alerts are not patient outreach.

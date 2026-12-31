@@ -180,6 +180,54 @@ def verify_restore(path):
                         or (r["id"] in waves
                             and p["waveform_sha256"] != waves[r["id"]])):
                     content_bad += 1
+            # Chained attack (round 2): backup + restore + deletion.
+            # A copy edited to resurrect a deleted patient (audit
+            # still carries patient_data_deleted) or carrying queued
+            # notifications that disagree on tenant/template/
+            # recipient would, once restored and dispatched, send
+            # outreach the live system had erased or never
+            # authorised. Such copies are not restorable.
+            deleted_ids = {r[0] for r in c.execute(
+                "SELECT entity FROM audit "
+                "WHERE action='patient_data_deleted'")}
+            for pid in deleted_ids:
+                row = c.execute(
+                    "SELECT name FROM patients WHERE id=?",
+                    (pid,)).fetchone()
+                if row is not None and row[0] != "[deleted]":
+                    content_bad += 1
+                if c.execute(
+                        "SELECT COUNT(*) FROM recordings "
+                        "WHERE patient_id=?", (pid,)).fetchone()[0]:
+                    content_bad += 1
+            if "notifications" in tables:
+                ncols = {r[1] for r in
+                         c.execute("PRAGMA table_info(notifications)")}
+                if {"patient_id", "tenant_id", "template", "state"} \
+                        <= ncols:
+                    recip = ("n.recipient_clinician_id"
+                             if "recipient_clinician_id" in ncols
+                             else "NULL")
+                    for r in c.execute(
+                            f"SELECT n.tenant_id, n.template, n.state,"
+                            f" {recip} recip, p.tenant_id ptenant,"
+                            f" p.name pname FROM notifications n"
+                            f" LEFT JOIN patients p"
+                            f" ON p.id=n.patient_id"
+                            f" WHERE n.state IN ('queued_no_provider',"
+                            f" 'failed_retry_pending','sending')"):
+                        if r["pname"] == "[deleted]":
+                            content_bad += 1
+                        elif r["ptenant"] is not None and \
+                                (r["ptenant"] or "default") != \
+                                (r["tenant_id"] or "default"):
+                            content_bad += 1
+                        elif r["template"] == "clinician_alert" \
+                                and not r["recip"]:
+                            content_bad += 1
+                        elif r["template"] != "clinician_alert" \
+                                and r["recip"]:
+                            content_bad += 1
             for t, col, ref in _ORPHANS:
                 n = c.execute(
                     f"SELECT COUNT(*) FROM {t} WHERE {col} IS NOT NULL "
