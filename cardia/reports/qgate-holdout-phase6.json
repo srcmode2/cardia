@@ -1,0 +1,65 @@
+{
+ "frozen": {
+  "tc": 0.9,
+  "wr": 0.3
+ },
+ "holdout_recordings": 88,
+ "existing": [
+  570,
+  863,
+  2,
+  126
+ ],
+ "candidate": [
+  632,
+  863,
+  2,
+  126
+ ],
+ "cluster_bootstrap_B2000": {
+  "af_sens_diff_cand_minus_existing_pts_95ci": [
+   3.88,
+   10.85
+  ],
+  "nsr_fa_diff_pts_95ci": [
+   0.0,
+   0.0
+  ]
+ },
+ "recording_level_AF_detected_ge50pct": {
+  "existing": [
+   54,
+   75
+  ],
+  "candidate": [
+   58,
+   75
+  ]
+ },
+ "subgroups_by_quality_score": {
+  "quality 0.05-0.5": {
+   "n_af": 145,
+   "n_nsr": 8,
+   "existing_af_hit": 0,
+   "candidate_af_hit": 62,
+   "existing_nsr_fa": 0,
+   "candidate_nsr_fa": 0
+  },
+  "quality >0.5": {
+   "n_af": 117,
+   "n_nsr": 18,
+   "existing_af_hit": 0,
+   "candidate_af_hit": 0,
+   "existing_nsr_fa": 0,
+   "candidate_nsr_fa": 0
+  },
+  "quality <0.05 (accepted by existing)": {
+   "n_af": 601,
+   "n_nsr": 100,
+   "existing_af_hit": 570,
+   "candidate_af_hit": 570,
+   "existing_nsr_fa": 2,
+   "candidate_nsr_fa": 2
+  }
+ }
+}
