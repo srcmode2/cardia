@@ -95,7 +95,7 @@ def one(job):
             if rhy and np.isfinite(rhy["_vec"]).all():
                 raw = float(core.MODELS["afib"].predict_proba([rhy["_vec"]])[0, 1])
         return {"ds": ds, "split": split, "y": label, "f": feats, "s": r.get("afib_score"),
-                "raw": raw, "q": r.get("quality_score")}
+                "raw": raw, "q": r.get("quality_score"), "verified": bool(sums)}
     except Exception as e:
         return {"ds": ds, "skip": type(e).__name__}
 
@@ -110,7 +110,7 @@ def jobs():
         out.append(("ptbxl", "train" if fold <= 8 else "val" if fold == 9 else "test", hea[k],
                     (sums.get(k + ".hea"), sums.get(k + ".dat")), 2 if "AFLT" in c else 1 if "AFIB" in c else 0))
     z = zipfile.ZipFile(PATHS["chapman"])
-    names = z.namelist()
+    names = [n for n in z.namelist() if "__MACOSX" not in n and not os.path.basename(n).startswith("._")]  # macOS metadata, not records
     csums = {}
     for n in names:
         if n.endswith("SHA256SUMS.txt"):
@@ -159,7 +159,7 @@ def main():
     t_rep = float(np.quantile(c[neg], np.mean(s[neg] < 0.15)))
     low = (sp == "val") & (s < 0.05) & (y == 0)
     t_esc = float(np.quantile(c[low], 0.995))
-    out = {"skipped": {f"{a}:{b}": n for (a, b), n in skipped.items()}, "used": len(R),
+    out = {"skipped": {f"{a}:{b}": n for (a, b), n in skipped.items()}, "used": len(R), "checksum_verified": sum(r["verified"] for r in R),
            "thresholds_from_validation": {"replacement": t_rep, "escalate_only": t_esc}, "test": {}}
     for d in ("chapman", "ptbxl"):
         T = (ds == d) & (sp == "test") & ok
@@ -181,8 +181,13 @@ def main():
                      "other_high": rate(V & (y == 0), (q < t) & (raw >= 0.15))}
             for t in (0.05, 0.1, 0.2, 0.5, 1.01)}
         out["test"][d] = res
-    print(json.dumps(out, indent=1))
     rep = os.path.join(BASE, "reports")
+    trees = [[[int(n["is_leaf"]), float(n["value"]), int(n["feature_idx"]), float(n["num_threshold"]),
+               int(n["missing_go_to_left"]), int(n["left"]), int(n["right"])] for n in it[0].nodes] for it in m._predictors]
+    blob = json.dumps({"baseline": float(np.ravel(m._baseline_prediction)[0]), "trees": trees}, separators=(",", ":")).encode()
+    open(os.path.join(rep, "hf-experiment-candidate-model.json"), "wb").write(blob)
+    out["candidate_model_sha256"] = hashlib.sha256(blob).hexdigest()
+    print(json.dumps(out, indent=1))
     json.dump(out, open(os.path.join(rep, "hf-experiment.json"), "w"), indent=1)
 
 def _init(paths):
