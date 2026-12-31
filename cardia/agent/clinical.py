@@ -13,6 +13,18 @@ def _int_limit(limit, cap=5000):
         raise core.InputError("limit must be an integer")
     return max(1, min(limit, cap))
 
+def _deny_cross_tenant(c, actor, action, entity, requesting, owner, exc):
+    """Existence-oracle guard: a cross-tenant ID must be
+    indistinguishable from an unknown ID to the caller (same
+    exception type + message, hence same API status + body), while
+    the attempt is still audited server-side under the OWNING
+    tenant (never visible in the requester's audit export)."""
+    core.audit(c, actor, action, entity,
+               f"cross-tenant attempt by tenant={requesting}",
+               tenant_id=owner)
+    c.commit()
+    raise exc
+
 def validate_symptoms(symptoms):
     if symptoms is not None and not isinstance(symptoms, dict):
         raise core.InputError("symptoms must be an object")
@@ -97,6 +109,23 @@ def _ensure_clinical_extras(c, rid, patient_id, patient, res, symptoms,
                       (tenant_id, rid))
     return out
 
+def _recheck_live_for_extras(c, recording_id, patient_id):
+    """Deletion between core commit and the clinical-extras commit
+    must not let extras resurrect tasks for an erased patient
+    (delete-vs-ingest chaos race). Write lock + re-read both rows;
+    deletion holds BEGIN IMMEDIATE, so no interleaving survives."""
+    c.rollback()  # end read snapshot before upgrading to write lock
+    c.execute("BEGIN IMMEDIATE")
+    patient = c.execute("SELECT name FROM patients WHERE id=?",
+                        (patient_id,)).fetchone()
+    rec = c.execute("SELECT id FROM recordings WHERE id=?",
+                    (recording_id,)).fetchone()
+    if patient is None or patient["name"] == "[deleted]" or rec is None:
+        c.rollback()
+        raise core.InputError(
+            "patient data deleted: ingest not authorised")
+
+
 def ingest_with_safety(patient_id, samples, fs=300, source="upload",
                        idempotency_key=None, symptoms=None, tenant_id="default",
                        device=None, site=None, worker=None, environment="clinical", lead_config=None):
@@ -114,7 +143,10 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
     patient = c.execute("SELECT * FROM patients WHERE id=?", (patient_id,)).fetchone()
     if patient is None: raise core.InputError("unknown patient_id")
     if (patient["tenant_id"] or "default") != tenant_id:
-        raise core.InputError("cross-tenant patient access denied")
+        _deny_cross_tenant(c, "agent", "ingest_cross_tenant_denied",
+                           patient_id, tenant_id,
+                           patient["tenant_id"] or "default",
+                           core.InputError("unknown patient_id"))
     elig = eligibility(dict(patient))
     if elig["eligible"] is False:
         raise core.InputError("not eligible for screening: " + elig["reason"])
@@ -122,6 +154,7 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
         raise core.InputError("consent declined: screening not authorised")
     res = core.ingest(patient_id, samples, fs, source, idempotency_key, environment=environment, lead_config=lead_config)
     if res.get("idempotent_replay"):
+        _recheck_live_for_extras(c, res["recording_id"], patient_id)
         if symptoms:
             # Symptoms reported on replay are part of the record:
             # merge into both copies (column + detail) so the
@@ -134,7 +167,17 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
                     _existing = {}
             except Exception:
                 _existing = {}
+            # A reported symptom is sticky: replaying the same upload
+            # with chest_pain=False previously ERASED the recorded
+            # True in both copies and verified clean (hostile test
+            # 2026-12-31) - the urgent task survived but its evidence
+            # read 'no chest pain', inviting downgrade. True can be
+            # added on replay, never removed by one.
             _merged = {**_existing, **symptoms}
+            for _k, _v in _existing.items():
+                if _v is True:
+                    _merged[_k] = True
+            symptoms = _merged
             try:
                 _detail = json.loads(_row["detail"] or "{}")
             except Exception:
@@ -148,17 +191,18 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
             else:
                 c.execute("UPDATE recordings SET symptoms=? WHERE id=?",
                           (json.dumps(_merged), res["recording_id"]))
-            c.commit()
         # Crash between core commit and clinical commit: replay is
         # the recovery path, so ensure ALL clinical extras, not
         # only urgent (repeat/audit were lost, verified live).
         extras = _ensure_clinical_extras(
             c, res["recording_id"], patient_id, patient, res, symptoms,
             tenant_id, environment, time.time())
+        c.commit()
         if extras:
-            c.commit(); res.update(extras)
+            res.update(extras)
         return res
     rid, now = res["recording_id"], time.time()
+    _recheck_live_for_extras(c, rid, patient_id)
     # Symptoms are two copies (column + detail): urgent symptoms
     # stored in the column alone could be forged away to {} and
     # still verify clean (verified live 2026-12-31).
@@ -261,8 +305,10 @@ def waveform_access(recording_id, actor, purpose, tenant_id="default"):
     rec = c.execute("SELECT tenant_id FROM recordings WHERE id=?", (recording_id,)).fetchone()
     if not rec: raise ValueError("unknown recording")
     if (rec["tenant_id"] or "default") != tenant_id:
-        core.audit(c, actor, "waveform_access_denied", recording_id, purpose)
-        c.commit(); raise core.InputError("cross-tenant waveform access denied")
+        _deny_cross_tenant(c, actor, "waveform_access_denied",
+                           recording_id, tenant_id,
+                           rec["tenant_id"] or "default",
+                           ValueError("unknown recording"))
     core.audit(c, actor, "waveform_access", recording_id, purpose); c.commit()
     return core.get_waveform(recording_id)
 
@@ -626,7 +672,10 @@ def provenance(recording_id, tenant_id="default"):
     rec = c.execute("SELECT tenant_id FROM recordings WHERE id=?", (recording_id,)).fetchone()
     if not rec: raise ValueError("unknown recording")
     if (rec["tenant_id"] or "default") != tenant_id:
-        raise core.InputError("cross-tenant provenance access denied")
+        _deny_cross_tenant(c, "agent", "provenance_access_denied",
+                           recording_id, tenant_id,
+                           rec["tenant_id"] or "default",
+                           ValueError("unknown recording"))
     row = c.execute("SELECT * FROM inference_provenance WHERE recording_id=?",
                     (recording_id,)).fetchone()
     if not row:
@@ -751,7 +800,10 @@ def create_referral(recording_id, destination, due_days=7, tenant_id="default"):
         rec = c.execute("SELECT * FROM recordings WHERE id=?", (recording_id,)).fetchone()
         if not rec: raise ValueError("unknown recording")
         if (rec["tenant_id"] or "default") != tenant_id:
-            raise core.InputError("cross-tenant referral denied")
+            _deny_cross_tenant(c, "agent", "referral_cross_tenant_denied",
+                               recording_id, tenant_id,
+                               rec["tenant_id"] or "default",
+                               ValueError("unknown recording"))
         core.recording_tenant(c, rec)  # patient stamp must agree too
         core.recording_patient(c, rec)  # linked patient copies must agree
         core.recording_provenance(c, rec)  # model/lead copies must agree
@@ -802,7 +854,11 @@ def referral_transition(referral_id, nxt, actor, tenant_id="default"):
         r = c.execute("SELECT * FROM referrals WHERE id=?", (referral_id,)).fetchone()
         if not r: raise ValueError("unknown referral")
         if (r["tenant_id"] or "default") != tenant_id:
-            raise core.InputError("cross-tenant referral denied")
+            _deny_cross_tenant(c, actor,
+                               "referral_transition_cross_tenant_denied",
+                               referral_id, tenant_id,
+                               r["tenant_id"] or "default",
+                               ValueError("unknown referral"))
         _rec = c.execute("SELECT * FROM recordings WHERE id=?",
                          (r["recording_id"],)).fetchone()
         if _rec is not None:
@@ -896,6 +952,14 @@ def queue_notification(patient_id, template, channel="sms", tenant_id="default",
         body TEXT, state TEXT, created REAL, updated REAL)""")
     p = c.execute("SELECT name, tenant_id, consent_status, consent_version FROM patients WHERE id=?", (patient_id,)).fetchone()
     if not p: raise ValueError("unknown patient")
+    if (p["tenant_id"] or "default") != tenant_id:
+        # Tenant BEFORE consent/deleted checks: consent state of
+        # another clinic's patient must never leak (oracle).
+        _deny_cross_tenant(c, "agent",
+                           "notification_cross_tenant_denied",
+                           patient_id, tenant_id,
+                           p["tenant_id"] or "default",
+                           ValueError("unknown patient"))
     if p["name"] == "[deleted]":
         raise core.InputError("patient data deleted: notification not authorised")
     if core.consent_corrupt(c, patient_id, p["consent_status"] or "unknown",
@@ -916,10 +980,8 @@ def queue_notification(patient_id, template, channel="sms", tenant_id="default",
                               "notification not authorised pending "
                               "integrity review")
     if (p["consent_status"] or "unknown") != "granted":
-        raise core.InputError("notification requires granted consent; "
-                              f"consent_status={p['consent_status'] or 'unknown'}")
-    if (p["tenant_id"] or "default") != tenant_id:
-        raise core.InputError("cross-tenant notification denied")
+        # Never echo the consent status back to the caller.
+        raise core.InputError("notification requires granted consent")
     for _k, _v in vars.items():
         core.clean_text(_v, f"template var {_k}", 200)
     msg = render_message(template, channel=channel, **vars)

@@ -8,6 +8,7 @@ Errors: 401 auth, 403 role, 404 unknown, 413 too large, 422 invalid, 429 rate.""
 import hmac, os, time, uuid
 from collections import defaultdict, deque
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, FileResponse
 from pydantic import BaseModel, Field, StrictInt, BeforeValidator
 from typing import Annotated
@@ -19,6 +20,14 @@ app = FastAPI(title="Cardia autonomous screening agent", version="2.2.0",
               docs_url="/docs" if _docs else None,
               redoc_url="/redoc" if _docs else None,
               openapi_url="/openapi.json" if _docs else None)
+
+@app.exception_handler(RequestValidationError)
+async def _validation_handler(request: Request, exc: RequestValidationError):
+    # Default 422 echoes the submitted input (PHI samples, names),
+    # ctx and docs url back to the caller. Strip to loc/msg/type.
+    errors = [{"loc": list(e.get("loc", ())), "msg": e.get("msg", ""),
+               "type": e.get("type", "")} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 _ROLES = {"ingest", "clinician", "readonly", "admin"}
 
@@ -154,6 +163,12 @@ _hits = defaultdict(deque)
 _auth_failures = defaultdict(deque)
 AUTH_FAIL_LIMIT = 30
 AUTH_FAIL_WINDOW = 60
+# /ready is unauthenticated and does DB + pilot-gate file work per
+# hit: throttle per source so it cannot be used as a free
+# DB/filesystem hammer. Generous vs any real health-checker.
+_ready_hits = defaultdict(deque)
+READY_LIMIT = 60
+READY_WINDOW = 60
 
 def _failure_bucket(source, now):
     if source not in _auth_failures and len(_auth_failures) >= 10000:
@@ -193,7 +208,25 @@ async def guard(request: Request, call_next):
     return response
 
 async def _guard(request: Request, call_next):
-    if request.url.path in ("/health", "/ready"):
+    if request.url.path == "/ready":
+        source = request.client.host if request.client else "unknown"
+        now = time.time()
+        if source not in _ready_hits and len(_ready_hits) >= 10000:
+            for src in [x for x, dq in _ready_hits.items()
+                        if not dq or dq[-1] < now - READY_WINDOW]:
+                del _ready_hits[src]
+            if len(_ready_hits) >= 10000:
+                source = "overflow"
+        dq = _ready_hits[source]
+        while dq and dq[0] < now - READY_WINDOW:
+            dq.popleft()
+        if len(dq) >= READY_LIMIT:
+            return JSONResponse(status_code=429,
+                                content={"detail": "ready check rate limit"},
+                                headers={"Retry-After": str(READY_WINDOW)})
+        dq.append(now)
+        return await call_next(request)
+    if request.url.path == "/health":
         return await call_next(request)
     cl = request.headers.get("content-length")
     if cl:
@@ -327,8 +360,13 @@ def get_queue(request: Request, limit: int = 100, offset: int = 0):
     tenant = getattr(request.state, "tenant", "default")
     rows = core.queue(limit=min(max(limit,1), 500), offset=min(max(offset,0), 10**12), tenant_id=tenant)
     if getattr(request.state, "role", None) == "readonly":
-        for r in rows:  # minimum necessary: no direct identifiers
-            r.pop("patient_name", None)
+        for r in rows:  # minimum necessary: no direct identifiers,
+            # no patient/recording IDs to probe other endpoints with,
+            # no free-text detail, no staff names/IDs
+            for _k in ("patient_name", "patient_id", "recording_id",
+                       "detail", "acknowledged_by", "assigned_name",
+                       "assigned_clinician_id"):
+                r.pop(_k, None)
     return {"queue": rows}
 
 @app.post("/recordings/{rid}/decision")
@@ -348,15 +386,20 @@ def decide(rid: str, d: Decision, request: Request):
     except ValueError as e:
         raise HTTPException(404, str(e))
 
+class TaskComplete(BaseModel):
+    model_config = {"extra": "forbid"}
+    note: str = Field(default="", max_length=2000)
+
 @app.post("/tasks/{tid}/complete")
-def complete(tid: str, request: Request):
+def complete(tid: str, request: Request, body: Optional[TaskComplete] = None):
     tenant = getattr(request.state, "tenant", "default")
     c = core.db()
     t = c.execute("SELECT tenant_id FROM tasks WHERE id=?", (tid,)).fetchone()
     if t and (t["tenant_id"] or "default") != tenant:
         raise HTTPException(404, "unknown task")
     try:
-        return core.complete_task(tid, actor=getattr(request.state, "actor", "clinician"))
+        return core.complete_task(tid, note=(body.note if body else ""),
+                                  actor=getattr(request.state, "actor", "clinician"))
     except core.InputError as e:
         raise HTTPException(422, str(e))
     except ValueError as e:

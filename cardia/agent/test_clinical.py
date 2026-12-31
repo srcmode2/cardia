@@ -37,7 +37,7 @@ def test_waveform_access_logged_and_tenant_checked(pid):
     r = clinical.ingest_with_safety(pid, load("A00004"), 300)
     w = clinical.waveform_access(r["recording_id"], "dr_amina", "confirmation")
     assert len(w["samples"]) > 1000
-    with pytest.raises(core.InputError):
+    with pytest.raises(ValueError, match="unknown recording"):
         clinical.waveform_access(r["recording_id"], "dr_x", "x", tenant_id="other")
 
 def test_programme_report_and_audit_export(pid):
@@ -57,7 +57,7 @@ def test_provenance_registry(pid):
     assert p["hashes_match_current_models"] is True
     assert (p["quality_threshold"], p["borderline_threshold"], p["high_threshold"]) == (0.05, 0.05, 0.15)
     assert len(p["input_sha256"]) == 64 and p["band"] == "high"
-    with pytest.raises(core.InputError):
+    with pytest.raises(ValueError, match="unknown recording"):
         clinical.provenance(r["recording_id"], tenant_id="other")
 
 def test_unresolved_and_disagreement(pid):

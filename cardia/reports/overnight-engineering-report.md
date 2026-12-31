@@ -2821,3 +2821,20 @@ Real CinC traces A00001/A00004/A00008, labelled deterministic transforms
   dropout and looped single-beat (regularised) traces can score low;
   shuffled-chunk Normal scores high (FP, clinician-reviewed, fail-safe
   direction). Transforms prove fail-safe behaviour, not field performance.
+
+## Security oracle / minimum-necessary batch (2026-12-31)
+- Cross-tenant existence oracle closed for waveform, provenance,
+  referral create/transition, ingest and queue_notification: same
+  exception type + message (hence identical API status + body) as an
+  unknown ID; attempt audited server-side under the owning tenant.
+- queue_notification: tenant checked before consent/deleted state;
+  consent status no longer echoed to caller.
+- Validation errors stripped to loc/msg/type (no input/ctx/url echo).
+- Readonly queue strips patient/recording IDs, detail, staff
+  names/IDs (acknowledged_by, assigned_name/clinician_id).
+- /ready throttled 60/min/source (429 + Retry-After).
+- Regression: agent/test_security_oracle.py (3 tests, real AFib
+  trace). Locked thresholds untouched. Note: parallel-lane edits
+  carried in api.py/clinical.py tree, flagged in commit; parallel
+  core.py decision-flip change in source tree broke 9 existing
+  tests at full-suite time and was NOT committed here.
