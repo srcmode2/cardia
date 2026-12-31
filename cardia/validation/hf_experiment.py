@@ -114,7 +114,7 @@ def jobs():
     csums = {}
     for n in names:
         if n.endswith("SHA256SUMS.txt"):
-            for l in z.read(n).decode().splitlines():
+            for l in z.read(n).decode(errors="replace").splitlines():
                 if len(l.split()) == 2:
                     csums[l.split()[1]] = l.split()[0]
     have = set(names)
