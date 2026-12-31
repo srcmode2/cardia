@@ -2914,3 +2914,28 @@ Combined-weakness probes, all verified live before fixing:
   record; deletion replay after restore remains a pilot gate.
 - Regression: agent/test_chained_attacks.py (8 tests, real AFib
   trace, test-double provider only). Locked thresholds untouched.
+
+## Doctor-reasoning lane (2026-12-31)
+Reasoning layer rebuilt like a doctor's read, display only: differential
+now AF / flutter / ectopy / sinus tachycardia / sinus arrhythmia / regular
+rate abnormality, each with evidence FOR and AGAINST tied to measured RR
+features, what-would-change-mind, and discriminating test. Flutter/MAT
+honestly not-excludable: atrial activity is not in the RR feature set
+(not_measured list). Score context vs locked thresholds with margin and
+near-threshold flag; score stated not a diagnosis probability. Uncertainty
+as named sources. Next tests ordered with trigger (visual read, repeat,
+12-lead, Holter if equivocal, labs/echo only post-confirmation).
+Red flags present (measured HR, reported symptoms) separated from
+red-flag questions. Pre-referral contraindication questions (bleeding,
+anticoagulant/antiplatelet, BP, renal/liver, anaemia, alcohol/falls,
+allergy/pregnancy/preference) asked, never assumed. CHA2DS2-VA incomplete
+= partial is a floor, missing named, not for treatment decisions.
+Longitudinal trend in patient timeline: AI bands vs clinician decisions
+counted separately, mixed high/low and repeated-unreadable patterns,
+corrupt values ignored+counted. diagnosis_made/treatment_ordered False,
+clinician_decision_required True. 9 new tests on real CinC traces
+(A00004 AF top + flutter considered, A00008 ectopy competes, A00022
+unreadable total uncertainty) + labelled unit pattern logic.
+Full suite 347 passed, 2 failed (parallel-lane adversarial notify/
+decision edits; 1 of 2 passes isolated, other is notify skip-reason
+mid-edit, unrelated). Locked thresholds untouched.
