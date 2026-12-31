@@ -2250,3 +2250,51 @@ is only caught by the audit hash chain / urgent-task detail,
 and pre-fix legacy rows have only the column copy.
 Suite 258 passed. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch: Chapman offset18 + forged consent (suite 259)
+
+External Chapman expansion (PhysioNet ecg-arrhythmia 1.0.0,
+lead I, 500 Hz, 10 s): twenty-third disjoint systematic
+sample, offset 18 (combine asserted uniqueness, hash
+mismatches 0): AFIB n=10 (9 high/1 borderline/0 low/0
+unreadable, coverage 100% this sample); SR-only 35 low/0
+high; flutter 66.7% of scored high; OTHER_noSR 2.9% high.
+Combined n=6,924 unique, 0 overlap: AFIB n=268, 208 high/
+13 borderline/8 low/39 unreadable, coverage 85.5% Wilson
+[0.807,0.892] remains the clear weakness (quality gate
+rejects ~1 in 7 AFIB in this 10s/500Hz domain), scored
+sensitivity high 208/229 [0.864,0.939], high-or-borderline
+221/229 [0.933,0.982], missed-low 8. SR-only specificity
+885/886 [0.994,1.000], AUC 0.9985. Flutter 74.8% of scored
+high; OTHER_noSR 5.1% high. Subgroups AFIB scored >=65
+150/164, <65 58/65, female 84/92, male 124/137; SR-only
+high 1 (<65 male) - still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, label errata,
+systematic sample not full database. Thresholds NOT changed
+to chase coverage or missed lows. Not clinical validation.
+
+Adversarial: consent lived only in patients.consent_status.
+Forging withdrawn->granted in the row alone on a real AFib
+trace verified clean, scored high and authorised outreach,
+while the audit trail still recorded the withdrawal nobody
+re-granted (verified live). Consent is now two copies from
+patient creation (row + consent_* audit with form version;
+deletion tombstone writes consent_withdrawn so copies agree);
+core.consent_corrupt requires row/latest-audit agreement on
+status and version (absent legacy audit copy is not a
+disagreement). Governance hold (ingest + release), notification
+queueing and dispatch recheck all refuse unprovable consent;
+integrity flags corrupt_consent_status. A named set_consent
+repairs by writing a new agreeing audit. Regression test
+test_forged_consent_granted_not_clean_scored_or_notified.
+Research: Kenya DPA 2019 s.32(1) - the controller/processor
+bears the burden of proof for establishing consent for a
+specified purpose, and s.32(2) withdrawal at any time; a
+status label whose own audit trail contradicts it does not
+discharge that burden. Honest limit: copy agreement cannot
+prove consent was truly given (creation-time grant is
+caller-asserted, actor strings unauthenticated, no clinic
+identity/SSO or signed consent artefact yet); editing row
+and audit consistently is only caught by the audit hash chain.
+Suite 259 passed. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

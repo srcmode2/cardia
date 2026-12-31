@@ -352,6 +352,14 @@ def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='defa
                None if known_afib is None else int(known_afib),
                None if pacemaker is None else int(pacemaker)))
     audit(c, "agent", "patient_added", pid, "")  # no PHI in audit
+    # Consent is two copies from birth: patient row + audit trail.
+    # Forging consent_status withdrawn->granted in the row alone
+    # previously verified 'clean' and scored a real AFib trace
+    # (verified live 2026-12-31): consent rested on one editable
+    # label. Latest consent_* audit must agree with the row.
+    audit(c, "agent", "consent_" + consent_status, pid,
+          consent_version or ('unrecorded' if consent_status == 'granted'
+                              else ""))
     c.commit()
     return pid
 
@@ -513,7 +521,36 @@ def analyze(samples, fs=300):
                        "borderline": "clinician review; repeat recording",
                        "low": "routine; re-screen per program schedule"}[band]}
 
-def governance_hold_reasons(patient, environment):
+CONSENT_STATUSES = ("granted", "declined", "withdrawn", "unknown")
+
+def consent_corrupt(c, patient_id, status, version):
+    """Patient consent row vs latest consent_* audit copy.
+
+    Forging patients.consent_status withdrawn->granted alone
+    verified 'clean', scored screening and authorised outreach
+    (verified live 2026-12-31): the audit trail still recorded
+    the withdrawal nobody re-granted. Row and latest audit must
+    agree on status and form version. Absent audit copy (legacy
+    row created before consent auditing) is not a disagreement.
+    A named set_consent repairs by writing a new agreeing audit."""
+    if status not in CONSENT_STATUSES:
+        return True
+    tables = {r[0] for r in c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "audit" not in tables:
+        return False
+    row = c.execute(
+        "SELECT action,detail FROM audit WHERE entity=? AND action IN "
+        "('consent_granted','consent_declined','consent_withdrawn',"
+        "'consent_unknown') ORDER BY rowid DESC LIMIT 1",
+        (patient_id,)).fetchone()
+    if row is None:
+        return False
+    if row["action"] != "consent_" + status:
+        return True
+    return (row["detail"] or "") != (version or "")
+
+def governance_hold_reasons(patient, environment, c=None):
     """Clinical screening requires granted consent AND known age.
     Unknown is not consent and not adult: hold, never screen silently.
     Research/development are governed by their own approvals, not this gate."""
@@ -522,6 +559,13 @@ def governance_hold_reasons(patient, environment):
     reasons = []
     if (patient["consent_status"] or "unknown") != "granted":
         reasons.append(f"consent_status={patient['consent_status'] or 'unknown'} (granted required)")
+    elif c is not None and consent_corrupt(
+            c, patient["id"], patient["consent_status"],
+            patient["consent_version"] if "consent_version" in patient.keys()
+            else None):
+        reasons.append("consent record copies disagree (row vs audit "
+                       "trail); integrity review required, consent not "
+                       "provable")
     _age = patient["age"]
     if _age is None or isinstance(_age, bool) or not isinstance(_age, (int, float)) \
             or _age != _age or _age in (float("inf"), float("-inf")) or not (0 <= _age <= 130):
@@ -664,7 +708,7 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
             return {"recording_id": rec["id"], **detail,
                     "state": rec["state"], "idempotent_replay": True}
     rid = uuid.uuid4().hex[:12]
-    hold = governance_hold_reasons(patient, environment)
+    hold = governance_hold_reasons(patient, environment, c)
     if hold:
         # Store waveform for later release; do NOT score. No band, no
         # AFib/quality score, no inference provenance (none ran).
@@ -790,7 +834,7 @@ def release_governance_hold(recording_id, actor="clinician"):
         recording_provenance(c, rec)
     except InputError:
         c.rollback(); raise
-    hold = governance_hold_reasons(patient, _env)
+    hold = governance_hold_reasons(patient, _env, c)
     if hold:
         c.rollback(); raise InputError("governance hold remains: " + "; ".join(hold))
     lead, lead_status, lead_note = normalize_lead_config(rec["lead_config"])

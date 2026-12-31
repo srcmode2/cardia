@@ -129,9 +129,12 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
         # Consent rechecked after claim, immediately before send:
         # withdrawal racing the dispatcher must not send.
         consent = c.execute(
-            "SELECT consent_status FROM patients WHERE id=?",
+            "SELECT consent_status, consent_version FROM patients WHERE id=?",
             (n["patient_id"],)).fetchone()
-        if not consent or (consent["consent_status"] or "unknown") != "granted":
+        if not consent or (consent["consent_status"] or "unknown") != "granted" \
+                or core.consent_corrupt(c, n["patient_id"],
+                                        consent["consent_status"],
+                                        consent["consent_version"]):
             c.execute("""UPDATE notifications SET state='cancelled_consent',
                          updated=? WHERE id=? AND state='sending'""",
                       (time.time(), n["id"]))

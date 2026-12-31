@@ -439,6 +439,8 @@ def delete_patient_data(patient_id, actor, legal_hold=False):
     c.execute("UPDATE patients SET name='[deleted]', phone=NULL, phone_hash=NULL, "
               "age=NULL, sex=NULL, risk='{}', known_afib=NULL, pacemaker=NULL, "
               "consent_status='withdrawn', consent_version=NULL WHERE id=?", (patient_id,))
+    # Tombstone consent copies must agree too (withdrawn + audit).
+    core.audit(c, actor, "consent_withdrawn", patient_id, "")
     core.audit(c, actor, "patient_data_deleted", patient_id,
                f"{len(recs)} recordings, {jobs_deleted} queued jobs")
     c.commit()
@@ -804,10 +806,17 @@ def queue_notification(patient_id, template, channel="sms", tenant_id="default",
     c.execute("""CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY,
         patient_id TEXT, tenant_id TEXT, channel TEXT, template TEXT,
         body TEXT, state TEXT, created REAL, updated REAL)""")
-    p = c.execute("SELECT name, tenant_id, consent_status FROM patients WHERE id=?", (patient_id,)).fetchone()
+    p = c.execute("SELECT name, tenant_id, consent_status, consent_version FROM patients WHERE id=?", (patient_id,)).fetchone()
     if not p: raise ValueError("unknown patient")
     if p["name"] == "[deleted]":
         raise core.InputError("patient data deleted: notification not authorised")
+    if core.consent_corrupt(c, patient_id, p["consent_status"] or "unknown",
+                            p["consent_version"]):
+        # Forged granted row, audit still says withdrawn: outreach
+        # must not queue on unprovable consent (2026-12-31).
+        raise core.InputError("consent record copies disagree; "
+                              "notification not authorised pending "
+                              "integrity review")
     if (p["consent_status"] or "unknown") != "granted":
         raise core.InputError("notification requires granted consent; "
                               f"consent_status={p['consent_status'] or 'unknown'}")

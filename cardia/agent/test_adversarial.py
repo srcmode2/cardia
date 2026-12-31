@@ -2498,3 +2498,38 @@ def test_forged_symptoms_not_clean_or_decidable():
     c.close()
     assert core.clinician_decision(rid, "afib_confirmed",
                                    actor="dr")["label"] == "afib_confirmed"
+
+def test_forged_consent_granted_not_clean_scored_or_notified():
+    # Consent row forged withdrawn->granted alone verified 'clean',
+    # scored a real AFib trace and authorised outreach (2026-12-31):
+    # consent rested on one editable label while the audit trail
+    # still recorded the withdrawal.
+    from . import integrity
+    pid = core.add_patient("Consent Forge", 70, phone="+254700000001",
+                           consent_status="granted", consent_version="v1")
+    clinical.set_consent(pid, "withdrawn", "v1", "nurse1")
+    c = core.db()
+    for sql, params in (
+            ("UPDATE patients SET consent_status='granted' WHERE id=?",
+             (pid,)),
+            ("UPDATE patients SET consent_version='v9' WHERE id=?",
+             (pid,))):
+        # second case runs after repair below re-grants at v1
+        c.execute(sql, params); c.commit()
+        v = integrity.verify()
+        assert v["verdict"] != "clean", sql
+        assert any(i["check"] == "corrupt_consent_status"
+                   for i in v["issues"]), sql
+        r = clinical.ingest_with_safety(pid, AFIB, 300)
+        assert r["band"] == "held" and r["afib_score"] is None, sql
+        with pytest.raises(core.InputError):
+            clinical.queue_notification(pid, "result_ready",
+                                        clinic="Clinic", ref="R1")
+        # named set_consent repairs: new agreeing audit copy
+        clinical.set_consent(pid, "granted", "v1", "nurse1")
+        assert integrity.verify()["verdict"] == "clean", sql
+    r = clinical.ingest_with_safety(pid, AFIB, 300)
+    assert r["band"] == "high"
+    n = clinical.queue_notification(pid, "result_ready",
+                                    clinic="Clinic", ref="R1")
+    assert n["state"] == "queued_no_provider"

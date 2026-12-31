@@ -445,6 +445,23 @@ def verify(tenant_id="default"):
                            "severity": "recording neither processed "
                                        "nor failed; waveform payload "
                                        "retained in job row"})
+    # Consent row vs latest consent_* audit copy: forging
+    # withdrawn->granted in the row alone verified 'clean' and
+    # scored screening (verified live 2026-12-31). Consent that
+    # cannot be proved from both copies is corrupt, surfaced.
+    corrupt_consent = sum(
+        1 for r in c.execute(
+            "SELECT id,consent_status,consent_version FROM patients "
+            "WHERE tenant_id=?", (tenant_id,))
+        if core.consent_corrupt(c, r["id"],
+                                r["consent_status"] or "unknown",
+                                r["consent_version"]))
+    if corrupt_consent:
+        issues.append({"check": "corrupt_consent_status",
+                       "count": corrupt_consent,
+                       "severity": "consent row disagrees with audit "
+                                   "trail; screening/outreach consent "
+                                   "not provable"})
     # audit hash chain: verify linkage + recompute hashes
     chained = c.execute("SELECT * FROM audit WHERE entry_hash IS NOT NULL ORDER BY id").fetchall()
     unchained = c.execute("SELECT COUNT(*) n FROM audit WHERE entry_hash IS NULL").fetchone()["n"]
