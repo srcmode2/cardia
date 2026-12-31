@@ -26,7 +26,7 @@ sensitivity, clinical specificity or patient benefit.
 | Dataset | Unit | Duration / fs | AF n | Coverage | Sens high (scored) | Sens high-or-borderline (scored) | ITD sens high* | ITD high-or-borderline* |
 |---|---|---|---|---|---|---|---|---|
 | CinC2017 OOF | record (patient ID unpublished) | mostly 30–60 s, 300 Hz | 738 | 88.2% | 560/651 = 86.0% | 600/651 = 92.2% | 560/738 = 75.9% | 81.3% |
-| Chapman-Shaoxing+Ningbo | record | 10 s, 500 Hz | 338 | 87.0% | 264/294 = 89.8% | 285/294 = 96.9% | 264/338 = 78.1% | 84.3% |
+| Chapman-Shaoxing+Ningbo | record | 10 s, 500 Hz | 406 | 85.7% | 314/348 = 90.2% | 338/348 = 97.1% | 314/406 = 77.3% | 83.3% |
 | MIT-BIH AFDB | 30 s window (23 records, 44 record×rhythm units) | 30 s windows | 889 windows | 92.5% | 799/822 = 97.2% | 98.0% | 89.9% | 91.6% |
 | MIT-BIH Arrhythmia | 30 s window (48 records, AF in 7) | 30 s, 360 Hz | 245 windows | 98.4% | 230/241 = 95.4% | 98.8% | 93.9% | 97.1% |
 
@@ -42,9 +42,9 @@ identity is unpublished, so record-level OOF is the honest unit there.
 Chapman records are the closest to patient-level, still retrospective
 and hospital-collected.
 
-Note on Chapman n: the combined file has grown to 9,017 records /
-338 AFIB (44 unreadable) since the 8,718 / 331 figure was quoted; the
-rejected count, 44, is unchanged.
+Note on Chapman n: combined file now 10,811 unique records / 406 AFIB
+(58 unreadable), 36 disjoint systematic samples (offsets 32 discarded:
+10-record overlap with pre-dedupe samples, never deduplicated).
 
 ### Signal-quality coverage
 
@@ -53,8 +53,8 @@ Coverage is a performance result, not a footnote:
 - CinC OOF: 84.3% overall; AF 88.2%, Normal 87.1%, Other 87.3%,
   Noisy 0% (284/284 rejected). Short traces reject more: <30 s
   unreadable 22.5–24.7% vs 30–60 s 9.8–11.8%.
-- Chapman 10 s: AF 87.0%, flutter 85.6%, SR-only 96.9%,
-  OTHER_noSR 94.4%. The 10 s duration is below the ≥30 s preferred
+- Chapman 10 s: AF 85.7%, flutter 85.0%, SR-only 97.0%,
+  OTHER_noSR 94.5%. The 10 s duration is below the ≥30 s preferred
   acquisition; coverage loss here is partly a duration effect and must
   not be averaged away with 30 s datasets.
 - AFDB windows 95.1%, MIT-BIH windows 96.0% — curated inpatient
@@ -72,9 +72,9 @@ always labelled. Borderline also creates workload: repeat ECG at
 
 - CinC Other rhythm: 300/2,145 = 14.0% gate-passed (corrected
   denominator; Normal 64/4,397 = 1.5%).
-- Chapman flutter: 1,022/1,349 = 75.8% high — clinically reviewable,
+- Chapman flutter: 1,209/1,613 = 75.0% high — clinically reviewable,
   false positive for an AFib label, never to be labelled AFib.
-  OTHER_noSR 5.0% high; SR-only 1/1,148 high.
+  OTHER_noSR 5.1% high; SR-only 2/1,379 high.
 - MIT-BIH ectopy dose–response (sinus windows, high rate by ectopic
   fraction): <1% 0.4%, 1–5% 1.8%, 5–10% 6.8%, 10–20% 22.4%,
   20–40% 55.7%, ≥40% 53.7%. Frequent ectopy is the dominant FP
@@ -92,21 +92,28 @@ not mass screening. PPV from CinC OOF scored sens 0.860 / spec 0.944:
 **0.135 at 1% prevalence, 0.449 at 5%, 0.632 at 10%** — before
 coverage loss and confirmation attrition. Chapman SR-only specificity
 (0.999) must never be used for field PPV; the field rhythm mix
-contains flutter and ectopy. Chapman AF scored ≥65: 195/217 high;
-<65: 69/77 — subgroups too small for fairness claims, and CinC/AFDB
+contains flutter and ectopy. Chapman AF scored ≥65: 232/258 high;
+<65: 82/90 — subgroups too small for fairness claims, and CinC/AFDB
 carry no usable demographic labels.
 
-## The rejected cohort: Chapman 44/338 AFIB unreadable
+## The rejected cohort: Chapman 58/406 AFIB unreadable
 
-13.0% of AFIB recordings received no score. Characteristics from the
-combined rows:
+14.3% of AFIB recordings received no score. Characteristics from the
+combined rows (machine-readable in the combined file's
+`rejected_cohort` block):
 
-- Median quality score 0.224 (p90 0.746) vs 0.0011 for high-band AFIB
-  — these are genuinely poor-signal traces, not near-threshold cases.
-- Older: median age 77.5 vs 73.0 for high-band; 37/44 aged ≥65.
+- Median quality score 0.218 vs 0.0013 for scored AFIB — genuinely
+  poor-signal traces, not near-threshold cases.
+- Older: median age 75.5 vs 73.5 scored; 49/58 aged ≥65. AF coverage
+  ≥65 is 258/307 = 84.0% vs <65 90/99 = 90.9% — a 6.9-point gap,
+  already outside the <5-point acceptance criterion below. Sex gap is
+  small: female 143/168 = 85.1%, male 205/238 = 86.1%.
   Rejection concentrates in exactly the intended screening population.
-- 26 male / 18 female; most carry additional diagnosis codes beyond
-  AFIB. Flutter rejects similarly (227/1,576, median age 76).
+- 33 male / 25 female; median 1 extra diagnosis code beyond AFIB
+  (same as scored — comorbidity count does not explain rejection).
+  Flutter rejects similarly (284/1,897 = 15.0%, median age 76);
+  SR-only rejects only 42/1,421 = 3.0%, so rejection tracks rhythm/
+  age/quality, not a uniform device effect in this dataset.
 
 What happens to a rejected recording in the pathway (code, tested):
 state `awaiting_rerecord`, a `rerecord` task due in 24 h, no score

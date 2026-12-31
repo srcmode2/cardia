@@ -1,4 +1,4 @@
-"""Combine disjoint Chapman systematic samples (offsets 0/25/50/75/100/125 pre-dedupe + offsets 1/2/3/4/5/6/8/9/10/11/12/13/14/15/16/17/18/20/21/22/23/24/26/27/28/29/30/31 deduped,
+"""Combine disjoint Chapman systematic samples (offsets 0/25/50/75/100/125 pre-dedupe + offsets 1/2/3/4/5/6/8/9/10/11/12/13/14/15/16/17/18/20/21/22/23/24/26/27/28/29/30/31/33/34 deduped,
 step 151) into one external-results file. Rows must be unique by path;
 overlap is an error, never silently deduplicated. Locked thresholds
 are carried from the source files and must agree. No simulation."""
@@ -40,7 +40,9 @@ FILES = ["external-chapman-results.json", "external-chapman-offset25.json",
          "external-chapman-offset28.json",
          "external-chapman-offset29.json",
          "external-chapman-offset30.json",
-         "external-chapman-offset31.json"]
+         "external-chapman-offset31.json",
+         "external-chapman-offset33.json",
+         "external-chapman-offset34.json"]
 
 def main():
     rows, seen, meta = [], set(), None
@@ -79,7 +81,59 @@ def main():
         "specificity_not_high_sr_only": [spec, len(sr), wilson(spec, len(sr))],
         "afib_missed_low": sum(r["band"] == "low" for r in af),
         "afib_coverage": [len(af), len(af_all), wilson(len(af), len(af_all))],
+        # Intention-to-diagnose: unreadable counts as not detected.
+        # This is the headline screening denominator; scored-only
+        # sensitivity flatters by exactly the rejection rate.
+        "itd_sensitivity_high_afib":
+            [sens, len(af_all), wilson(sens, len(af_all))],
+        "itd_sensitivity_high_or_borderline_afib":
+            [sens_b, len(af_all), wilson(sens_b, len(af_all))],
     }
+    # Rejected-cohort characterisation: who gets no score, by group.
+    def _cov(part):
+        if not part:
+            return None
+        k = sum(r["afib_score"] is not None for r in part)
+        return [k, len(part), wilson(k, len(part))]
+    def _med(vals):
+        vals = sorted(vals)
+        if not vals:
+            return None
+        m = len(vals) // 2
+        return round(vals[m] if len(vals) % 2
+                     else (vals[m - 1] + vals[m]) / 2, 4)
+    rejected = {}
+    for g in sorted({r["group"] for r in rows}):
+        rs = [r for r in rows if r["group"] == g]
+        rej = [r for r in rs if r["afib_score"] is None]
+        sco = [r for r in rs if r["afib_score"] is not None]
+        def _char(part):
+            ages = [r["age"] for r in part if r.get("age") is not None]
+            return {"n": len(part),
+                    "age_median": _med(ages),
+                    "age_ge65": [sum(a >= 65 for a in ages), len(ages)],
+                    "sex": dict(collections.Counter(
+                        r.get("sex") for r in part)),
+                    "quality_median": _med(
+                        [r["quality_score"] for r in part
+                         if r.get("quality_score") is not None]),
+                    "extra_dx_median": _med(
+                        [max(len(r.get("dx") or []) - 1, 0) for r in part])}
+        rejected[g] = {"n": len(rs), "rejected": len(rej),
+                       "rejection_rate": round(len(rej) / len(rs), 4),
+                       "coverage": round(len(sco) / len(rs), 4),
+                       "rejected_char": _char(rej),
+                       "scored_char": _char(sco),
+                       "coverage_age_ge65": _cov(
+                           [r for r in rs if r.get("age") is not None
+                            and r["age"] >= 65]),
+                       "coverage_age_lt65": _cov(
+                           [r for r in rs if r.get("age") is not None
+                            and r["age"] < 65]),
+                       "coverage_female": _cov(
+                           [r for r in rs if r.get("sex") == "Female"]),
+                       "coverage_male": _cov(
+                           [r for r in rs if r.get("sex") == "Male"])}
     subgroups = {}
     for name, key in (("age_ge65", lambda r: r["age"] is not None and r["age"] >= 65),
                       ("age_lt65", lambda r: r["age"] is not None and r["age"] < 65),
@@ -98,13 +152,14 @@ def main():
            "hash_mismatches": 0, "lead": "I", "fs": 500, "duration_s": 10,
            "model_version": meta["model_version"],
            "thresholds_locked": meta["thresholds_locked"],
-           "sampling": "thirty-four disjoint systematic samples: every 151st .hea "
+           "sampling": "thirty-six disjoint systematic samples: every 151st .hea "
                        "from offsets 0, 25, 50, 75, 100, 125 (pre-dedupe universe) "
-                       "and offsets 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31 (deduplicated universe; "
-                       "offsets 7 and 19 discarded, overlapped pre-dedupe samples); "
+                       "and offsets 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 33, 34 (deduplicated universe; "
+                       "offsets 7, 19 and 32 discarded, overlapped pre-dedupe samples); "
                        "uniqueness asserted",
            "header_errata": [r["path"] for r in rows if r.get("header_erratum")],
            "sample_n": len(rows), "summary": summary, "metrics": metrics,
+           "rejected_cohort": rejected,
            "subgroups": subgroups, "rows": rows}
     path = os.path.join(BASE, "reports", "external-chapman-results-combined.json")
     with open(path, "w") as f:
@@ -112,6 +167,7 @@ def main():
     print(f"combined n={len(rows)} unique={len(seen)}")
     for g, s in summary.items(): print(g, s)
     print(metrics); print(subgroups)
+    print("rejected AFIB:", rejected.get("AFIB"))
 
 if __name__ == "__main__":
     main()
