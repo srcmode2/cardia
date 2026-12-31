@@ -867,7 +867,7 @@ def queue(limit=100, offset=0, tenant_id=None):
     # beyond any real queue yet inside int64: semantics unchanged.
     limit = min(max(limit, 1), 500); offset = min(max(offset, 0), 10**12)
     c = db()
-    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash, ip.waveform_sha256 prov_wfsha, w.sha256 wf_sha
+    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash, ip.waveform_sha256 prov_wfsha, w.sha256 wf_sha, r.created recording_created, (SELECT MIN(ts) FROM audit WHERE entity=r.id) audit_ts
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
         LEFT JOIN inference_provenance ip ON ip.recording_id=r.id
@@ -938,7 +938,9 @@ def queue(limit=100, offset=0, tenant_id=None):
                                   r.pop("prov_ahash", None))
             or _disagree(r.pop("wf_sha", None),
                          _d.get("waveform_sha256"),
-                         r.pop("prov_wfsha", None)))
+                         r.pop("prov_wfsha", None))
+            or created_corrupt(r.pop("recording_created", None),
+                               r.pop("audit_ts", None)))
         flags = []
         try:
             flags = (json.loads(detail or "{}").get("reasoning") or {}).get("rhythm_flags") or []
@@ -1075,6 +1077,18 @@ def model_hash_corrupt(model_version, quality_hash, afib_hash):
         return not afib_hash.lower().startswith(m.group(1))
     return False
 
+def created_corrupt(created, audit_ts):
+    """Recording created vs its earliest audit timestamp.
+
+    Backdating recordings.created by a year verified 'clean' and
+    decidable (verified live 2026-12-31), and created drives
+    retention eligibility and unresolved age: a forged date makes
+    a fresh recording retention-eligible / ancient. Ingest audit
+    is written in the same transaction seconds later; >600s
+    disagreement is corruption. Absent audit (legacy) is not."""
+    a, b = finite_number(created), finite_number(audit_ts)
+    return a is not None and b is not None and abs(a - b) > 600
+
 def recording_provenance(c, rec):
     """Model/protocol/lead identity only if every copy agrees.
     Forging recordings.model_version/protocol_version/lead_config
@@ -1129,6 +1143,14 @@ def recording_provenance(c, rec):
         _wf = _row["sha256"] if _row else None
     _agree("waveform_sha256", _wf, detail.get("waveform_sha256"),
            prov["waveform_sha256"] if prov else None)
+    if "audit" in tables:
+        _ats = c.execute("SELECT MIN(ts) t FROM audit WHERE entity=?",
+                         (rec["id"],)).fetchone()["t"]
+        if created_corrupt(rec["created"], _ats):
+            raise InputError(
+                "recording created timestamp disagrees with its "
+                "audit trail; integrity review required before any "
+                "clinical pathway")
     if prov is not None:
         _agree("fs", rec["fs"], prov["fs"])
         _agree("n_samples", rec["n_samples"], prov["n_samples"])

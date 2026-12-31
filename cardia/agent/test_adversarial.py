@@ -2392,3 +2392,27 @@ def test_swapped_waveform_not_clean_or_decidable():
     assert integrity.verify()["verdict"] == "clean"
     assert core.clinician_decision(r["recording_id"], "afib_confirmed",
                                    actor="dr")["label"] == "afib_confirmed"
+
+def test_backdated_recording_not_clean_or_decidable():
+    from . import integrity
+    pid = _patient()
+    r = core.ingest(pid, AFIB, 300)
+    assert integrity.verify()["verdict"] == "clean"
+    c = core.db()
+    orig = c.execute("SELECT created FROM recordings WHERE id=?",
+                     (r["recording_id"],)).fetchone()["created"]
+    c.execute("UPDATE recordings SET created=created-86400*365 WHERE id=?",
+              (r["recording_id"],)); c.commit(); c.close()
+    v = integrity.verify()
+    assert v["verdict"] != "clean"
+    assert any(i["check"] == "corrupt_provenance_identity" for i in v["issues"])
+    assert any(t["provenance_corrupt"] for t in core.queue()
+               if t["recording_id"] == r["recording_id"])
+    with pytest.raises(core.InputError):
+        core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr")
+    c = core.db()
+    c.execute("UPDATE recordings SET created=? WHERE id=?",
+              (orig, r["recording_id"])); c.commit(); c.close()
+    assert integrity.verify()["verdict"] == "clean"
+    assert core.clinician_decision(r["recording_id"], "afib_confirmed",
+                                   actor="dr")["label"] == "afib_confirmed"

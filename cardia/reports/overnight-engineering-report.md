@@ -2139,3 +2139,32 @@ consistently is only caught by audit chain; signed releases /
 WORM source storage remain a pilot gate.
 Suite 255 passed. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Chapman offset15 combined + backdated recording (2026-12-31 ~05:25 Dubai)
+Twentieth disjoint systematic sample, offset 15 (combine asserted
+uniqueness, hash mismatches 0): AFIB scored 12, 11 high/1 low (an
+eighth missed-low, counted), SR-only 39 low/1 unreadable/0 high.
+Combined n=6,027 unique, 0 overlap: AFIB n=234, 179 high/12
+borderline/8 low/35 unreadable, coverage 85.0% Wilson
+[0.799,0.890] remains the clear weakness, scored sensitivity high
+179/199 [0.850,0.934], high-or-borderline 191/199 [0.923,0.980],
+missed-low 8. SR-only specificity 774/775 [0.993,1.000], AUC
+0.998. Flutter 74.9% of scored high; OTHER_noSR 5.2% high.
+Subgroups AFIB scored >=65 131/144, <65 48/55, female 76/83,
+male 103/116. Caveats unchanged; thresholds NOT changed.
+
+Adversarial: backdating recordings.created by a year verified
+clean, queue unflagged, decidable — and created drives retention
+eligibility and unresolved age. created now cross-checked
+against the recording's earliest audit timestamp (>600s
+disagreement corrupt; absent legacy audit not flagged):
+recording_provenance gate, queue provenance_corrupt, integrity
+corrupt_provenance_identity. Regression test
+test_backdated_recording_not_clean_or_decidable. Research:
+ALCOA+ contemporaneous — records must be created at the time of
+the activity; a date its own audit trail contradicts is not
+contemporaneous evidence. Honest limit: host clock itself is
+trusted; no trusted-time source, and editing created+audit
+consistently is only caught by the audit hash chain.
+Suite 256 passed. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

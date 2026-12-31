@@ -7,7 +7,7 @@ from . import core
 def verify(tenant_id="default"):
     tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db(); issues = []
-    recs = c.execute("SELECT id,band,state,detail,afib_score,quality_score,environment,"
+    recs = c.execute("SELECT id,band,state,detail,afib_score,quality_score,environment,created,"
                      "model_version,protocol_version,lead_config,fs,n_samples "
                      "FROM recordings WHERE tenant_id=?",
                      (tenant_id,)).fetchall()
@@ -190,6 +190,8 @@ def verify(tenant_id="default"):
     prov = set(prov_rows)
     _wf_sha = {r["recording_id"]: r["sha256"] for r in c.execute(
         "SELECT recording_id,sha256 FROM waveforms")}
+    _audit_ts = {r["entity"]: r["t"] for r in c.execute(
+        "SELECT entity,MIN(ts) t FROM audit GROUP BY entity")}
     # Provenance is the third copy of band/score/thresholds; editing it
     # alone (band high->low) verified 'clean', so the registry that
     # exists to prove what ran could be rewritten undetected.
@@ -232,7 +234,9 @@ def verify(tenant_id="default"):
                     prov["afib_model_sha256"]))
                 or _disagree(_wf_sha.get(r["id"]),
                              detail.get("waveform_sha256"),
-                             prov["waveform_sha256"] if prov else None))
+                             prov["waveform_sha256"] if prov else None)
+                or core.created_corrupt(r["created"],
+                                        _audit_ts.get(r["id"])))
     corrupt_identity = sum(1 for r in recs if _corrupt_identity(r))
     if corrupt_identity:
         issues.append({"check": "corrupt_provenance_identity",
