@@ -880,6 +880,12 @@ def validate_recording(samples, fs):
             or fs != fs or fs in (float("inf"), float("-inf")) \
             or not (100 <= fs <= 2000):
         raise InputError(f"sample rate {fs} outside supported 100-2000 Hz")
+    # Cap before scanning/converting: a hostile multi-million-sample
+    # list must be refused by length, not copied into numpy first
+    # (memory exhaustion before the duration check ever ran).
+    if isinstance(samples, (list, tuple, np.ndarray)) \
+            and len(samples) > 2000 * 600:
+        raise InputError("recording too long: maximum 10 minutes per ingest")
     # Strict sample types at the core choke point, matching API/jobs:
     # numpy silently coerced bool arrays to 1.0/0.0 and string/bytes
     # samples to floats, so a boolean or text "waveform" could be scored.
@@ -1179,6 +1185,9 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
         # controlled deletion must not resurrect recordings/tasks
         # for a patient whose data was deleted (verified live).
         raise InputError("patient data deleted: ingest not authorised")
+    if isinstance(samples, (list, tuple, np.ndarray)) \
+            and len(samples) > 2000 * 600:
+        raise InputError("recording too long: maximum 10 minutes per ingest")
     payload_hash = hashlib.sha256(
         np.asarray(samples, dtype=np.float64).tobytes()
         + f"|fs={fs}|env={environment}|lead={lead}".encode()).hexdigest()
@@ -1190,6 +1199,10 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
                 raise InputError("idempotency key reused with different payload")
             rec = c.execute("SELECT * FROM recordings WHERE id=?",
                             (prev["recording_id"],)).fetchone()
+            if rec is None:
+                # Deleted between the tombstone check and replay:
+                # never resurrect or crash on the missing recording.
+                raise InputError("patient data deleted: ingest not authorised")
             # Replay must not trust the detail-JSON copy alone: a
             # tampered/corrupt detail previously returned a forged
             # low band for a high recording (and crashed on bad
@@ -1229,6 +1242,8 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
                "safety_flags": []}
         raw = np.asarray(samples, dtype=np.float32).tobytes()
         res["waveform_sha256"] = hashlib.sha256(raw).hexdigest()
+        patient = _recheck_patient_for_write(c, patient_id, environment,
+                                             scored=False)
         c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version,lead_config,tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (rid, patient_id, source, fs, len(samples), None, None,
                    "held", None, "on_hold_governance", json.dumps(res), now, now,
@@ -1273,6 +1288,8 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
     # rows stamped 'default' and leaking across tenants.
     raw = np.asarray(samples, dtype=np.float32).tobytes()
     res["waveform_sha256"] = hashlib.sha256(raw).hexdigest()
+    patient = _recheck_patient_for_write(c, patient_id, environment,
+                                         scored=True)
     c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version,lead_config,tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (rid, patient_id, source, fs, len(samples), res["quality_score"],
                res.get("afib_score"), res["band"], res.get("heart_rate_bpm"),
@@ -1922,6 +1939,19 @@ def clinician_decision(recording_id, label, note="", actor="clinician"):
         c.rollback(); raise InputError("definitive decision on unreadable recording requires "
                          "documented visual-read note (>=10 chars); otherwise inconclusive")
     prev = c.execute("SELECT * FROM outcomes WHERE recording_id=?", (recording_id,)).fetchone()
+    if prev and prev["clinician_label"] in ("afib_confirmed", "not_afib") \
+            and prev["clinician_label"] != label \
+            and len((note or "").strip()) < 10:
+        # Chaos race (verified live): two clinicians deciding
+        # concurrently - afib_confirmed created the referral
+        # pathway, then a bare not_afib silently overturned the
+        # definitive diagnosis and cancelled it, no reason recorded.
+        # Overturning a definitive decision is a correction: it
+        # requires a documented reason, like reopen_decision.
+        c.rollback()
+        raise InputError(
+            "overturning a definitive clinician decision requires a "
+            "documented reason in note (>=10 chars)")
     if prev and prev["clinician_label"] == label \
             and attributable_outcome(c, recording_id) == label:
         c.rollback()  # do not leak the BEGIN IMMEDIATE write lock

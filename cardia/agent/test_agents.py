@@ -60,7 +60,7 @@ def pathway_agent():
     check("pathway", "high band awaits clinician", r["state"] == "awaiting_clinician")
     check("pathway", "reasoning present with differential",
           bool(r["reasoning"]["differential"]))
-    core.clinician_decision(r["recording_id"], "inconclusive")
+    core.clinician_decision(r["recording_id"], "inconclusive", note="documented correction after review")
     check("pathway", "inconclusive -> rerecord task",
           any(t["kind"] == "rerecord" for t in core.queue()))
     r2 = core.ingest(pid, load("A00004").tolist(), 300)

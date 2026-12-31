@@ -2800,6 +2800,30 @@ thresholds untouched. Readiness item 7 remains NOT PROVEN.
 - Honest limits: chronology/contact agreement cannot prove the named clinician personally holds the phone or read the alert; point-of-care identity, real provider, named roster and clinical-owner-approved SLA remain gates. Production still queued_no_provider/no_roster. Register unchanged 30 PASS / 17 PARTIAL / 3 BLOCKED. Not clinical validation, not pilot-ready.
 - Suite 314 passed (312 + 2 new regression tests), workspace TMPDIR.
 
+## Hostile tester D — reliability/chaos (2026-12-31 morning)
+- **Delete-vs-ingest race (major, fixed):** deletion landing during
+  analysis let ingest insert a recording + open clinician task for a
+  deleted/withdrawn patient, integrity clean — 20/20 races. Core now
+  takes BEGIN IMMEDIATE and re-reads the patient immediately before
+  inserting (held + scored paths; consent/governance change during
+  analysis refuses scored storage), clinical extras re-check under
+  write lock before resurrecting tasks. Residual 0/20 after fix.
+- **Concurrent opposite decisions (fixed):** bare `not_afib` silently
+  overturned `afib_confirmed` and cancelled the referral pathway.
+  Overturning a definitive decision now requires a documented reason
+  (>=10 chars), like reopen; correction path preserved.
+- **Huge inputs:** name/risk/symptoms/source/idempotency caps already
+  held; sample list now refused by length (>2000*600) before payload
+  hashing/numpy conversion (memory exhaustion seam).
+- **Disk full:** RLIMIT_FSIZE child — ingest fails loudly
+  (OperationalError), no partial recording/task rows, integrity clean
+  in a fresh process. Regression-tested.
+- **Corrupt rows:** garbage detail/waveform/priority/due — queue and
+  integrity surface, sweep flags corrupt due, decision refuses.
+  Clock: sweep/monitor `now` range-validated; far-future monitor is
+  operator time-travel input, deadlines set from it (stated limit).
+- Locked thresholds untouched. Not clinical validation/pilot-ready.
+
 ## Hostile tester E — model/input robustness (2026-12-31)
 Real CinC traces A00001/A00004/A00008, labelled deterministic transforms
 (stress probes, not clinical evidence). Locked thresholds untouched.
@@ -2838,3 +2862,55 @@ Real CinC traces A00001/A00004/A00008, labelled deterministic transforms
   carried in api.py/clinical.py tree, flagged in commit; parallel
   core.py decision-flip change in source tree broke 9 existing
   tests at full-suite time and was NOT committed here.
+
+## Chapman external evidence round offsets 33/34 (2026-12-31)
+- Offset 32 scored then DISCARDED: 10-record overlap with pre-dedupe
+  samples (verified before combining, never silently deduplicated);
+  disjointness pre-check now run before scoring. Offsets 33 and 34
+  verified 0 overlap vs prior combined and each other, hash
+  mismatches 0, model/thresholds agree.
+- Combined n=10,811 unique, 36 samples: AFIB 406 (314 high / 24
+  borderline / 10 missed-low / 58 unreadable). Coverage 85.7%
+  Wilson [0.820, 0.888]; scored sens high 314/348 [0.867, 0.929],
+  high-or-borderline 338/348 [0.948, 0.984]; ITD high 314/406 =
+  77.3% [0.730, 0.811], ITD high-or-borderline 83.3%. SR-only
+  specificity 1377/1379, AUC 0.9985. Flutter 75.0% of scored high;
+  OTHER_noSR 5.1% high. Combine script now emits ITD metrics and a
+  rejected_cohort block per group.
+- Rejected cohort update: 58/406 AFIB unreadable (14.3%), median
+  quality 0.218 vs 0.0013 scored, median age 75.5 vs 73.5, 49/58
+  >=65. AF coverage >=65 84.0% vs <65 90.9% (6.9-point gap, outside
+  the <5-point criterion); sex gap 1.0 point. Flutter rejection
+  15.0%, SR-only 3.0%. Technical-vs-clinical doc/JSON updated.
+  Caveats unchanged: 10s below >=30s preferred, label errata,
+  record-level not patient-level, systematic sample. Locked
+  thresholds untouched; not clinical validation, not pilot-ready.
+
+## Chained attacks round 2 (2026-12-31)
+Combined-weakness probes, all verified live before fixing:
+- Tenant+consent+notification: dispatch JOINs had no tenant
+  predicates -- a notification relabelled to clinic-a sent to
+  clinic-b's patient phone; forging recipient_clinician_id onto a
+  patient notification flipped it to "clinician alert", bypassing
+  consent recheck and sending the patient body to a roster phone
+  after withdrawal; clinician alert dispatched to another tenant's
+  roster. Fix in notify.py: tenant/template/recipient/task copies
+  must all agree post-claim or the row stays visible
+  failed_retry_pending with a chain-mismatch audit; nothing sends.
+- Roster+ack deadline: ack_deadline corrupted to text/NULL or
+  forged years ahead left assigned unacknowledged high-priority
+  tasks awaiting forever. Fix in human_response.py: invalid or
+  implausibly-future deadline escalates to the next named backup
+  (ack_deadline_invalid).
+- Gate+expiry+approver: genuine signatures with decades-long
+  expiry, or one approver signing all 7 areas, would be GO. Fix
+  in pilot_gate.py: validity capped 366 days; at least 3 distinct
+  approvers required (separation of duties).
+- Backup+restore+deletion: a copy resurrecting a deleted patient
+  (audit still records deletion) or carrying tenant/template-
+  mismatched queued notifications verified restorable. Fix in
+  backup.py: such copies are content mismatches, not restorable.
+  Honest limit: a backup taken BEFORE deletion carries no deletion
+  record; deletion replay after restore remains a pilot gate.
+- Regression: agent/test_chained_attacks.py (8 tests, real AFib
+  trace, test-double provider only). Locked thresholds untouched.

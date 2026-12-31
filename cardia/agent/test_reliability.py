@@ -282,3 +282,105 @@ def test_verify_restore_rejects_downgraded_recording_in_backup(tmp_path):
     v = backup.verify_restore(downgraded)
     assert v["restorable"] is False and v["content_mismatches"] >= 1
     assert v["audit_chain_breaks"] == 0  # chain alone did not catch it
+
+def test_delete_vs_ingest_race_never_resurrects_erased_patient():
+    """Chaos lane D: deletion landing during analysis (the slow part)
+    previously let ingest insert recording+open task for a deleted,
+    withdrawn patient, integrity clean - 20/20 races. Invariant now:
+    after both finish, a deleted patient has zero recordings/tasks,
+    whichever side won the write lock."""
+    import sqlite3
+    for i in range(10):
+        pid = patient()
+        errors = []
+        def ing():
+            try:
+                clinical.ingest_with_safety(pid, AFIB, 300,
+                                            lead_config="lead_i")
+            except Exception as e:
+                errors.append(e)
+        def dele():
+            try:
+                clinical.delete_patient_data(pid, "admin")
+            except Exception as e:
+                errors.append(e)
+        a, b = threading.Thread(target=ing), threading.Thread(target=dele)
+        a.start(); b.start(); a.join(); b.join()
+        c = core.db()
+        name = c.execute("SELECT name FROM patients WHERE id=?",
+                         (pid,)).fetchone()[0]
+        assert name == "[deleted]"
+        assert c.execute("SELECT COUNT(*) FROM recordings "
+                         "WHERE patient_id=?", (pid,)).fetchone()[0] == 0
+        assert c.execute("SELECT COUNT(*) FROM tasks WHERE patient_id=?",
+                         (pid,)).fetchone()[0] == 0
+    assert integrity.verify()["verdict"] == "clean"
+
+def test_overturning_definitive_decision_requires_documented_reason():
+    """Concurrent opposite decisions: bare not_afib silently
+    overturned afib_confirmed and cancelled the referral pathway.
+    Correction stays possible, with a recorded reason."""
+    pid = patient()
+    rid = clinical.ingest_with_safety(
+        pid, AFIB, 300, lead_config="lead_i")["recording_id"]
+    core.clinician_decision(rid, "afib_confirmed", actor="Dr One")
+    with pytest.raises(core.InputError, match="documented reason"):
+        core.clinician_decision(rid, "not_afib", actor="Dr Two")
+    # pathway intact after refused overturn
+    kinds = {t["kind"] for t in core.queue()}
+    assert "referral_12lead_echo_labs" in kinds
+    out = core.clinician_decision(
+        rid, "not_afib", note="12-lead reviewed: sinus rhythm, ectopy",
+        actor="Dr Two")
+    assert out["label"] == "not_afib"
+    assert integrity.verify()["verdict"] == "clean"
+
+def test_huge_sample_list_refused_by_length_before_conversion():
+    pid = patient()
+    with pytest.raises(core.InputError, match="too long"):
+        core.ingest(pid, [0.1] * (2000 * 600 + 1), 300)
+    with pytest.raises(core.InputError, match="too long"):
+        core.validate_recording([0.1] * (2000 * 600 + 1), 300)
+
+def test_disk_full_ingest_fails_without_partial_rows(tmp_path):
+    """RLIMIT_FSIZE in a child: writes hit EFBIG mid-ingest. The
+    failure must be loud and leave no partial recording/task;
+    integrity clean afterwards in a fresh process."""
+    db = str(tmp_path / "disk.db")
+    setup = child(
+        "import csv,os;os.environ['CARDIA_DB']=%r;"
+        "from agent import core,clinical;"
+        "pid=core.add_patient('Disk',age=74,sex='male',risk={},"
+        "consent_status='granted',consent_version='v1');"
+        "s=[float(r[0]) for r in csv.reader(open('data/ecg_afib_real.csv')) if r];"
+        "clinical.ingest_with_safety(pid,s,300,lead_config='lead_i');"
+        "c=core.db();c.execute('PRAGMA wal_checkpoint(TRUNCATE)');"
+        "c.commit();c.close();print(pid)" % db, db)
+    assert setup.returncode == 0, setup.stderr
+    pid = setup.stdout.strip().splitlines()[-1]
+    fill = child(
+        "import csv,os,resource,signal;os.environ['CARDIA_DB']=%r;"
+        "signal.signal(signal.SIGXFSZ,signal.SIG_IGN);"
+        "from agent import core,clinical;"
+        "cur=os.path.getsize(%r);"
+        "resource.setrlimit(resource.RLIMIT_FSIZE,(cur+4096,cur+4096));"
+        "s=[float(r[0]) for r in csv.reader(open('data/ecg_afib_real.csv')) if r];"
+        "errs=0\n"
+        "for i in range(4):\n"
+        "    try: clinical.ingest_with_safety(%r,s,300,source='fill%%d'%%i,lead_config='lead_i')\n"
+        "    except Exception: errs+=1\n"
+        "print('errors',errs)" % (db, db, pid), db)
+    assert fill.returncode == 0, fill.stderr
+    assert "errors 0" not in fill.stdout  # disk-full must surface
+    check = child(
+        "import os;os.environ['CARDIA_DB']=%r;"
+        "from agent import core,integrity;"
+        "c=core.db();"
+        "print(c.execute('SELECT COUNT(*) FROM recordings').fetchone()[0],"
+        "c.execute(\"SELECT COUNT(*) FROM tasks WHERE state='open'\").fetchone()[0],"
+        "integrity.verify()['verdict'])" % db, db)
+    assert check.returncode == 0, check.stderr
+    recs, open_tasks, verdict = check.stdout.strip().split()
+    # every stored recording is complete with its clinician task
+    assert int(recs) == int(open_tasks) >= 1
+    assert verdict == "clean"

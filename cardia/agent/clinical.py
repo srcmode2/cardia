@@ -4,6 +4,7 @@ Missing = unknown, never normal. No autonomous diagnosis/treatment."""
 import hashlib, json, time
 from . import core
 from .protocol import DEFAULT_PROTOCOL
+from .reasoning import longitudinal_trend
 
 URGENT_SYMPTOMS = ("chest_pain", "syncope", "severe_breathlessness")
 SYMPTOMS = URGENT_SYMPTOMS + ("breathlessness", "palpitations", "dizziness", "fatigue")
@@ -660,6 +661,7 @@ def patient_timeline(patient_id, limit=1000):
     if total > limit:
         events = events[-limit:]  # most recent; truncation never silent
     return {"patient_id": patient_id, "events": events,
+            "longitudinal_trend": longitudinal_trend(events),
             "events_total": total, "events_returned": len(events),
             "truncated": total > len(events),
             "rule": "ai_screening entries never overwrite clinician_decision entries"}

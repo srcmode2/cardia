@@ -45,7 +45,7 @@ def test_referral_dup_negative_and_flip_cancels():
     clinical.create_referral(r["recording_id"], "X")
     with pytest.raises(core.InputError):
         clinical.create_referral(r["recording_id"], "Y")
-    core.clinician_decision(r["recording_id"], "not_afib")
+    core.clinician_decision(r["recording_id"], "not_afib", note="documented correction after review")
     c = core.db()
     assert c.execute("SELECT state FROM referrals WHERE recording_id=?",
                      (r["recording_id"],)).fetchone()[0] == "cancelled"
@@ -118,7 +118,7 @@ def test_fs_outside_envelope_unreadable_no_score():
 def test_governed_reopen_corrects_mistaken_flip():
     pid = _patient()
     r = clinical.ingest_with_safety(pid, AFIB, 300)
-    core.clinician_decision(r["recording_id"], "not_afib")  # mistaken
+    core.clinician_decision(r["recording_id"], "not_afib", note="documented correction after review")  # mistaken
     with pytest.raises(core.InputError):
         core.clinician_decision(r["recording_id"], "afib_confirmed")  # terminal
     with pytest.raises(core.InputError):
@@ -292,7 +292,7 @@ def test_release_decision_reopen_tasks_keep_tenant():
     assert not [t for t in core.queue(tenant_id="default")
                 if t["recording_id"] == r["recording_id"]]
     core.clinician_decision(r["recording_id"], "afib_confirmed")
-    core.clinician_decision(r["recording_id"], "not_afib")
+    core.clinician_decision(r["recording_id"], "not_afib", note="documented correction after review")
     core.reopen_decision(r["recording_id"], "re-read: flip was an error", actor="dr")
     c = core.db()
     assert {x[0] for x in c.execute(
@@ -300,7 +300,7 @@ def test_release_decision_reopen_tasks_keep_tenant():
 
 def test_reopen_requires_previous_decision_and_consent_status_validated():
     pid = _patient()
-    r = clinical.ingest_with_safety(pid, NORM, 300)
+    r = clinical.ingest_with_safety(pid, NORM, 300, lead_config="lead_i")
     assert r["state"] == "closed_routine"
     with pytest.raises(core.InputError):
         core.reopen_decision(r["recording_id"], "clinician wants a second look")
@@ -624,7 +624,7 @@ def test_decision_flip_cancels_booked_referral():
     clinical.referral_transition(ref["referral_id"], "sent", "dr")
     clinical.referral_transition(ref["referral_id"], "acknowledged", "dr")
     clinical.referral_transition(ref["referral_id"], "appointment_booked", "dr")
-    core.clinician_decision(r["recording_id"], "not_afib", actor="dr")
+    core.clinician_decision(r["recording_id"], "not_afib", actor="dr", note="documented correction after review")
     st = core.db().execute("SELECT state FROM referrals WHERE id=?",
                            (ref["referral_id"],)).fetchone()[0]
     assert st == "cancelled"
@@ -730,7 +730,7 @@ def test_sweep_tenant_scoped_and_consent_no_downgrade_and_task_actor():
     # task completion audit carries the clinician actor, not generic agent
     pid2 = _patient()
     r = clinical.ingest_with_safety(pid2, AFIB, 300)
-    core.clinician_decision(r["recording_id"], "not_afib", actor="dr-x")
+    core.clinician_decision(r["recording_id"], "not_afib", actor="dr-x", note="documented correction after review")
     t = c.execute("SELECT id FROM tasks WHERE patient_id=? AND state='open' LIMIT 1",
                   (pid2,)).fetchone()
     if t:
@@ -868,7 +868,7 @@ def test_boundaries_double_release_reopen_delete_aftermath():
     with pytest.raises(core.InputError):
         core.release_governance_hold(r["recording_id"])
     pid = _patient(); r = clinical.ingest_with_safety(pid, AFIB, 300)
-    core.clinician_decision(r["recording_id"], "not_afib")
+    core.clinician_decision(r["recording_id"], "not_afib", note="documented correction after review")
     core.reopen_decision(r["recording_id"], "reason here", "dr")
     with pytest.raises(core.InputError):
         core.reopen_decision(r["recording_id"], "reason here", "dr")
@@ -1339,7 +1339,7 @@ def test_sweep_now_and_actor_and_risk_weight_fail_safe():
         with pytest.raises(core.InputError):
             clinical.acknowledge_task(tid, bad_actor)
         with pytest.raises(core.InputError):
-            core.clinician_decision(r["recording_id"], "not_afib", actor=bad_actor)
+            core.clinician_decision(r["recording_id"], "not_afib", actor=bad_actor, note="documented correction after review")
         with pytest.raises(core.InputError):
             core.complete_task(tid, actor=bad_actor)
         with pytest.raises(core.InputError):
@@ -1354,7 +1354,7 @@ def test_sweep_now_and_actor_and_risk_weight_fail_safe():
     row = [t for t in core.queue() if t["id"] == tid][0]
     assert row["rhythm_flags"] == [] and row["ectopy_pattern_observed"] is False
     # reopen: newline reason/actor rejected, clean path still works
-    core.clinician_decision(r["recording_id"], "not_afib", actor="dr")
+    core.clinician_decision(r["recording_id"], "not_afib", actor="dr", note="documented correction after review")
     with pytest.raises(core.InputError):
         core.reopen_decision(r["recording_id"], "reason text\nFORGED", actor="dr")
     with pytest.raises(core.InputError):
@@ -1743,7 +1743,7 @@ def test_decision_flip_to_inconclusive_cancels_referral_pathway():
     rid = r["recording_id"]
     core.clinician_decision(rid, "afib_confirmed", actor="dr1")
     ref = clinical.create_referral(rid, "Cardiology")
-    core.clinician_decision(rid, "inconclusive", actor="dr1")
+    core.clinician_decision(rid, "inconclusive", actor="dr1", note="documented correction after review")
     c = core.db()
     open_kinds = {t["kind"] for t in core.queue(limit=50)
                   if t["recording_id"] == rid}
@@ -1781,7 +1781,7 @@ def test_no_duplicate_active_referral_beyond_pending_sent():
         with pytest.raises(core.InputError):
             clinical.create_referral(rid, "Other Cardiology")
     # withdrawn confirmation cancels even a missed-appointment pathway
-    core.clinician_decision(rid, "inconclusive", actor="dr1")
+    core.clinician_decision(rid, "inconclusive", actor="dr1", note="documented correction after review")
     c = core.db()
     assert c.execute("SELECT state FROM referrals WHERE id=?",
                      (ref["referral_id"],)).fetchone()[0] == "cancelled"
@@ -2112,7 +2112,7 @@ def test_corrupt_task_state_or_kind_not_invisible_or_closable():
                    for i in integrity.verify()["issues"])
     with pytest.raises(core.InputError):
         core.complete_task(tid, actor="dr")  # still needs a decision
-    core.clinician_decision(r["recording_id"], "not_afib", actor="dr")
+    core.clinician_decision(r["recording_id"], "not_afib", actor="dr", note="documented correction after review")
     assert core.complete_task(tid, actor="dr")["state"] == "done"
 
 def test_corrupt_notification_state_not_invisible_or_resurrectable():
@@ -2662,7 +2662,7 @@ def test_forged_referral_state_destination_due_not_clean_or_duplicable():
     assert integrity.verify()["verdict"] == "clean"
     clinical.referral_transition(ref["referral_id"], "sent", "dr1")
     assert integrity.verify()["verdict"] == "clean"
-    core.clinician_decision(rid, "inconclusive", actor="dr1")
+    core.clinician_decision(rid, "inconclusive", actor="dr1", note="documented correction after review")
     assert c.execute("SELECT state FROM referrals WHERE id=?",
                      (ref["referral_id"],)).fetchone()[0] == "cancelled"
     assert integrity.verify()["verdict"] == "clean"
@@ -2956,7 +2956,7 @@ def test_urgent_review_cannot_close_silently_after_inconclusive():
     r = clinical.ingest_with_safety(pid, AFIB, 300,
                                     symptoms={"syncope": True},
                                     lead_config="lead_i")
-    core.clinician_decision(r["recording_id"], "inconclusive", actor="dr-x")
+    core.clinician_decision(r["recording_id"], "inconclusive", actor="dr-x", note="documented correction after review")
     c = core.db()
     t = c.execute("SELECT id FROM tasks WHERE recording_id=? "
                   "AND kind='urgent_symptom_review' AND state='open'",
