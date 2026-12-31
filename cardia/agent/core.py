@@ -63,6 +63,10 @@ def db():
         acols = {r[1] for r in c.execute("PRAGMA table_info(audit)")}
         if {"environment", "model_version", "lead_config"} <= cols and "entry_hash" in acols:
             c.execute("PRAGMA journal_mode=WAL")
+            # Pin durability: WAL+NORMAL can lose the last committed
+            # transaction on power loss; a committed screening result
+            # or clinician decision must survive restart/power cut.
+            c.execute("PRAGMA synchronous=FULL")
             c.execute("PRAGMA foreign_keys=ON")
             return c
     except Exception:
@@ -94,6 +98,7 @@ def db():
       quality_score REAL, afib_score REAL, created REAL);
     """)
     c.execute("PRAGMA journal_mode=WAL")  # busy_timeout stays 30000
+    c.execute("PRAGMA synchronous=FULL")  # see fast path: durability pinned
     c.execute("PRAGMA foreign_keys=ON")
     # versioned migrations (task 14): additive columns, recorded once
     c.execute("CREATE TABLE IF NOT EXISTS schema_migrations(version INT PRIMARY KEY, applied REAL)")
@@ -1216,6 +1221,17 @@ def release_governance_hold(recording_id, actor="clinician"):
     res["safety_flags"] = safety
     res["reasoning"] = reason(dict(patient), res, rhy)
     res["waveform_sha256"] = wf["sha256"]
+    # Detail is overwritten with the scored result below; the
+    # symptoms/acquisition second copies written at ingest must
+    # survive release or the escalation/attribution proof is lost.
+    try:
+        _old_detail = json.loads(rec["detail"] or "{}")
+    except Exception:
+        _old_detail = {}
+    if isinstance(_old_detail, dict):
+        for _k in ("symptoms", "acquisition"):
+            if _k in _old_detail:
+                res[_k] = _old_detail[_k]
     c.execute("""UPDATE recordings SET quality_score=?, afib_score=?, band=?, hr=?,
                  detail=?, updated=? WHERE id=?""",
               (res["quality_score"], res.get("afib_score"), res["band"],
@@ -1283,7 +1299,7 @@ def queue(limit=100, offset=0, tenant_id=None):
     # beyond any real queue yet inside int64: semantics unchanged.
     limit = min(max(limit, 1), 500); offset = min(max(offset, 0), 10**12)
     c = db()
-    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash, ip.waveform_sha256 prov_wfsha, w.sha256 wf_sha, w.fs wf_fs, r.hr recording_hr, r.created recording_created, r.symptoms recording_symptoms, (SELECT MIN(ts) FROM audit WHERE entity=r.id) audit_ts, (SELECT detail FROM audit WHERE entity=t.id AND action='task_created' ORDER BY rowid LIMIT 1) task_created_detail, (SELECT GROUP_CONCAT(detail,'|') FROM audit WHERE entity=t.id AND action='escalated_overdue') task_escalations
+    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash, ip.waveform_sha256 prov_wfsha, w.sha256 wf_sha, w.fs wf_fs, r.hr recording_hr, r.created recording_created, r.symptoms recording_symptoms, r.device recording_device, r.site recording_site, r.worker recording_worker, (SELECT MIN(ts) FROM audit WHERE entity=r.id) audit_ts, (SELECT detail FROM audit WHERE entity=t.id AND action='task_created' ORDER BY rowid LIMIT 1) task_created_detail, (SELECT GROUP_CONCAT(detail,'|') FROM audit WHERE entity=t.id AND action='escalated_overdue') task_escalations
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
         LEFT JOIN inference_provenance ip ON ip.recording_id=r.id
@@ -1400,7 +1416,10 @@ def queue(limit=100, offset=0, tenant_id=None):
                           _d.get("heart_rate_bpm"))
             or created_corrupt(r.pop("recording_created", None),
                                r.pop("audit_ts", None))
-            or symptoms_corrupt(r.pop("recording_symptoms", None), _d))
+            or symptoms_corrupt(r.pop("recording_symptoms", None), _d)
+            or acquisition_corrupt(r.pop("recording_device", None),
+                                   r.pop("recording_site", None),
+                                   r.pop("recording_worker", None), _d))
         flags = []
         try:
             flags = (json.loads(detail or "{}").get("reasoning") or {}).get("rhythm_flags") or []
@@ -1601,6 +1620,30 @@ def symptoms_corrupt(column_value, detail):
         return True
     return col is not None and det is not None and col != det
 
+def acquisition_corrupt(device, site, worker, detail):
+    """Device/site/worker columns vs detail acquisition copy.
+
+    Acquisition attribution was stored only in the columns:
+    forging device/site/worker A->B verified 'clean', facility
+    metrics silently moved the recording to the forged site
+    (hiding a failing device/site/worker unreadable rate), the
+    queue was unflagged, and a clinician decision was accepted
+    (verified live 2026-12-31). Clinical ingest now writes both
+    copies; they must agree and be well-formed. An absent detail
+    copy (legacy/core-only ingest) is not a disagreement."""
+    acq = detail.get("acquisition") if isinstance(detail, dict) else None
+    if acq is None:
+        return False
+    if not isinstance(acq, dict) or set(acq) != {"device", "site", "worker"}:
+        return True
+    for v in acq.values():
+        if v is not None and (not isinstance(v, str) or not v.strip()
+                              or len(v) > 128
+                              or any(ord(ch) < 32 for ch in v)):
+            return True
+    return (device, site, worker) != (acq["device"], acq["site"],
+                                      acq["worker"])
+
 def recording_provenance(c, rec):
     """Model/protocol/lead identity only if every copy agrees.
     Forging recordings.model_version/protocol_version/lead_config
@@ -1676,6 +1719,13 @@ def recording_provenance(c, rec):
                         else None, detail):
         raise InputError(
             "recording symptoms copies disagree or are corrupt; "
+            "integrity review required before any clinical pathway")
+    if acquisition_corrupt(
+            rec["device"] if "device" in rec.keys() else None,
+            rec["site"] if "site" in rec.keys() else None,
+            rec["worker"] if "worker" in rec.keys() else None, detail):
+        raise InputError(
+            "recording acquisition copies disagree or are corrupt; "
             "integrity review required before any clinical pathway")
     if hr_corrupt(rec["hr"], detail.get("heart_rate_bpm")):
         raise InputError(

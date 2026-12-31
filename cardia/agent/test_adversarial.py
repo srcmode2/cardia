@@ -2833,3 +2833,70 @@ def test_forged_patient_tenant_not_clean_scored_or_decidable():
     out = notify.dispatch_outbox(tenant_id="clinic-a")
     assert sent == ["+254700000002"]
     assert integrity.verify(tenant_id="clinic-a")["verdict"] == "clean"
+
+def test_forged_acquisition_attribution_not_clean_or_decidable():
+    """Device/site/worker lived only in the columns: forging them
+    A->B verified 'clean', facility metrics moved the recording
+    to the forged site (hiding a failing device/site/worker),
+    queue unflagged, clinician decision accepted (verified live
+    2026-12-31). Acquisition is now two copies (columns + detail)
+    enforced in the provenance gate, queue flag and verifier."""
+    import json as _json
+    from . import integrity
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300, device="device-A",
+                                    site="site-A", worker="worker-A")
+    assert r["band"] == "high"
+    assert integrity.verify()["verdict"] == "clean"
+    assert clinical.facility_metrics()["by_site"][0]["site"] == "site-A"
+    c = core.db()
+    c.execute("UPDATE recordings SET device='device-B', site='site-B',"
+              " worker='worker-B' WHERE id=?", (r["recording_id"],))
+    c.commit()
+    v = integrity.verify()
+    assert v["verdict"] != "clean"
+    assert any(i["check"] == "corrupt_provenance_identity"
+               for i in v["issues"])
+    q = core.queue()
+    assert q and q[0]["provenance_corrupt"]
+    with pytest.raises(core.InputError):
+        core.clinician_decision(r["recording_id"], "afib_confirmed",
+                                actor="dr1")
+    # forging the detail copy instead is equally corrupt
+    c.execute("UPDATE recordings SET device='device-A', site='site-A',"
+              " worker='worker-A' WHERE id=?", (r["recording_id"],))
+    detail = _json.loads(c.execute(
+        "SELECT detail FROM recordings WHERE id=?",
+        (r["recording_id"],)).fetchone()[0])
+    detail["acquisition"] = {"device": "device-B", "site": "site-B",
+                             "worker": "worker-B"}
+    c.execute("UPDATE recordings SET detail=? WHERE id=?",
+              (_json.dumps(detail), r["recording_id"])); c.commit()
+    assert integrity.verify()["verdict"] != "clean"
+    with pytest.raises(core.InputError):
+        core.clinician_decision(r["recording_id"], "afib_confirmed",
+                                actor="dr1")
+    # restored copies verify clean; genuine pathway works
+    detail["acquisition"] = {"device": "device-A", "site": "site-A",
+                             "worker": "worker-A"}
+    c.execute("UPDATE recordings SET detail=? WHERE id=?",
+              (_json.dumps(detail), r["recording_id"])); c.commit()
+    assert integrity.verify()["verdict"] == "clean"
+    assert not core.queue()[0]["provenance_corrupt"]
+    core.clinician_decision(r["recording_id"], "afib_confirmed",
+                            actor="dr1")
+    # governance release preserves symptoms/acquisition detail copies
+    pid2 = core.add_patient("Held Acq", 70)  # consent unknown -> held
+    h = clinical.ingest_with_safety(pid2, AFIB, 300, device="device-A",
+                                    site="site-A", worker="worker-A",
+                                    symptoms={"palpitations": True})
+    assert h["band"] == "held"
+    clinical.set_consent(pid2, "granted", "v1", "nurse1")
+    rel = core.release_governance_hold(h["recording_id"], actor="dr1")
+    assert rel["band"] == "high"
+    detail = _json.loads(c.execute(
+        "SELECT detail FROM recordings WHERE id=?",
+        (h["recording_id"],)).fetchone()[0])
+    assert detail["acquisition"]["site"] == "site-A"
+    assert detail["symptoms"] == {"palpitations": True}
+    assert integrity.verify()["verdict"] == "clean"

@@ -41,6 +41,62 @@ def eligibility(patient):
     return {"eligible": True, "reason": "adult, no known AFib/pacemaker recorded",
             "unknowns": [k for k, v in (("known_afib", known), ("pacemaker", pace)) if v is None]}
 
+def _ensure_clinical_extras(c, rid, patient_id, patient, res, symptoms,
+                            tenant_id, environment, now):
+    """Clinical-layer tasks (urgent/audit/repeat), idempotent by kind.
+
+    core.ingest commits recording+pathway tasks first; this layer
+    commits second. A crash/restart between the two transactions
+    previously lost urgent-symptom, low-band-audit and repeat tasks
+    permanently (retry replay restored only urgent, verified live
+    2026-12-31: high-risk low band, repeat protocol gone). Both the
+    first pass and idempotent replay now ensure each extra exists
+    exactly once -- any state counts, so a completed urgent task is
+    never resurrected by a duplicate upload."""
+    out = {}
+    if environment != "clinical":
+        return out
+    def _exists(kind):
+        return c.execute("SELECT 1 FROM tasks WHERE recording_id=? AND kind=?",
+                         (rid, kind)).fetchone() is not None
+    urgent = [s for s in URGENT_SYMPTOMS if symptoms.get(s)]
+    hr = res.get("heart_rate_bpm") or 0
+    # Task 02: candidate thresholds, configurable, clinical approval required
+    if hr and (hr > DEFAULT_PROTOCOL["urgent_hr_bpm"][1]
+               or hr < DEFAULT_PROTOCOL["urgent_hr_bpm"][0]):
+        urgent.append(f"heart_rate_{hr:.0f}bpm_candidate_threshold")
+    if urgent:
+        out["urgent_escalation"] = urgent
+        if not _exists("urgent_symptom_review"):
+            core._task(c, rid, patient_id, "urgent_symptom_review", 10.0,
+                       now + DEFAULT_PROTOCOL["review_sla_hours"]["urgent"]*3600,
+                       "Same-day clinician review: " + ", ".join(urgent) +
+                       " (independent of screening score; facility escalation protocol applies)")
+            c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='urgent_symptom_review'",
+                      (tenant_id, rid))
+            if res.get("band") != "held":  # governance hold never overwritten
+                c.execute("UPDATE recordings SET state='awaiting_clinician' WHERE id=?", (rid,))
+                out["state"] = "awaiting_clinician"
+    # Task 03: reproducible 1-in-20 low-band audit sampling
+    if res.get("band") == "low" and int(hashlib.sha256(rid.encode()).hexdigest(), 16) % DEFAULT_PROTOCOL["low_band_audit_every"] == 0:
+        out["audit_sampled"] = True
+        if not _exists("low_band_audit"):
+            core._task(c, rid, patient_id, "low_band_audit", 1.0,
+                       now + DEFAULT_PROTOCOL["low_band_audit_due_days"]*86400,
+                       "Low-band audit sample (1-in-20): clinician review for false-negative measurement")
+            c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='low_band_audit'",
+                      (tenant_id, rid))
+    # Task 04: high-risk low result repeat protocol
+    if res.get("band") == "low" and core.risk_weight(patient) >= 2.0 and not urgent:
+        out["repeat_protocol"] = list(DEFAULT_PROTOCOL["repeat_days_borderline"])
+        if not _exists("repeat_recording"):
+            for d in DEFAULT_PROTOCOL["repeat_days_borderline"]:
+                core._task(c, rid, patient_id, "repeat_recording", 2.0,
+                           now + d*86400, f"High stroke-risk, low result: repeat ECG day +{d}")
+            c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='repeat_recording'",
+                      (tenant_id, rid))
+    return out
+
 def ingest_with_safety(patient_id, samples, fs=300, source="upload",
                        idempotency_key=None, symptoms=None, tenant_id="default",
                        device=None, site=None, worker=None, environment="clinical", lead_config=None):
@@ -93,18 +149,14 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
                 c.execute("UPDATE recordings SET symptoms=? WHERE id=?",
                           (json.dumps(_merged), res["recording_id"]))
             c.commit()
-        urgent = [s for s in URGENT_SYMPTOMS if symptoms.get(s)]
-        if urgent and environment == "clinical":
-            rid = res["recording_id"]
-            exists = c.execute("SELECT 1 FROM tasks WHERE recording_id=? AND kind='urgent_symptom_review' AND state='open'", (rid,)).fetchone()
-            if not exists:
-                core._task(c, rid, patient_id, "urgent_symptom_review", 10.0, time.time() + 4*3600,
-                           "Same-day clinician review: " + ", ".join(urgent) + " (reported on replay)")
-                c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='urgent_symptom_review'", (tenant_id, rid))
-                if res.get("band") != "held":  # hold state is never overwritten
-                    c.execute("UPDATE recordings SET state='awaiting_clinician' WHERE id=?", (rid,))
-                    res["state"] = "awaiting_clinician"
-                c.commit(); res["urgent_escalation"] = urgent
+        # Crash between core commit and clinical commit: replay is
+        # the recovery path, so ensure ALL clinical extras, not
+        # only urgent (repeat/audit were lost, verified live).
+        extras = _ensure_clinical_extras(
+            c, res["recording_id"], patient_id, patient, res, symptoms,
+            tenant_id, environment, time.time())
+        if extras:
+            c.commit(); res.update(extras)
         return res
     rid, now = res["recording_id"], time.time()
     # Symptoms are two copies (column + detail): urgent symptoms
@@ -119,38 +171,18 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
     except Exception:
         _detail = {}
     _detail["symptoms"] = symptoms
+    # Acquisition attribution is two copies (columns + detail):
+    # forging device/site/worker alone verified 'clean' and moved
+    # the recording in facility metrics (verified live 2026-12-31).
+    _detail["acquisition"] = {"device": device, "site": site,
+                              "worker": worker}
     c.execute("UPDATE recordings SET tenant_id=?, symptoms=?, device=?, site=?, worker=?, detail=? WHERE id=?",
               (tenant_id, json.dumps(symptoms), device, site, worker,
                json.dumps(_detail), rid))
     c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=?", (tenant_id, rid))
-    urgent = [s for s in URGENT_SYMPTOMS if symptoms.get(s)]
-    hr = res.get("heart_rate_bpm") or 0
-    # Task 02: candidate thresholds, configurable, clinical approval required
-    if hr and (hr > DEFAULT_PROTOCOL["urgent_hr_bpm"][1] or hr < DEFAULT_PROTOCOL["urgent_hr_bpm"][0]):
-        urgent.append(f"heart_rate_{hr:.0f}bpm_candidate_threshold")
-    if urgent and environment == "clinical":
-        core._task(c, rid, patient_id, "urgent_symptom_review", 10.0, now + DEFAULT_PROTOCOL["review_sla_hours"]["urgent"]*3600,
-                   "Same-day clinician review: " + ", ".join(urgent) +
-                   " (independent of screening score; facility escalation protocol applies)")
-        c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='urgent_symptom_review'",
-                  (tenant_id, rid))
-        if res["band"] != "held":  # governance hold state is not overwritten
-            c.execute("UPDATE recordings SET state='awaiting_clinician' WHERE id=?", (rid,))
-            res["state"] = "awaiting_clinician"
-        res["urgent_escalation"] = urgent
-    # Task 03: reproducible 1-in-20 low-band audit sampling
-    if environment == "clinical" and res["band"] == "low" and int(hashlib.sha256(rid.encode()).hexdigest(), 16) % DEFAULT_PROTOCOL["low_band_audit_every"] == 0:
-        core._task(c, rid, patient_id, "low_band_audit", 1.0, now + DEFAULT_PROTOCOL["low_band_audit_due_days"]*86400,
-                   "Low-band audit sample (1-in-20): clinician review for false-negative measurement")
-        c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=? AND kind='low_band_audit'",
-                  (tenant_id, rid))
-        res["audit_sampled"] = True
-    # Task 04: high-risk low result repeat protocol
-    if environment == "clinical" and res["band"] == "low" and core.risk_weight(patient) >= 2.0 and not urgent:
-        for d in DEFAULT_PROTOCOL["repeat_days_borderline"]:
-            core._task(c, rid, patient_id, "repeat_recording", 2.0, now + d*86400,
-                       f"High stroke-risk, low result: repeat ECG day +{d}")
-        res["repeat_protocol"] = list(DEFAULT_PROTOCOL["repeat_days_borderline"])
+    res.update(_ensure_clinical_extras(
+        c, rid, patient_id, patient, res, symptoms, tenant_id,
+        environment, now))
     c.commit()
     return res
 

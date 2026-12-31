@@ -2617,3 +2617,87 @@ remains app-level labels in one database (Postgres RLS not
 executed).
 Suite 265 passed. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+Reliability-under-failure lane (Glen priority 2026-12-31 06:16 Dubai):
+restarts, duplicate uploads, interrupted processing, task recovery.
+New agent/test_reliability.py (7 tests, real A00001/A00004 traces,
+true subprocess kill -9 across a process boundary):
+- Kill -9 mid-transaction (partial recording+task inserted, uncommitted):
+  WAL recovery rolls back whole, integrity_check ok, no partial rows,
+  DB usable after, integrity clean.
+- Crash after ingest commit before job marked done (job left running,
+  stale): recovery re-runs via idempotent replay, job done, exactly
+  1 recording, task count unchanged, integrity clean.
+- Concurrent duplicate uploads: 8 threads same idempotency key ->
+  1 recording, 1 clinician_confirm, 0 errors, audit chain breaks 0.
+- Duplicate different keys (content identity) and offline re-upload
+  under regenerated local_id: duplicate_suppressed, 2 recordings for
+  2 distinct traces, sync confirmed=2.
+- Task recovery across restart: urgent task + acknowledgement owner
+  survive a fresh process; re-sweep after restart neither duplicates
+  tasks nor loses escalation state; integrity clean.
+- Durability pinned: journal_mode=wal, synchronous=FULL asserted
+  (WAL+NORMAL can lose last committed txn on power loss).
+Real gap found and fixed: clinical ingest commits in two transactions
+(core recording+pathway, then clinical urgent/audit/repeat tasks).
+Crash between them lost repeat-recording protocol and low-band audit
+permanently -- retry replay restored only urgent (verified live:
+high-risk age-80 low band, repeat tasks gone). _ensure_clinical_extras
+now ensures urgent/audit/repeat idempotently by kind on both first
+pass and replay; any state counts, so completed urgent tasks are
+never resurrected by duplicate uploads. Repeat remains suppressed
+when urgent symptoms present (same-day review supersedes).
+Honest limits: kill -9 proves process-crash recovery, not power loss
+(no power-cut test possible here; rests on WAL+FULL); single-node
+SQLite, no multi-node failover; notification delivery at-least-once
+with no provider idempotency key; no DLQ alerting/replay tooling;
+direct upload without idempotency key and without retry after a
+crash in the clinical-commit window still relies on the client/job
+retry to trigger replay recovery. Locked thresholds untouched.
+
+External Chapman offset27 (thirtieth disjoint systematic sample,
+verified disjoint before scoring, hash mismatches 0): AFIB n=7
+(6 high/1 borderline/0 unreadable/0 low, coverage 100% this
+sample); SR-only 44 low/0 high; flutter 73.2% of scored high;
+OTHER_noSR 6.3% high. Combined n=9,017 unique, 0 overlap:
+AFIB n=338, 264 high/21 borderline/9 low/44 unreadable,
+coverage 87.0% Wilson [0.830,0.902] remains the clear weakness
+(quality gate rejects ~1 in 8 AFIB in this 10s/500Hz domain),
+scored sensitivity high 264/294 [0.858,0.928],
+high-or-borderline 285/294 [0.943,0.984], missed-low 9.
+SR-only specificity 1147/1148 [0.995,1.000], AUC 0.9987.
+Flutter 75.8% of scored high; OTHER_noSR 5.0% high. Subgroups
+AFIB scored >=65 195/217, <65 69/77, female 112/123,
+male 152/171; SR-only high 1 (<65 male) - still too small for
+fairness claims. Caveats unchanged: 10s below >=30s preferred,
+label errata, systematic sample not full database. Thresholds
+NOT changed to chase coverage or missed lows. Not clinical
+validation.
+
+Adversarial: acquisition attribution (device/site/worker) lived
+only in the recordings columns: forging device-A/site-A/
+worker-A -> device-B/site-B/worker-B verified 'clean', facility
+metrics silently moved the recording to the forged site (a
+failing device/site/worker unreadable rate can be hidden by
+relabelling its recordings), queue unflagged, and a clinician
+decision was accepted (verified live on a real AFib trace).
+Acquisition is now two copies from clinical ingest (columns +
+detail JSON), enforced via core.acquisition_corrupt in the
+recording_provenance gate (decision/reopen/referral/task paths
+refuse), queue provenance_corrupt flag, and integrity
+corrupt_provenance_identity. Governance-hold release now
+preserves the symptoms/acquisition detail copies it previously
+overwrote with the scored result. Regression test
+test_forged_acquisition_attribution_not_clean_or_decidable.
+Research: device traceability practice (FDA UDI / ISO 13485
+clause 7.5.9 traceability, 21 CFR Part 11 audit trails) - the
+record must show which device, where, and who performed the
+operation, captured as it happens and retrievable; attribution
+that can be quietly rewritten defeats device/site quality
+surveillance. Honest limit: copy agreement cannot prove the
+named device/worker truly acquired the trace; device
+attestation (signed UDI capture at point of care) and a named
+audited attribution-correction workflow remain pilot gates.
+Suite 273 passed (parallel lanes included). Locked thresholds
+untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
