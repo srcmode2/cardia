@@ -205,6 +205,34 @@ def main():
         return res
     out["transfer"] = {"train_chapman_test_ptbxl": transfer("chapman", "ptbxl"),
                        "train_ptbxl_test_chapman": transfer("ptbxl", "chapman")}
+    # PRE-REGISTERED (written before this run): escalation-only check on transfer data.
+    # Only recordings the locked model rates low (score < 0.05) can be escalated.
+    # Escalation threshold = 99.5th percentile of other-rhythm low-band scores in the
+    # training source's validation split. PASS: on each test set, AF and flutter caught
+    # (locked flagged + escalations) must exceed locked flagged alone, and false alarms
+    # may rise by at most 0.5 points. All results are reported, pass or fail.
+    def transfer_escalation(train_ds, test_ds):
+        tr = (ds == train_ds) & (sp == "train")
+        m2 = HistGradientBoostingClassifier(max_iter=400, learning_rate=.04, max_leaf_nodes=31,
+                                            l2_regularization=1.0, early_stopping=False, random_state=7)
+        m2.fit(X[tr], y[tr] > 0)
+        c2 = m2.predict_proba(X)[:, 1]
+        low_val = (ds == train_ds) & (sp == "val") & ok & (s < 0.05) & (y == 0)
+        t_esc = float(np.quantile(c2[low_val], 0.995))
+        T = (ds == test_ds) & ok
+        flagged = s >= 0.05
+        esc = (s < 0.05) & (c2 >= t_esc)
+        res = {"threshold": t_esc, "escalations": {"afib": rate(T & (y == 1) & esc, esc),
+               "flutter": rate(T & (y == 2) & esc, esc)}}
+        for name, hit in (("locked_flagged", flagged), ("locked_plus_escalation", flagged | esc)):
+            res[name] = {"afib": rate(T & (y == 1), hit), "flutter": rate(T & (y == 2), hit),
+                         "false_alarm": rate(T & (y == 0), hit)}
+        A, B = res["locked_flagged"], res["locked_plus_escalation"]
+        res["pass"] = bool(B["afib"][1] and B["afib"][2] > A["afib"][2] and B["flutter"][2] > A["flutter"][2]
+                           and B["false_alarm"][2] - A["false_alarm"][2] <= 0.5)
+        return res
+    out["transfer_escalation"] = {"train_chapman_test_ptbxl": transfer_escalation("chapman", "ptbxl"),
+                                  "train_ptbxl_test_chapman": transfer_escalation("ptbxl", "chapman")}
     rep = os.path.join(BASE, "reports")
     trees = [[[int(n["is_leaf"]), float(n["value"]), int(n["feature_idx"]), float(n["num_threshold"]),
                int(n["missing_go_to_left"]), int(n["left"]), int(n["right"])] for n in it[0].nodes] for it in m._predictors]
