@@ -2738,3 +2738,31 @@ docker build+smoke jobs; gate/import steps executed locally. Docker
 image NOT built: no docker/podman/buildah binary in environment;
 local equivalent (production uvicorn CMD, /health 200) executed.
 App still SQLite; Postgres port remains. Locked thresholds untouched.
+
+## Chapman offset 29 + restore content-integrity fix (2026-12-31)
+Offset 29 verified disjoint before combining (299 rows, 0 overlap vs
+combined n=9,316; model/thresholds/hash-mismatches agree). Combined
+n=9,615 unique, 0 overlap: AFIB n=362, 281 high / 23 borderline /
+9 low / 49 unreadable; coverage 86.5% Wilson [0.826,0.896] remains
+the weakness (quality gate rejects ~1 in 7-8 AFIB in this 10 s/500 Hz
+domain). Scored sensitivity high 281/313 [0.859,0.927],
+high-or-borderline 304/313 [0.946,0.985]; intention-to-diagnose
+high 281/362 = 77.6%. SR-only specificity 1228/1229, AUC 0.9986.
+Flutter 75.2% of scored high; OTHER_noSR 5.0% high. Subgroups too
+small for fairness claims. Caveats: 10 s below >=30 s preferred,
+label errata, systematic sample, record-level not patient-level.
+Thresholds not changed to chase coverage or missed lows.
+Reliability fix: backup.verify_restore checked schema+orphans only,
+so a backup copy with an edited audit detail or waveform bytes
+verified restorable=True. It now recomputes the audit hash chain
+(linkage + entry hashes) and waveform SHA-256 on the copy, reports
+audit_chain_breaks/audit_unchained/waveform_hash_mismatches, and
+blocks restore on any break, unchained row (incl. entry_hash nulled
+to evade the chain), or mismatch. Regression test
+test_verify_restore_rejects_tampered_backup_content (genuine real-
+trace backup restorable; tampered audit, nulled hash, and forged
+waveform copies all rejected). Honest limit: chain/hash agreement
+cannot prove the original backup was taken from an untampered live
+DB, and deletion replay after restore remains a pilot gate.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+Not clinical validation, not pilot-ready.

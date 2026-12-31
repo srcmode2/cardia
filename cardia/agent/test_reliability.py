@@ -216,3 +216,45 @@ def test_verify_restore_rejects_schema_incompatible_backup(tmp_path):
     c.execute("DELETE FROM patients"); c.commit(); c.close()
     v = backup.verify_restore(real["path"])
     assert v["restorable"] is False and v["orphans"]
+
+def test_verify_restore_rejects_tampered_backup_content(tmp_path):
+    """Schema+orphans are not content integrity: editing an audit
+    detail or waveform bytes inside a backup copy verified
+    restorable=True before this fix. Restore verification must
+    recompute the audit hash chain and waveform hashes."""
+    import shutil, sqlite3, zlib
+    from agent import backup
+    pid = patient()
+    clinical.ingest_with_safety(pid, AFIB, 300, idempotency_key="bk2")
+    real = backup.backup(str(tmp_path / "real2.db"))
+    v = backup.verify_restore(real["path"])
+    assert v["restorable"] is True
+    assert v["audit_chain_breaks"] == 0 and v["audit_unchained"] == 0
+    assert v["waveform_hash_mismatches"] == 0
+    # Tampered audit detail in the copy: chain break, not restorable.
+    tampered = str(tmp_path / "tampered-audit.db")
+    shutil.copy(real["path"], tampered)
+    c = sqlite3.connect(tampered)
+    c.execute("UPDATE audit SET detail='forged' WHERE id="
+              "(SELECT MIN(id) FROM audit WHERE entry_hash IS NOT NULL)")
+    c.commit(); c.close()
+    v = backup.verify_restore(tampered)
+    assert v["restorable"] is False and v["audit_chain_breaks"] >= 1
+    # Nulling entry_hash to evade the chain: unchained, not restorable.
+    nulled = str(tmp_path / "nulled-audit.db")
+    shutil.copy(real["path"], nulled)
+    c = sqlite3.connect(nulled)
+    c.execute("UPDATE audit SET entry_hash=NULL WHERE id="
+              "(SELECT MAX(id) FROM audit)")
+    c.commit(); c.close()
+    v = backup.verify_restore(nulled)
+    assert v["restorable"] is False and v["audit_unchained"] >= 1
+    # Tampered waveform bytes: hash mismatch, not restorable.
+    wav = str(tmp_path / "tampered-waveform.db")
+    shutil.copy(real["path"], wav)
+    c = sqlite3.connect(wav)
+    c.execute("UPDATE waveforms SET compressed=?",
+              (zlib.compress(b"forged-samples"),))
+    c.commit(); c.close()
+    v = backup.verify_restore(wav)
+    assert v["restorable"] is False and v["waveform_hash_mismatches"] >= 1

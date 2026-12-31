@@ -1,6 +1,6 @@
 """Backup/restore drill: sqlite online backup + integrity check on copy.
 Restore is verified on a copy, never over the live DB."""
-import hashlib, os, sqlite3
+import hashlib, os, sqlite3, zlib
 from . import core
 
 def backup(dest):
@@ -45,7 +45,7 @@ _REQUIRED = {
                    "protocol_version", "lead_config"},
     "tasks": {"id", "recording_id", "patient_id", "kind", "state",
               "tenant_id", "acknowledged_by"},
-    "audit": {"id", "ts", "actor", "action", "entity", "tenant_id",
+    "audit": {"id", "ts", "actor", "action", "entity", "detail", "tenant_id",
               "prev_hash", "entry_hash"},
     "outcomes": {"recording_id", "clinician_label"},
     "outcome_history": {"recording_id", "clinician_label"},
@@ -72,6 +72,8 @@ def verify_restore(path):
         except sqlite3.DatabaseError:
             return {"integrity_check": "not_a_database", "counts": {},
                     "schema_ok": False, "missing": {}, "orphans": {},
+                    "audit_chain_breaks": None, "audit_unchained": None,
+                    "waveform_hash_mismatches": None,
                     "restorable": False}
         tables = {r[0] for r in c.execute(
             "SELECT name FROM sqlite_master WHERE type='table'")}
@@ -87,7 +89,40 @@ def verify_restore(path):
                 if cols - have:
                     missing[t] = sorted(cols - have)
         orphans = {}
+        chain_breaks = unchained = waveform_bad = None
         if not missing:
+            # Content integrity, not just schema: a backup whose audit
+            # detail or waveform bytes were edited after backup passed
+            # schema+orphan checks as restorable (2026-12-31 probe).
+            # Recompute the audit hash chain and waveform hashes on
+            # the copy; any break/mismatch/unchained row blocks restore.
+            c.row_factory = sqlite3.Row
+            chained = c.execute(
+                "SELECT * FROM audit WHERE entry_hash IS NOT NULL "
+                "ORDER BY id").fetchall()
+            unchained = c.execute(
+                "SELECT COUNT(*) FROM audit WHERE entry_hash IS NULL"
+            ).fetchone()[0]
+            chain_breaks, prev_hash = 0, "GENESIS"
+            for r in chained:
+                ts = core.finite_number(r["ts"])
+                if ts is None:
+                    chain_breaks += 1; prev_hash = r["entry_hash"]; continue
+                expect = hashlib.sha256(
+                    f"{r['prev_hash']}|{ts:.6f}|{r['actor']}|{r['action']}|"
+                    f"{r['entity']}|{r['detail']}|"
+                    f"{r['tenant_id'] or 'default'}".encode()).hexdigest()
+                if r["prev_hash"] != prev_hash or expect != r["entry_hash"]:
+                    chain_breaks += 1
+                prev_hash = r["entry_hash"]
+            waveform_bad = 0
+            for r in c.execute("SELECT sha256, compressed FROM waveforms"):
+                try:
+                    raw = zlib.decompress(r["compressed"])
+                except Exception:
+                    waveform_bad += 1; continue
+                if hashlib.sha256(raw).hexdigest() != r["sha256"]:
+                    waveform_bad += 1
             for t, col, ref in _ORPHANS:
                 n = c.execute(
                     f"SELECT COUNT(*) FROM {t} WHERE {col} IS NOT NULL "
@@ -98,7 +133,11 @@ def verify_restore(path):
         c.close()
     schema_ok = not missing
     restorable = ok == "ok" and schema_ok and not orphans \
+        and chain_breaks == 0 and unchained == 0 and waveform_bad == 0 \
         and all(v is not None for v in counts.values())
     return {"integrity_check": ok, "counts": counts,
             "schema_ok": schema_ok, "missing": missing,
-            "orphans": orphans, "restorable": restorable}
+            "orphans": orphans, "audit_chain_breaks": chain_breaks,
+            "audit_unchained": unchained,
+            "waveform_hash_mismatches": waveform_bad,
+            "restorable": restorable}
