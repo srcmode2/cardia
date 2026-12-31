@@ -1,5 +1,10 @@
 """External real-data test: Chapman-Shaoxing + Ningbo 12-lead ECG database
-(PhysioNet ecg-arrhythmia 1.0.0, 46,277 .hea records in SHA256SUMS, 10s, 500 Hz).
+(PhysioNet ecg-arrhythmia 1.0.0, 45,152 unique .hea records, 10s, 500 Hz).
+SHA256SUMS.txt lists 46,277 .hea lines with duplicate paths; the
+universe is deduplicated before sampling (found 2026-12-31 when
+pre-dedupe offset 150 overlapped offset 0 by one record). Earlier
+offsets 0/25/50/75/100/125 were drawn pre-dedupe; the combine
+script's uniqueness assertion is the authority on disjointness.
 
 NEW dataset for Cardia (not CinC2017 training, not AFDB, not MIT-BIH).
 Systematic sample: every 151st .hea in SHA256SUMS order (~307 records;
@@ -90,7 +95,7 @@ def main():
             hashes[parts[1]] = parts[0]
             if parts[1].endswith(".hea"):
                 heas.append(parts[1])
-    heas.sort()
+    heas = sorted(set(heas))  # duplicate SHA256SUMS lines are one record
     sample = heas[offset::step]
     print(f"universe {len(heas)} records, systematic sample {len(sample)} "
           f"(step {step}, offset {offset})")

@@ -1481,3 +1481,55 @@ surfaced, not auto-repaired; no operator repair tooling, external
 specialist system, or named-owner roster yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 1 (deduped) + corrupt recording band/score/state; suite 243
+Report anomaly found and fixed first: SHA256SUMS.txt lists 46,277
+.hea lines but only 45,152 unique paths (duplicate lines), so
+pre-dedupe systematic offsets were not guaranteed disjoint -
+offset 150 overlapped offset 0 by one record (JS44033) and the
+combine script correctly refused it. Sampler now deduplicates the
+universe before sampling; offset 150 discarded, offset 1 drawn
+from the deduped universe (n=300, hash mismatches 0;
+reports/external-chapman-offset1.json): AFIB n=5, 4 high /
+1 borderline / 0 unreadable / 0 low; SR-only 36 low / 1 borderline /
+1 unreadable / 0 high; flutter 75.5% of scored high; OTHER_noSR
+5.8% high. Earlier offsets 0/25/50/75/100/125 were drawn
+pre-dedupe; combined uniqueness is asserted, not assumed.
+Combined n=2139, 2139 unique, 0 overlap
+(reports/external-chapman-results-combined.json): AFIB n=78,
+60 high / 5 borderline / 1 low / 12 unreadable - coverage 84.6%
+Wilson [0.750,0.910] remains the clear weakness (quality gate
+rejects ~1 in 6 AFIB in this 10s/500Hz domain); scored sensitivity
+high 60/66 Wilson [0.816,0.958], high-or-borderline 65/66
+[0.919,0.997], missed-low 1. SR-only n=281: 266 low /
+4 borderline / 11 unreadable / 0 high, specificity 270/270
+Wilson [0.986,1.0], AUC AFIB vs SR-only scored 0.9998 (small-n
+AFIB, not certainty). Flutter n=372: 75.3% of scored high
+(clinically reviewable, false positive for an AFib label).
+OTHER_noSR n=1312: 5.0% high. Subgroups combined: AFIB scored
+>=65 46/51 high, <65 14/15, female 24/27, male 36/39; SR-only
+0 high in every subgroup - still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage. Not clinical validation.
+Adversarial probe corrupt recording rows verified live on a real
+AFib trace: band='low' with afib_score~0.79 (screening-positive
+filed as routine), band='weird', afib_score='x', afib_score=5.0,
+high+closed_routine, and state='weird_state' all verified
+'clean' in integrity.verify - band-based views (unresolved,
+undecided-high, stats) silently lose or misfile such rows. Fix:
+verifier flags corrupt_recording_band_score_state when band/state
+is unknown, scored band is not the locked-threshold function of
+the stored score, score/quality is non-finite or outside [0,1],
+unreadable/held carries a score, or high/borderline/unreadable/
+held sits in closed_routine. Regression test added. Suite 243.
+Research check: silent-failure practice in clinical AI - a
+well-formed but wrong output passes uptime monitoring; independent
+output-validation/plausibility layers outside the model's own
+logic are the detection route, which is what band-vs-score
+consistency checking is. Honest limit: corrupt recordings are
+surfaced, not auto-repaired or re-queued; no operator repair
+tooling or alerting yet, and detail-JSON band/score are not yet
+cross-checked against the columns.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

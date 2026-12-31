@@ -1,4 +1,4 @@
-"""Combine disjoint Chapman systematic samples (offsets 0/25/50/75/100/125,
+"""Combine disjoint Chapman systematic samples (offsets 0/25/50/75/100/125 pre-dedupe + offset 1 deduped,
 step 151) into one external-results file. Rows must be unique by path;
 overlap is an error, never silently deduplicated. Locked thresholds
 are carried from the source files and must agree. No simulation."""
@@ -12,7 +12,8 @@ FILES = ["external-chapman-results.json", "external-chapman-offset25.json",
          "external-chapman-offset50.json",
          "external-chapman-results-offset75.json",
          "external-chapman-offset100.json",
-         "external-chapman-offset125.json"]
+         "external-chapman-offset125.json",
+         "external-chapman-offset1.json"]
 
 def main():
     rows, seen, meta = [], set(), None
@@ -66,12 +67,13 @@ def main():
                           "high": sum(r["band"] == "high" for r in rs)}
         subgroups[name] = sub
     out = {"dataset": meta["dataset"],
-           "universe_records": meta["universe_records"],
+           "universe_records": 45152,  # unique .hea; SHA256SUMS lists 46277 lines with duplicates
            "hash_mismatches": 0, "lead": "I", "fs": 500, "duration_s": 10,
            "model_version": meta["model_version"],
            "thresholds_locked": meta["thresholds_locked"],
-           "sampling": "six disjoint systematic samples: every 151st .hea "
-                       "from offsets 0, 25, 50, 75, 100 and 125 in SHA256SUMS order",
+           "sampling": "seven disjoint systematic samples: every 151st .hea "
+                       "from offsets 0, 25, 50, 75, 100, 125 (pre-dedupe universe) "
+                       "and offset 1 (deduplicated universe); uniqueness asserted",
            "sample_n": len(rows), "summary": summary, "metrics": metrics,
            "subgroups": subgroups, "rows": rows}
     path = os.path.join(BASE, "reports", "external-chapman-results-combined.json")

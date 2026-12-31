@@ -7,8 +7,47 @@ from . import core
 def verify(tenant_id="default"):
     tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db(); issues = []
-    recs = c.execute("SELECT id,band,state,detail FROM recordings WHERE tenant_id=?",
+    recs = c.execute("SELECT id,band,state,detail,afib_score,quality_score "
+                     "FROM recordings WHERE tenant_id=?",
                      (tenant_id,)).fetchall()
+    # Corrupt band/score/state previously verified 'clean': band='low'
+    # with afib_score=0.99 is a screening-positive filed as routine,
+    # band='weird'/score='x'/score=5.0 vanish from every band-based
+    # view, and high+closed_routine leaves unresolved tracking.
+    # Band must be the locked-threshold function of the stored score;
+    # surface inconsistency, never repair silently.
+    _thr = core.DEFAULT_PROTOCOL["thresholds_locked"]
+    _bands = ("low", "borderline", "high", "unreadable", "held")
+    _states = ("awaiting_clinician", "awaiting_rerecord", "closed_routine",
+               "closed_not_afib", "in_care", "referral_pending",
+               "on_hold_governance")
+    def _corrupt_recording(r):
+        if r["band"] not in _bands or r["state"] not in _states:
+            return True
+        if r["band"] in ("unreadable", "held"):
+            if r["state"] == "closed_routine":
+                return True
+            return r["afib_score"] is not None
+        s = core.finite_number(r["afib_score"])
+        if s is None or not 0.0 <= s <= 1.0:
+            return True
+        expect = ("high" if s >= _thr["high"] else
+                  "borderline" if s >= _thr["borderline"] else "low")
+        if r["band"] != expect:
+            return True
+        if r["band"] in ("high", "borderline") \
+                and r["state"] == "closed_routine":
+            return True
+        q = r["quality_score"]
+        return q is not None and (core.finite_number(q) is None
+                                  or not 0.0 <= q <= 1.0)
+    corrupt_recs = sum(1 for r in recs if _corrupt_recording(r))
+    if corrupt_recs:
+        issues.append({"check": "corrupt_recording_band_score_state",
+                       "count": corrupt_recs,
+                       "severity": "critical: stored band is not the locked-"
+                                   "threshold function of the stored score, "
+                                   "or state hides an open finding"})
     prov = {r["recording_id"] for r in c.execute(
         "SELECT recording_id FROM inference_provenance")}
     def _no_inference(r):

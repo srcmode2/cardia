@@ -343,3 +343,22 @@ def test_backup_symlink_to_live_db_refused(tmp_path):
         backup.backup(link)
     with pytest.raises(core.InputError):
         backup.verify_restore(str(tmp_path / "missing.db"))
+
+def test_corrupt_recording_band_score_state_not_verified_clean(pid):
+    from . import integrity
+    r = clinical.ingest_with_safety(pid, load("A00004"), 300)
+    assert r["band"] == "high"
+    checks = lambda: {i["check"] for i in integrity.verify()["issues"]}
+    assert "corrupt_recording_band_score_state" not in checks()
+    c = core.db()
+    for sql in ("UPDATE recordings SET band='low'",  # score stays ~0.79
+                "UPDATE recordings SET band='weird'",
+                "UPDATE recordings SET band='high', afib_score='x'",
+                "UPDATE recordings SET band='high', afib_score=5.0",
+                "UPDATE recordings SET band='high', afib_score=0.79, state='closed_routine'",
+                "UPDATE recordings SET state='weird_state'"):
+        c.execute(sql); c.commit()
+        assert "corrupt_recording_band_score_state" in checks(), sql
+        c.execute("UPDATE recordings SET band='high', afib_score=0.79, "
+                  "state='awaiting_clinician'"); c.commit()
+    assert "corrupt_recording_band_score_state" not in checks()
