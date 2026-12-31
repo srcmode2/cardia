@@ -1,4 +1,4 @@
-[0;93m2026-12-31 11:41:58.686170696 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[0;93m2026-12-31 11:53:50.720185664 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
 Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
 {
  "windows": 27565,
@@ -82,5 +82,65 @@ Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF
    22,
    22
   ]
+ },
+ "post_hoc_all_windows_unreadable_counts_as_miss": {
+  "locked_high": {
+   "af": {
+    "hit": 9371,
+    "n": 10956,
+    "pct": 85.53,
+    "ci95": [
+     84.86,
+     86.18
+    ]
+   },
+   "flutter": {
+    "hit": 56,
+    "n": 186,
+    "pct": 30.11,
+    "ci95": [
+     23.97,
+     37.05
+    ]
+   },
+   "other_false_alarm": {
+    "hit": 982,
+    "n": 16423,
+    "pct": 5.98,
+    "ci95": [
+     5.63,
+     6.35
+    ]
+   }
+  },
+  "candidate_high": {
+   "af": {
+    "hit": 10884,
+    "n": 10956,
+    "pct": 99.34,
+    "ci95": [
+     99.17,
+     99.48
+    ]
+   },
+   "flutter": {
+    "hit": 147,
+    "n": 186,
+    "pct": 79.03,
+    "ci95": [
+     72.62,
+     84.27
+    ]
+   },
+   "other_false_alarm": {
+    "hit": 953,
+    "n": 16423,
+    "pct": 5.8,
+    "ci95": [
+     5.46,
+     6.17
+    ]
+   }
+  }
  }
 }
