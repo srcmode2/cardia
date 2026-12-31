@@ -272,6 +272,22 @@ def verify(tenant_id="default"):
                            "count": corrupt_notif,
                            "severity": "outreach is neither sendable, "
                                        "cancellable, nor visible"})
+    # Corrupt job state/kind previously verified 'clean' while the
+    # job never ran, sync misreported it as uploaded_unconfirmed,
+    # and its waveform payload was retained indefinitely.
+    if "jobs" in tables:
+        corrupt_jobs = sum(
+            1 for r in c.execute(
+                "SELECT state,kind FROM jobs "
+                "WHERE COALESCE(tenant_id,'default')=?", (tenant_id,))
+            if r["state"] not in core.JOB_STATES
+            or r["kind"] not in core.JOB_KINDS)
+        if corrupt_jobs:
+            issues.append({"check": "corrupt_job_state_or_kind",
+                           "count": corrupt_jobs,
+                           "severity": "recording neither processed "
+                                       "nor failed; waveform payload "
+                                       "retained in job row"})
     # audit hash chain: verify linkage + recompute hashes
     chained = c.execute("SELECT * FROM audit WHERE entry_hash IS NOT NULL ORDER BY id").fetchall()
     unchained = c.execute("SELECT COUNT(*) n FROM audit WHERE entry_hash IS NULL").fetchone()["n"]

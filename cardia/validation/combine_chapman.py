@@ -1,4 +1,4 @@
-"""Combine disjoint Chapman systematic samples (offsets 0/25/50/75/100/125 pre-dedupe + offsets 1/2/3/4/5/6 deduped,
+"""Combine disjoint Chapman systematic samples (offsets 0/25/50/75/100/125 pre-dedupe + offsets 1/2/3/4/5/6/8 deduped,
 step 151) into one external-results file. Rows must be unique by path;
 overlap is an error, never silently deduplicated. Locked thresholds
 are carried from the source files and must agree. No simulation."""
@@ -18,7 +18,8 @@ FILES = ["external-chapman-results.json", "external-chapman-offset25.json",
          "external-chapman-offset3.json",
          "external-chapman-offset4.json",
          "external-chapman-offset5.json",
-         "external-chapman-offset6.json"]
+         "external-chapman-offset6.json",
+         "external-chapman-offset8.json"]
 
 def main():
     rows, seen, meta = [], set(), None
@@ -76,9 +77,11 @@ def main():
            "hash_mismatches": 0, "lead": "I", "fs": 500, "duration_s": 10,
            "model_version": meta["model_version"],
            "thresholds_locked": meta["thresholds_locked"],
-           "sampling": "ten disjoint systematic samples: every 151st .hea "
+           "sampling": "thirteen disjoint systematic samples: every 151st .hea "
                        "from offsets 0, 25, 50, 75, 100, 125 (pre-dedupe universe) "
-                       "and offsets 1, 2, 3, 4 (deduplicated universe); uniqueness asserted",
+                       "and offsets 1, 2, 3, 4, 5, 6, 8 (deduplicated universe; "
+                       "offset 7 discarded, overlapped pre-dedupe samples); "
+                       "uniqueness asserted",
            "sample_n": len(rows), "summary": summary, "metrics": metrics,
            "subgroups": subgroups, "rows": rows}
     path = os.path.join(BASE, "reports", "external-chapman-results-combined.json")

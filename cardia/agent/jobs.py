@@ -207,6 +207,8 @@ def run_worker_once():
         # oldest job forever and head-of-line blocked every later job.
         # Corrupt rows must burn attempts and dead-letter like any
         # other terminal failure.
+        if job["kind"] not in core.JOB_KINDS:
+            raise core.InputError(f"unknown job kind {job['kind']!r}")
         p = json.loads(job["payload"] or "{}")
         if not isinstance(p, dict):
             raise core.InputError("job payload is not an object")
@@ -294,8 +296,9 @@ def sync_status(tenant_id="default"):
     """Offline sync visibility for ONE tenant: job states -> sync states."""
     tenant_id = core.validate_tenant_id(tenant_id or "default")
     c = core.db(); _ensure(c); c.commit()
-    rows = c.execute("SELECT state, COUNT(*) n FROM jobs "
-                     "WHERE COALESCE(tenant_id,'default')=? GROUP BY state",
+    rows = c.execute("SELECT state, kind, COUNT(*) n FROM jobs "
+                     "WHERE COALESCE(tenant_id,'default')=? "
+                     "GROUP BY state, kind",
                      (tenant_id or "default",)).fetchall()
     # dead_letter is not a checksum failure: it is terminal processing
     # failure (unknown patient, consent, ...) and must read as such,
@@ -303,8 +306,19 @@ def sync_status(tenant_id="default"):
     mapping = {"pending": "pending_upload", "running": "pending_upload",
                "done": "confirmed", "dead_letter": "dead_letter"}
     out = {s: 0 for s in SYNC_STATES}
-    for r in rows: out[mapping.get(r["state"], "uploaded_unconfirmed")] += r["n"]
-    return {"sync_states": out, "tenant": tenant_id or "default",
+    corrupt = 0
+    for r in rows:
+        # Unknown state/kind is an exception to surface, not
+        # uploaded_unconfirmed: that label told device/ops logic the
+        # upload merely awaited confirmation while the worker would
+        # never claim the row and its waveform payload sat retained.
+        if r["state"] not in core.JOB_STATES \
+                or r["kind"] not in core.JOB_KINDS:
+            corrupt += r["n"]
+        else:
+            out[mapping[r["state"]]] += r["n"]
+    return {"sync_states": out, "corrupt_jobs": corrupt,
+            "tenant": tenant_id or "default",
             "note": "local_only counted on device, not server; duplicate uploads suppressed by (tenant, idempotency key)"}
 def accept_offline_tracked(envelope, tenant_id="default"):
     """Accept with explicit sync outcome; duplicates reported, not hidden."""

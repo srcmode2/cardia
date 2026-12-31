@@ -1785,3 +1785,57 @@ surfaced, not auto-repaired; no DLQ alerting/replay tooling or
 provider idempotency key yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 8 + corrupt job state/kind; suite 249
+Report anomaly: offset 7 from the deduplicated universe overlapped
+8 records already in the pre-dedupe samples; combine correctly
+refused it, offset 7 was discarded, and offset 8 (verified disjoint
+against all prior samples before scoring) was drawn instead. The
+combined file's stale sampling string (still claiming ten samples,
+offsets 1-4) was also corrected.
+Thirteenth disjoint systematic Chapman sample, offset 8 (n=299,
+hash mismatches 0; reports/external-chapman-offset8.json): AFIB
+n=12, 6 high / 2 borderline / 1 low / 3 unreadable (coverage 75.0%
+this sample, a fifth missed-low counted not hidden); SR-only
+38 low / 1 unreadable / 0 high; flutter 71.1% of scored high;
+OTHER_noSR 3.9% high.
+Combined n=3934, 3934 unique, 0 overlap
+(reports/external-chapman-results-combined.json): AFIB n=153,
+116 high / 8 borderline / 5 low / 24 unreadable - coverage 84.3%
+Wilson [0.777,0.892] remains the clear weakness (quality gate
+rejects ~1 in 6 AFIB in this 10s/500Hz domain); scored sensitivity
+high 116/129 Wilson [0.835,0.940], high-or-borderline 124/129
+[0.913,0.983], missed-low 5. SR-only n=526: 501 low / 7 borderline
+/ 18 unreadable / 0 high, specificity 508/508 Wilson [0.993,1.0],
+AUC AFIB vs SR-only scored 0.999 (small-n AFIB, not certainty).
+Flutter n=695: 74.5% of scored high (clinically reviewable, false
+positive for an AFib label). OTHER_noSR n=2361: 5.0% high.
+Subgroups combined: AFIB scored >=65 83/91 high, <65 33/38,
+female 44/49, male 72/80; SR-only 0 high in every subgroup -
+still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage or the missed lows. Not clinical
+validation.
+Adversarial probe job copies verified live on a real AFib trace:
+a job with corrupt state ('weird_state') never ran (worker claims
+only pending/stale-running), sync_status misreported it as
+uploaded_unconfirmed, integrity verified 'clean', and its full
+waveform payload was retained indefinitely - a recording neither
+processed, failed, nor visible as an exception. Unknown kind
+would have been executed as an ingest.
+Fix: core.JOB_KINDS/JOB_STATES whitelists; sync_status surfaces
+corrupt_jobs and never labels them uploaded_unconfirmed; worker
+refuses unknown kind (bounded dead-letter, payload cleared, no
+recording created); integrity flags corrupt_job_state_or_kind.
+Regression test
+test_corrupt_job_state_or_kind_not_invisible_or_executed added.
+Suite 249.
+Research check: dead-letter/poison-message practice - deterministic
+failures are quarantined visibly with context after a bounded
+budget, never silently dropped or left indistinguishable from
+in-flight work; a DLQ nobody watches is slower data loss. Honest
+limit: corrupt jobs are surfaced, not auto-repaired; no DLQ
+alerting/replay tooling or provider idempotency key yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

@@ -292,3 +292,31 @@ def test_corrupt_job_attempts_and_stale_crash_loop_bounded():
     # non-numeric updated recovered, then bounded like any failure
     assert got["textupd"][0] == "dead_letter"
     assert got[good["job_id"]][0] == "done"
+
+def test_corrupt_job_state_or_kind_not_invisible_or_executed():
+    # Regression: state='weird_state' never ran, sync reported it
+    # uploaded_unconfirmed, integrity verified 'clean', waveform
+    # payload retained indefinitely. Unknown kind would have been
+    # executed as an ingest. All verified live on a real AFib trace.
+    from agent import integrity
+    pid = core.add_patient("Corrupt Job", age=70, consent_status="granted")
+    j = jobs.enqueue_ingest(pid, load("A00004"), 300)
+    c = core.db()
+    c.execute("UPDATE jobs SET state='weird_state' WHERE id=?",
+              (j["job_id"],)); c.commit()
+    assert jobs.run_worker_once() == {"ran": False}
+    s = jobs.sync_status()
+    assert s["corrupt_jobs"] == 1
+    assert s["sync_states"]["uploaded_unconfirmed"] == 0
+    checks = {i["check"] for i in integrity.verify()["issues"]}
+    assert "corrupt_job_state_or_kind" in checks
+    # unknown kind: bounded dead-letter, never executed as ingest
+    c.execute("UPDATE jobs SET state='pending', kind='garbage' "
+              "WHERE id=?", (j["job_id"],)); c.commit()
+    states = [jobs.run_worker_once().get("state") for _ in range(3)]
+    assert states[-1] == "dead_letter"
+    assert c.execute("SELECT COUNT(*) n FROM recordings "
+                     "WHERE patient_id=?", (pid,)).fetchone()["n"] == 0
+    row = c.execute("SELECT payload FROM jobs WHERE id=?",
+                    (j["job_id"],)).fetchone()
+    assert row["payload"] == "{}"

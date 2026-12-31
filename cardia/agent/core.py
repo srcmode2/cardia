@@ -404,6 +404,16 @@ NOTIFICATION_STATES = ("queued_no_provider", "sending", "sent",
 NOTIFICATION_TERMINAL = ("sent", "failed_escalated", "cancelled_consent")
 NOTIFICATION_CHANNELS = ("sms", "whatsapp")
 
+# Every ingest-job kind/state the worker creates. A job whose state
+# is outside JOB_STATES previously never ran (worker claims only
+# pending/running-stale), was misreported by sync_status as
+# uploaded_unconfirmed, verified 'clean', and retained its full
+# waveform payload indefinitely - a recording neither processed,
+# failed, nor visible as an exception. Unknown kind must not be
+# executed as an ingest. Surface, never repair silently.
+JOB_KINDS = ("ingest",)
+JOB_STATES = ("pending", "running", "done", "dead_letter")
+
 def clean_text(value, field, max_len):
     """Reject control characters (log/UI injection) in stored free text."""
     if value is None: return None
