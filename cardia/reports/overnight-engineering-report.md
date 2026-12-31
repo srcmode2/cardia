@@ -2565,3 +2565,55 @@ point-of-care two-identifier verification and a named audited
 identity-correction workflow remain pilot gates, not silent edits.
 Suite 264 passed. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+External Chapman offset26 (twenty-ninth disjoint systematic
+sample, verified disjoint before scoring, hash mismatches 0;
+offset 25 in the deduplicated universe overlaps the pre-dedupe
+samples by 289 records and was not used): AFIB n=6 (4 high/
+1 borderline/1 unreadable/0 low, coverage 83.3% this sample);
+SR-only 40 low/1 unreadable/0 high; flutter 80.0% of scored
+high; OTHER_noSR 5.1% high. Combined n=8,718 unique, 0 overlap:
+AFIB n=331, 258 high/20 borderline/9 low/44 unreadable,
+coverage 86.7% Wilson [0.826,0.900] remains the clear weakness
+(quality gate rejects ~1 in 7-8 AFIB in this 10s/500Hz domain),
+scored sensitivity high 258/287 [0.859,0.929],
+high-or-borderline 278/287 [0.942,0.983], missed-low 9.
+SR-only specificity 1103/1104 [0.995,1.000], AUC 0.9986.
+Flutter 75.8% of scored high; OTHER_noSR 5.0% high. Subgroups
+AFIB scored >=65 190/211, <65 68/76, female 110/121,
+male 148/166; SR-only high 1 (<65 male) - still too small for
+fairness claims. Caveats unchanged: 10s below >=30s preferred,
+label errata, systematic sample not full database. Thresholds
+NOT changed to chase coverage or missed lows. Not clinical
+validation.
+
+Adversarial: forging patients.tenant_id clinic-a->clinic-b
+before any recording existed verified 'clean' in both clinics,
+then a real AFib trace scored high into clinic-b's queue and a
+clinician decision was accepted there (verified live): the
+patient silently changed clinic because tenant rested on one
+editable row, while the patient_added audit was stamped with
+the owning tenant at insert. core.patient_tenant_corrupt now
+requires row/audit-stamp agreement (NULL = legacy 'default',
+absent audit copy is not a disagreement), enforced in the
+governance hold (new screening held, never scored into the
+wrong clinic), the recording_provenance gate
+(decision/reopen/referral/task paths refuse), queue
+tenant_corrupt flag, notification queueing (refused) and
+dispatch (never sent, left queued and visible), and integrity
+corrupt_patient_tenant counted for either tenant named by the
+disagreeing copies so neither clinic sees clean. Regression
+test test_forged_patient_tenant_not_clean_scored_or_decidable.
+Research: OWASP Multi-Tenant Security Cheat Sheet / WSTG
+WSTG-ATHZ-06 - tenant context must be server-verified, client-
+or row-supplied tenant identifiers are selectors not proof, and
+every component handling tenant data must enforce the boundary
+on the objects named, not only the tenant in the request.
+Honest limit: stamp agreement cannot prove the patient was
+registered at the right clinic, and there is still no named
+audited patient-transfer workflow between clinics - that
+workflow is a pilot gate, not a silent relabel; isolation
+remains app-level labels in one database (Postgres RLS not
+executed).
+Suite 265 passed. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

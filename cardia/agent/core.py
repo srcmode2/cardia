@@ -435,6 +435,40 @@ def patient_identity_corrupt(c, patient_id):
         return False
     return identity_hash(name, phone) != m.group(1)
 
+def patient_tenant_corrupt(c, patient_id):
+    """Patient row tenant vs patient_added audit tenant stamp.
+
+    Forging patients.tenant_id clinic-a->clinic-b before any
+    recording existed verified 'clean' in both tenants, then a real
+    AFib trace scored high into clinic-b's queue and a clinician
+    decision was accepted there (verified live 2026-12-31): the
+    patient silently changed clinic because tenant rested on one
+    editable row. The creation audit was stamped with the owning
+    tenant at insert; row and stamp must agree (NULL = legacy
+    'default'). Absent audit copy (legacy row) is not a
+    disagreement. No legitimate patient-transfer path exists yet:
+    a genuine transfer needs a named audited workflow (pilot
+    gate), never a silent relabel."""
+    tables = {r[0] for r in c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "audit" not in tables or "patients" not in tables:
+        return False
+    pcols = {r[1] for r in c.execute("PRAGMA table_info(patients)")}
+    acols = {r[1] for r in c.execute("PRAGMA table_info(audit)")}
+    if "tenant_id" not in pcols or "tenant_id" not in acols:
+        return False
+    row = c.execute("SELECT tenant_id FROM patients WHERE id=?",
+                    (patient_id,)).fetchone()
+    if row is None:
+        return False
+    added = c.execute(
+        "SELECT tenant_id FROM audit WHERE entity=? AND "
+        "action='patient_added' ORDER BY rowid LIMIT 1",
+        (patient_id,)).fetchone()
+    if added is None:
+        return False
+    return (row["tenant_id"] or "default") != (added["tenant_id"] or "default")
+
 def add_patient(name, age=None, sex=None, phone=None, risk=None, tenant_id='default', consent_status='unknown', consent_version=None, known_afib=None, pacemaker=None):
     validate_tenant_id(tenant_id)
     clean_text(name, "name", 200)
@@ -885,6 +919,10 @@ def governance_hold_reasons(patient, environment, c=None):
         reasons.append("patient identity copies disagree (row vs "
                        "creation audit hash); integrity review required, "
                        "identity/destination not provable")
+    if c is not None and patient_tenant_corrupt(c, patient["id"]):
+        reasons.append("patient tenant copies disagree (row vs "
+                       "creation audit stamp); integrity review "
+                       "required, owning clinic not provable")
     _age = patient["age"]
     if _age is None or isinstance(_age, bool) or not isinstance(_age, (int, float)) \
             or _age != _age or _age in (float("inf"), float("-inf")) or not (0 <= _age <= 130):
@@ -1321,6 +1359,8 @@ def queue(limit=100, offset=0, tenant_id=None):
             c, r.get("patient_id"))
         r["identity_corrupt"] = patient_identity_corrupt(
             c, r.get("patient_id"))
+        if patient_tenant_corrupt(c, r.get("patient_id")):
+            r["tenant_corrupt"] = True
         r["patient_name"]=_dec(r.get("patient_name"))
         detail = r.pop("recording_detail", None)
         # Model/protocol/lead identity is three copies (recording
@@ -1627,6 +1667,10 @@ def recording_provenance(c, rec):
     if patient_identity_corrupt(c, rec["patient_id"]):
         raise InputError(
             "patient identity copies disagree; integrity review "
+            "required before any clinical pathway")
+    if patient_tenant_corrupt(c, rec["patient_id"]):
+        raise InputError(
+            "patient tenant copies disagree; integrity review "
             "required before any clinical pathway")
     if symptoms_corrupt(rec["symptoms"] if "symptoms" in rec.keys()
                         else None, detail):

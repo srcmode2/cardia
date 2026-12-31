@@ -499,6 +499,29 @@ def verify(tenant_id="default"):
                        "severity": "patient name/phone disagree with "
                                    "creation audit hash; identity and "
                                    "notification destination not provable"})
+    # Patient tenant row vs creation-audit stamp: forging
+    # patients.tenant_id before any recording verified 'clean' in
+    # both clinics and scored into the wrong clinic's queue
+    # (verified live 2026-12-31). Counted for either tenant named
+    # by the disagreeing copies, so neither clinic sees clean.
+    corrupt_ptenant = 0
+    for r in c.execute("SELECT id,tenant_id FROM patients"):
+        if not core.patient_tenant_corrupt(c, r["id"]):
+            continue
+        added = c.execute(
+            "SELECT tenant_id FROM audit WHERE entity=? AND "
+            "action='patient_added' ORDER BY rowid LIMIT 1",
+            (r["id"],)).fetchone()
+        stamps = {(r["tenant_id"] or "default"),
+                  ((added["tenant_id"] or "default") if added else None)}
+        if tenant_id in stamps:
+            corrupt_ptenant += 1
+    if corrupt_ptenant:
+        issues.append({"check": "corrupt_patient_tenant",
+                       "count": corrupt_ptenant,
+                       "severity": "patient tenant disagrees with "
+                                   "creation audit stamp; owning "
+                                   "clinic not provable"})
     # audit hash chain: verify linkage + recompute hashes
     chained = c.execute("SELECT * FROM audit WHERE entry_hash IS NOT NULL ORDER BY id").fetchall()
     unchained = c.execute("SELECT COUNT(*) n FROM audit WHERE entry_hash IS NULL").fetchone()["n"]

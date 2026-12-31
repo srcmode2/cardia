@@ -2752,7 +2752,7 @@ def test_forged_patient_identity_not_clean_notified_or_decidable():
     notify.register_provider("sms", _P())
     out = notify.dispatch_outbox()
     assert sent == []  # never to the forged destination
-    assert any(s["reason"] == "patient_identity_corrupt"
+    assert any(s["reason"] == "patient_identity_or_tenant_corrupt"
                for s in out["skipped_no_provider"])
     held = clinical.ingest_with_safety(pid, NORM, 300)
     assert held["band"] == "held"
@@ -2769,3 +2769,67 @@ def test_forged_patient_identity_not_clean_notified_or_decidable():
     assert integrity.verify()["verdict"] == "clean"
     clinical.delete_patient_data(pid, actor="privacy1")
     assert integrity.verify()["verdict"] == "clean"
+
+
+def test_forged_patient_tenant_not_clean_scored_or_decidable():
+    """Patient tenant lived only in the row: relabelling
+    clinic-a->clinic-b before any recording verified 'clean' in
+    both clinics, a real AFib trace scored high into clinic-b's
+    queue and a decision was accepted there (verified live).
+    Row must agree with the patient_added audit tenant stamp."""
+    from agent import integrity, notify
+    pid = core.add_patient("Tenant Patient", 70, sex="female",
+                           phone="+254700000002", tenant_id="clinic-a",
+                           consent_status="granted",
+                           consent_version="v1")
+    assert integrity.verify(tenant_id="clinic-a")["verdict"] == "clean"
+    c = core.db()
+    c.execute("UPDATE patients SET tenant_id='clinic-b' WHERE id=?",
+              (pid,)); c.commit()
+    for t in ("clinic-a", "clinic-b"):
+        v = integrity.verify(tenant_id=t)
+        assert v["verdict"] != "clean", t
+        assert any(i["check"] == "corrupt_patient_tenant"
+                   for i in v["issues"]), t
+    held = clinical.ingest_with_safety(pid, AFIB, 300,
+                                       tenant_id="clinic-b")
+    assert held["band"] == "held"  # never scored into wrong clinic
+    with pytest.raises(core.InputError):
+        clinical.queue_notification(pid, "result_ready",
+                                    tenant_id="clinic-b",
+                                    clinic="Clinic", ref="R1")
+    # forge after a genuine recording: queue flags, decision refused
+    c.execute("UPDATE patients SET tenant_id='clinic-a' WHERE id=?",
+              (pid,)); c.commit()
+    r = clinical.ingest_with_safety(pid, AFIB, 300,
+                                    tenant_id="clinic-a")
+    assert r["band"] == "high"
+    clinical.queue_notification(pid, "result_ready",
+                                tenant_id="clinic-a",
+                                clinic="Clinic", ref="R2")
+    c.execute("UPDATE patients SET tenant_id='clinic-b' WHERE id=?",
+              (pid,)); c.commit()
+    q = core.queue(tenant_id="clinic-a")
+    assert q and q[0]["tenant_corrupt"]
+    with pytest.raises(core.InputError):
+        core.clinician_decision(r["recording_id"], "afib_confirmed",
+                                actor="dr1")
+    sent = []
+    class _P:
+        def send(self, channel, dest, body):
+            sent.append(dest); return "mid1"
+    notify.register_provider("sms", _P())
+    out = notify.dispatch_outbox(tenant_id="clinic-a")
+    assert sent == []
+    assert any(s["reason"] == "patient_identity_or_tenant_corrupt"
+               for s in out["skipped_no_provider"])
+    # restored stamp verifies clean; genuine pathway works
+    c.execute("UPDATE patients SET tenant_id='clinic-a' WHERE id=?",
+              (pid,)); c.commit()
+    assert integrity.verify(tenant_id="clinic-a")["verdict"] == "clean"
+    assert not core.queue(tenant_id="clinic-a")[0]["tenant_corrupt"]
+    core.clinician_decision(r["recording_id"], "afib_confirmed",
+                            actor="dr1")
+    out = notify.dispatch_outbox(tenant_id="clinic-a")
+    assert sent == ["+254700000002"]
+    assert integrity.verify(tenant_id="clinic-a")["verdict"] == "clean"

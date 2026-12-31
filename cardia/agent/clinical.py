@@ -843,6 +843,10 @@ def queue_notification(patient_id, template, channel="sms", tenant_id="default",
         raise core.InputError("patient identity copies disagree; "
                               "notification not authorised pending "
                               "integrity review")
+    if core.patient_tenant_corrupt(c, patient_id):
+        raise core.InputError("patient tenant copies disagree; "
+                              "notification not authorised pending "
+                              "integrity review")
     if (p["consent_status"] or "unknown") != "granted":
         raise core.InputError("notification requires granted consent; "
                               f"consent_status={p['consent_status'] or 'unknown'}")

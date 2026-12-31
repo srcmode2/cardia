@@ -142,7 +142,8 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
             skipped.append({"notification_id": n["id"],
                             "reason": "consent_not_granted_at_dispatch"})
             continue
-        if core.patient_identity_corrupt(c, n["patient_id"]):
+        if core.patient_identity_corrupt(c, n["patient_id"]) \
+                or core.patient_tenant_corrupt(c, n["patient_id"]):
             # Destination forged after queueing: never send, leave
             # queued and visible pending integrity review.
             c.execute("""UPDATE notifications SET state=
@@ -150,7 +151,7 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
                          AND state='sending'""", (time.time(), n["id"]))
             c.commit()
             skipped.append({"notification_id": n["id"],
-                            "reason": "patient_identity_corrupt"})
+                            "reason": "patient_identity_or_tenant_corrupt"})
             continue
         dest = core._dec(n["phone"])
         if not dest or dest == core.UNDECRYPTABLE:
