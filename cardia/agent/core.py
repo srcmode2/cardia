@@ -390,6 +390,20 @@ TASK_KINDS = ("clinician_confirm", "urgent_symptom_review",
               "treatment_check")
 TASK_STATES = ("open", "done", "cancelled")
 
+# Every notification state/channel the outbox creates. A notification
+# whose state is outside NOTIFICATION_STATES previously vanished from
+# dispatch and consent-withdrawal cancellation (both filter known
+# states) and verified 'clean' - outreach neither sent, cancelled,
+# nor visible, and a late failure report resurrected it to
+# retry-pending. Unknown state is not terminal and not sendable;
+# unknown channel can never match a provider. Surface, never
+# repair silently.
+NOTIFICATION_STATES = ("queued_no_provider", "sending", "sent",
+                       "failed_retry_pending", "failed_escalated",
+                       "cancelled_consent")
+NOTIFICATION_TERMINAL = ("sent", "failed_escalated", "cancelled_consent")
+NOTIFICATION_CHANNELS = ("sms", "whatsapp")
+
 def clean_text(value, field, max_len):
     """Reject control characters (log/UI injection) in stored free text."""
     if value is None: return None

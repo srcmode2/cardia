@@ -258,6 +258,20 @@ def verify(tenant_id="default"):
                        "severity": "critical: clinical work is invisible "
                                    "to the queue or closable without "
                                    "its required decision"})
+    # Corrupt notification state/channel previously verified 'clean'
+    # while the row vanished from dispatch and consent cancellation.
+    if "notifications" in tables:
+        corrupt_notif = sum(
+            1 for r in c.execute(
+                "SELECT state,channel FROM notifications WHERE tenant_id=?",
+                (tenant_id,))
+            if r["state"] not in core.NOTIFICATION_STATES
+            or r["channel"] not in core.NOTIFICATION_CHANNELS)
+        if corrupt_notif:
+            issues.append({"check": "corrupt_notification_state_or_channel",
+                           "count": corrupt_notif,
+                           "severity": "outreach is neither sendable, "
+                                       "cancellable, nor visible"})
     # audit hash chain: verify linkage + recompute hashes
     chained = c.execute("SELECT * FROM audit WHERE entry_hash IS NOT NULL ORDER BY id").fetchall()
     unchained = c.execute("SELECT COUNT(*) n FROM audit WHERE entry_hash IS NULL").fetchone()["n"]

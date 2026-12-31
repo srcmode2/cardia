@@ -1735,3 +1735,53 @@ auto-repaired; no operator repair tooling, named-owner roster, or
 alerting yet.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Batch external Chapman offset 6 + corrupt notification state/channel; suite 248
+Twelfth disjoint systematic Chapman sample, offset 6 from the
+deduplicated universe (n=299, hash mismatches 0;
+reports/external-chapman-offset6.json): AFIB n=14, 12 high /
+1 borderline / 1 unreadable / 0 low (coverage 92.9% this sample);
+SR-only 42 low / 1 borderline / 1 unreadable / 0 high; flutter
+79.6% of scored high; OTHER_noSR 7.3% high.
+Combined n=3635, 3635 unique, 0 overlap
+(reports/external-chapman-results-combined.json): AFIB n=141,
+110 high / 6 borderline / 4 low / 21 unreadable - coverage 85.1%
+Wilson [0.783,0.901] remains the clear weakness (quality gate
+rejects ~1 in 7 AFIB in this 10s/500Hz domain); scored sensitivity
+high 110/120 Wilson [0.853,0.954], high-or-borderline 116/120
+[0.917,0.987], missed-low 4. SR-only n=487: 463 low /
+7 borderline / 17 unreadable / 0 high, specificity 470/470
+Wilson [0.992,1.0], AUC AFIB vs SR-only scored 0.999 (small-n
+AFIB, not certainty). Flutter n=643: 74.7% of scored high
+(clinically reviewable, false positive for an AFib label).
+OTHER_noSR n=2177: 5.1% high. Subgroups combined: AFIB scored
+>=65 78/84 high, <65 32/36, female 41/45, male 69/75; SR-only
+0 high in every subgroup - still too small for fairness claims.
+Caveats unchanged: 10s below >=30s preferred, known label errata,
+site mix, systematic sample not full database. Thresholds NOT
+changed to chase coverage or the missed lows. Not clinical
+validation.
+Adversarial probe notification copies verified live: a queued
+notification with corrupt state ('weird_state') vanished from
+dispatch (known-state filter), verified 'clean', survived consent
+withdrawal (cancellation filtered known states only), and a late
+failure report resurrected it to failed_retry_pending - outreach
+neither sent, cancelled, nor visible, revivable after withdrawal.
+Fix: core.NOTIFICATION_STATES/NOTIFICATION_TERMINAL/
+NOTIFICATION_CHANNELS whitelists; dispatch surfaces
+corrupt_notifications and never sends them; consent withdrawal
+(in set_consent and dispatch) cancels unknown state as
+non-terminal; notification_failed refuses unknown state instead
+of resurrecting it; integrity flags
+corrupt_notification_state_or_channel. Regression test
+test_corrupt_notification_state_not_invisible_or_resurrectable
+added. Suite 248.
+Research check: transactional-outbox practice - delivery is
+at-least-once, permanent failures are parked visibly with reason
+(dead-letter), and in-flight state must stay visible; a message
+whose state cannot be read is an exception to surface, not a row
+to skip or revive. Honest limit: corrupt notifications are
+surfaced, not auto-repaired; no DLQ alerting/replay tooling or
+provider idempotency key yet.
+Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

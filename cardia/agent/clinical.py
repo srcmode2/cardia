@@ -157,9 +157,12 @@ def set_consent(patient_id, status, version, actor):
         cancelled["tasks"] = cur.rowcount
         try:
             # failed_retry_pending must also stop: dispatch would
-            # otherwise send after consent withdrawal (2026-12-31)
+            # otherwise send after consent withdrawal (2026-12-31).
+            # Unknown/corrupt state is not terminal either: it must
+            # not survive withdrawal to be resurrected later.
             cur = c.execute("UPDATE notifications SET state='cancelled_consent' WHERE patient_id=? "
-                            "AND state IN ('queued_no_provider','failed_retry_pending')", (patient_id,))
+                            "AND (state IS NULL OR state NOT IN "
+                            "('sent','failed_escalated','cancelled_consent'))", (patient_id,))
             cancelled["notifications"] = cur.rowcount
         except Exception:
             pass
@@ -848,7 +851,15 @@ def notification_failed(notification_id, error, actor="system"):
     n = c.execute("SELECT * FROM notifications WHERE id=?", (notification_id,)).fetchone()
     if not n:
         c.rollback(); raise ValueError("unknown notification")
-    if n["state"] in ("sent", "failed_escalated", "cancelled_consent"):
+    if n["state"] not in core.NOTIFICATION_STATES:
+        # Unknown state previously resurrected to retry-pending on a
+        # late failure report, reviving outreach nobody can account
+        # for. Fail closed for integrity review; never guess.
+        c.rollback()
+        raise core.InputError(
+            f"notification state {n['state']!r} is not a known state; "
+            "integrity review required, not retried")
+    if n["state"] in core.NOTIFICATION_TERMINAL:
         # terminal: late/duplicate failure reports must not resurrect
         c.rollback()
         return {"notification_id": notification_id, "state": n["state"],

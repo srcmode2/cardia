@@ -2107,3 +2107,44 @@ def test_corrupt_task_state_or_kind_not_invisible_or_closable():
         core.complete_task(tid, actor="dr")  # still needs a decision
     core.clinician_decision(r["recording_id"], "not_afib", actor="dr")
     assert core.complete_task(tid, actor="dr")["state"] == "done"
+
+def test_corrupt_notification_state_not_invisible_or_resurrectable():
+    from . import notify, integrity
+    pid = _patient()
+    n = clinical.queue_notification(pid, "result_ready",
+                                    clinic="Clinic", ref="R1")
+    nid = n["notification_id"]
+    c = core.db()
+    # corrupt state: surfaced by dispatch, flagged by integrity,
+    # never sent, and a late failure report cannot resurrect it
+    c.execute("UPDATE notifications SET state='weird_state' WHERE id=?",
+              (nid,)); c.commit()
+    out = notify.dispatch_outbox()
+    assert out["sent"] == []
+    assert [x["notification_id"] for x in out["corrupt_notifications"]] == [nid]
+    assert any(i["check"] == "corrupt_notification_state_or_channel"
+               for i in integrity.verify()["issues"])
+    with pytest.raises(core.InputError):
+        clinical.notification_failed(nid, "provider timeout")
+    assert c.execute("SELECT state FROM notifications WHERE id=?",
+                     (nid,)).fetchone()[0] == "weird_state"
+    # consent withdrawal cancels unknown state: not terminal, must
+    # not survive to be revived after a later re-grant
+    res = clinical.set_consent(pid, "withdrawn", None, "dr")
+    assert res["outreach_cancelled"]["notifications"] == 1
+    assert c.execute("SELECT state FROM notifications WHERE id=?",
+                     (nid,)).fetchone()[0] == "cancelled_consent"
+    assert not any(i["check"] == "corrupt_notification_state_or_channel"
+                   for i in integrity.verify()["issues"])
+    # corrupt channel on a queued row: surfaced, never dispatched
+    clinical.set_consent(pid, "granted", "v2", "dr")
+    n2 = clinical.queue_notification(pid, "result_ready",
+                                     clinic="Clinic", ref="R2")
+    c.execute("UPDATE notifications SET channel='pigeon' WHERE id=?",
+              (n2["notification_id"],)); c.commit()
+    out = notify.dispatch_outbox()
+    assert out["sent"] == []
+    assert [x["notification_id"]
+            for x in out["corrupt_notifications"]] == [n2["notification_id"]]
+    assert any(i["check"] == "corrupt_notification_state_or_channel"
+               for i in integrity.verify()["issues"])

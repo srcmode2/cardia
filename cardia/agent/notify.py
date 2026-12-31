@@ -87,13 +87,24 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
     c.commit()
     # consent rechecked at dispatch: withdrawal after queueing must
     # never send, even if cancellation raced the dispatcher
+    # Unknown state is not terminal: consent withdrawal must cancel
+    # it too, or a later failure report could resurrect outreach.
     c.execute("""UPDATE notifications SET state='cancelled_consent'
-                 WHERE tenant_id=? AND state IN
-                   ('queued_no_provider','failed_retry_pending')
+                 WHERE tenant_id=? AND (state IS NULL OR state NOT IN
+                   ('sent','failed_escalated','cancelled_consent','sending'))
                    AND patient_id IN (SELECT id FROM patients
                      WHERE COALESCE(consent_status,'unknown')!='granted')""",
               (tenant_id,))
     c.commit()
+    # Corrupt state/channel rows are never dispatched and never
+    # silently dropped: surface them for integrity review.
+    corrupt = [{"notification_id": r["id"], "state": r["state"],
+                "channel": r["channel"]}
+               for r in c.execute(
+                   "SELECT id,state,channel FROM notifications "
+                   "WHERE tenant_id=?", (tenant_id,))
+               if r["state"] not in core.NOTIFICATION_STATES
+               or r["channel"] not in core.NOTIFICATION_CHANNELS]
     rows = c.execute(
         """SELECT n.*, p.phone FROM notifications n
            JOIN patients p ON p.id=n.patient_id
@@ -152,5 +163,6 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
         c.commit()
         sent.append({"notification_id": n["id"], "provider_message_id": mid})
     return {"sent": sent, "failed": failed, "skipped_no_provider": skipped,
+            "corrupt_notifications": corrupt,
             "configured_channels": configured_channels(),
             "note": "sent = provider accepted; delivery/clinical closure not implied"}
