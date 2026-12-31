@@ -8,7 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && useradd --create-home --uid 10001 cardia && mkdir -p /data && chown cardia:cardia /data
 COPY agent ./agent
 COPY engine2.py ecg.py ./
-COPY data/model_v2_afib.onnx data/model_v2_quality.onnx data/model_v2_meta.json ./data/
+COPY data/model_v2_afib.onnx data/model_v2_quality.onnx data/model_v2_meta.json data/second_opinion_v1.json ./data/
 USER cardia
 EXPOSE 8790
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
