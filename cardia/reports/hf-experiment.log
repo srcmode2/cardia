@@ -1,9 +1,9 @@
 Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
 records 66951
-[0;93m2026-12-31 06:58:16.329689704 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
-[0;93m2026-12-31 06:58:16.329689719 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
-[0;93m2026-12-31 06:58:16.329786024 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
-[0;93m2026-12-31 06:58:16.329831504 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[0;93m2026-12-31 07:43:33.969295571 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[0;93m2026-12-31 07:43:33.969295428 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[0;93m2026-12-31 07:43:33.969552634 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[0;93m2026-12-31 07:43:33.969552643 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
 {
  "skipped": {
   "chapman:unexpected_header": 2,
@@ -341,6 +341,92 @@ records 66951
       3.65
      ]
     }
+   }
+  }
+ },
+ "transfer": {
+  "train_chapman_test_ptbxl": {
+   "locked_high": {
+    "afib": [
+     1137,
+     1375,
+     82.69
+    ],
+    "flutter": [
+     18,
+     68,
+     26.47
+    ],
+    "false_alarm": [
+     572,
+     19724,
+     2.9
+    ]
+   },
+   "candidate_replacement": {
+    "afib": [
+     1329,
+     1375,
+     96.65
+    ],
+    "flutter": [
+     50,
+     68,
+     73.53
+    ],
+    "false_alarm": [
+     1039,
+     19724,
+     5.27
+    ]
+   },
+   "pass": false,
+   "threshold": 0.22797155024934387,
+   "auc": {
+    "locked": 0.9756,
+    "candidate": 0.9875
+   }
+  },
+  "train_ptbxl_test_chapman": {
+   "locked_high": {
+    "afib": [
+     1384,
+     1558,
+     88.83
+    ],
+    "flutter": [
+     5275,
+     6992,
+     75.44
+    ],
+    "false_alarm": [
+     1327,
+     33615,
+     3.95
+    ]
+   },
+   "candidate_replacement": {
+    "afib": [
+     1544,
+     1558,
+     99.1
+    ],
+    "flutter": [
+     6347,
+     6992,
+     90.78
+    ],
+    "false_alarm": [
+     2293,
+     33615,
+     6.82
+    ]
+   },
+   "pass": false,
+   "threshold": 0.030461915157182815,
+   "auc": {
+    "locked": 0.9469,
+    "candidate": 0.9766
    }
   }
  },

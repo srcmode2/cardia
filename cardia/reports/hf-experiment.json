@@ -338,5 +338,91 @@
    }
   }
  },
+ "transfer": {
+  "train_chapman_test_ptbxl": {
+   "locked_high": {
+    "afib": [
+     1137,
+     1375,
+     82.69
+    ],
+    "flutter": [
+     18,
+     68,
+     26.47
+    ],
+    "false_alarm": [
+     572,
+     19724,
+     2.9
+    ]
+   },
+   "candidate_replacement": {
+    "afib": [
+     1329,
+     1375,
+     96.65
+    ],
+    "flutter": [
+     50,
+     68,
+     73.53
+    ],
+    "false_alarm": [
+     1039,
+     19724,
+     5.27
+    ]
+   },
+   "pass": false,
+   "threshold": 0.22797155024934387,
+   "auc": {
+    "locked": 0.9756,
+    "candidate": 0.9875
+   }
+  },
+  "train_ptbxl_test_chapman": {
+   "locked_high": {
+    "afib": [
+     1384,
+     1558,
+     88.83
+    ],
+    "flutter": [
+     5275,
+     6992,
+     75.44
+    ],
+    "false_alarm": [
+     1327,
+     33615,
+     3.95
+    ]
+   },
+   "candidate_replacement": {
+    "afib": [
+     1544,
+     1558,
+     99.1
+    ],
+    "flutter": [
+     6347,
+     6992,
+     90.78
+    ],
+    "false_alarm": [
+     2293,
+     33615,
+     6.82
+    ]
+   },
+   "pass": false,
+   "threshold": 0.030461915157182815,
+   "auc": {
+    "locked": 0.9469,
+    "candidate": 0.9766
+   }
+  }
+ },
  "candidate_model_sha256": "f1d342d8065c9b64a47a539229c223dd2673bbfc4e4a08e33555e15f0b96fd3e"
 }
