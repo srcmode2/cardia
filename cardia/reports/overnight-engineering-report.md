@@ -2104,3 +2104,38 @@ caught by audit chain/model-file hashes, and signed
 releases/verified deployment remain a pilot gate.
 Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Chapman offset14 combined + swapped waveform (2026-12-31 ~05:15 Dubai)
+Nineteenth disjoint systematic sample, offset 14 (verified disjoint,
+hash mismatches 0): AFIB n=11 (10 high/1 unreadable/0 low), SR-only
+37 low/1 borderline/0 high, flutter 81.8% of scored high.
+Combined n=5,728 unique, 0 overlap: AFIB n=220, 168 high/12
+borderline/7 low/33 unreadable, coverage 85.0% Wilson [0.797,0.891]
+remains the clear weakness (quality gate rejects ~1 in 7 AFIB in
+this 10s/500Hz domain), scored sensitivity high 168/187
+[0.847,0.934], high-or-borderline 180/187 [0.925,0.982],
+missed-low 7. SR-only n=760 specificity 735/736 [0.992,1.000],
+AUC 0.998. Flutter 75.2% of scored high; OTHER_noSR 5.1% high.
+Subgroups AFIB scored >=65 122/135 high, <65 46/52, female
+74/80, male 94/107; SR-only high 1 (<65 male). Caveats unchanged:
+10s below >=30s preferred, label errata, systematic sample.
+Thresholds NOT changed.
+
+Adversarial: swapping the stored waveform for a normal trace and
+fixing waveforms.sha256 alone verified clean, queue unflagged,
+clinician decision accepted on a trace that never produced the
+high result (provenance input_sha256 is over float64+fs/env/lead
+and cannot verify the float32 stored trace). Waveform hash is now
+three copies (waveforms.sha256, detail waveform_sha256,
+provenance waveform_sha256, incl. held + governance-release
+paths; legacy absent copy not a disagreement): recording_provenance
+gate, queue provenance_corrupt flag, integrity
+corrupt_provenance_identity. Regression test
+test_swapped_waveform_not_clean_or_decidable. Research: ALCOA+
+original/true-copy — source data must be the original record or a
+verified exact copy; a result whose source trace cannot be proved
+is not reconstructable. Honest limit: editing all copies
+consistently is only caught by audit chain; signed releases /
+WORM source storage remain a pilot gate.
+Suite 255 passed. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

@@ -2362,3 +2362,33 @@ def test_forged_provenance_model_hash_not_clean_or_decidable():
     assert integrity.verify()["verdict"] == "clean"
     assert core.clinician_decision(
         rid, "afib_confirmed", actor="dr")["label"] == "afib_confirmed"
+
+def test_swapped_waveform_not_clean_or_decidable():
+    # Swapping stored trace for a normal recording + fixing
+    # waveforms.sha256 alone verified clean and decidable.
+    import hashlib, zlib
+    from . import integrity
+    pid = _patient()
+    r = core.ingest(pid, AFIB, 300)
+    assert r["band"] == "high" and integrity.verify()["verdict"] == "clean"
+    c = core.db()
+    orig = c.execute("SELECT sha256,compressed FROM waveforms WHERE recording_id=?",
+                     (r["recording_id"],)).fetchone()
+    raw = np.asarray(NORM, dtype=np.float32).tobytes()
+    c.execute("UPDATE waveforms SET compressed=?,sha256=? WHERE recording_id=?",
+              (zlib.compress(raw, 6), hashlib.sha256(raw).hexdigest(),
+               r["recording_id"])); c.commit(); c.close()
+    v = integrity.verify()
+    assert v["verdict"] != "clean"
+    assert any(i["check"] == "corrupt_provenance_identity" for i in v["issues"])
+    assert any(t["provenance_corrupt"] for t in core.queue()
+               if t["recording_id"] == r["recording_id"])
+    with pytest.raises(core.InputError):
+        core.clinician_decision(r["recording_id"], "afib_confirmed", actor="dr")
+    c = core.db()
+    c.execute("UPDATE waveforms SET compressed=?,sha256=? WHERE recording_id=?",
+              (orig["compressed"], orig["sha256"], r["recording_id"]))
+    c.commit(); c.close()
+    assert integrity.verify()["verdict"] == "clean"
+    assert core.clinician_decision(r["recording_id"], "afib_confirmed",
+                                   actor="dr")["label"] == "afib_confirmed"

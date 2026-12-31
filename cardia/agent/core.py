@@ -113,6 +113,7 @@ def db():
                             ("recordings", "protocol_version", "TEXT"),
                             ("recordings", "lead_config", "TEXT"),
                             ("inference_provenance", "lead_config", "TEXT"),
+                            ("inference_provenance", "waveform_sha256", "TEXT"),
                             ("tasks", "tenant_id", "TEXT DEFAULT 'default'"),
                             ("tasks", "escalated_tier", "INT DEFAULT 0"),
                             ("tasks", "acknowledged_by", "TEXT"),
@@ -670,14 +671,15 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
                "lead_validation": {"status": lead_status, "note": lead_note},
                "validation_report": "docs/model-card-and-validation-report.md",
                "safety_flags": []}
+        raw = np.asarray(samples, dtype=np.float32).tobytes()
+        res["waveform_sha256"] = hashlib.sha256(raw).hexdigest()
         c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version,lead_config,tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (rid, patient_id, source, fs, len(samples), None, None,
                    "held", None, "on_hold_governance", json.dumps(res), now, now,
                    environment, MODEL_VERSION, PROTOCOL_VERSION, lead,
                    patient["tenant_id"] or "default"))
-        raw = np.asarray(samples, dtype=np.float32).tobytes()
         c.execute("INSERT INTO waveforms(recording_id,fs,sha256,compressed) VALUES(?,?,?,?)",
-                  (rid, fs, hashlib.sha256(raw).hexdigest(), zlib.compress(raw, 6)))
+                  (rid, fs, res["waveform_sha256"], zlib.compress(raw, 6)))
         if idempotency_key:
             c.execute("INSERT INTO idempotency(patient_id,key,payload_hash,recording_id) VALUES(?,?,?,?)",
                       (patient_id, idempotency_key, payload_hash, rid))
@@ -713,23 +715,25 @@ def _ingest_body(c, patient_id, samples, fs=300, source="upload", idempotency_ke
     # Tenant stamped at insert from the patient: patching it later
     # (clinical layer) left recording_ingested/task_created audit
     # rows stamped 'default' and leaking across tenants.
+    raw = np.asarray(samples, dtype=np.float32).tobytes()
+    res["waveform_sha256"] = hashlib.sha256(raw).hexdigest()
     c.execute("INSERT INTO recordings(id,patient_id,source,fs,n_samples,quality_score,afib_score,band,hr,state,detail,created,updated,environment,model_version,protocol_version,lead_config,tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (rid, patient_id, source, fs, len(samples), res["quality_score"],
                res.get("afib_score"), res["band"], res.get("heart_rate_bpm"),
                state, json.dumps(res), now, now, environment, MODEL_VERSION, PROTOCOL_VERSION, lead,
                patient["tenant_id"] or "default"))
-    raw = np.asarray(samples, dtype=np.float32).tobytes()
     c.execute("INSERT INTO waveforms(recording_id,fs,sha256,compressed) VALUES(?,?,?,?)",
-              (rid, fs, hashlib.sha256(raw).hexdigest(), zlib.compress(raw, 6)))
+              (rid, fs, res["waveform_sha256"], zlib.compress(raw, 6)))
     if idempotency_key:
         c.execute("INSERT INTO idempotency(patient_id,key,payload_hash,recording_id) VALUES(?,?,?,?)",
                   (patient_id, idempotency_key, payload_hash, rid))
     if not res.pop("_no_inference", False):
-        c.execute("INSERT OR REPLACE INTO inference_provenance(recording_id,model_version,quality_model_sha256,afib_model_sha256,quality_threshold,borderline_threshold,high_threshold,input_sha256,fs,n_samples,band,quality_score,afib_score,created,lead_config) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT OR REPLACE INTO inference_provenance(recording_id,model_version,quality_model_sha256,afib_model_sha256,quality_threshold,borderline_threshold,high_threshold,input_sha256,fs,n_samples,band,quality_score,afib_score,created,lead_config,waveform_sha256) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (rid, MODEL_VERSION, MODELS["quality"].digest, MODELS["afib"].digest,
                    META["quality_reject_t"], META["afib_borderline_t"], META["afib_high_t"],
                    payload_hash, fs, len(samples), res["band"],
-                   res["quality_score"], res.get("afib_score"), now, lead))
+                   res["quality_score"], res.get("afib_score"), now, lead,
+                   res["waveform_sha256"]))
     audit(c, "agent", "recording_ingested", rid, f"band={res['band']} safety={safety}")
     # autonomous next step (clinical environment only; research/dev never enter clinical queue)
     if environment != "clinical":
@@ -801,6 +805,7 @@ def release_governance_hold(recording_id, actor="clinician"):
         safety.append(f"lead {lead} {lead_status}: {lead_note}")
     res["safety_flags"] = safety
     res["reasoning"] = reason(dict(patient), res, rhy)
+    res["waveform_sha256"] = wf["sha256"]
     c.execute("""UPDATE recordings SET quality_score=?, afib_score=?, band=?, hr=?,
                  detail=?, updated=? WHERE id=?""",
               (res["quality_score"], res.get("afib_score"), res["band"],
@@ -809,11 +814,12 @@ def release_governance_hold(recording_id, actor="clinician"):
         np.asarray(wf["samples"], dtype=np.float64).tobytes()
         + f"|fs={wf['fs']}|env={res['environment']}|lead={lead}".encode()).hexdigest()
     if not res.pop("_no_inference", False):
-        c.execute("INSERT OR REPLACE INTO inference_provenance(recording_id,model_version,quality_model_sha256,afib_model_sha256,quality_threshold,borderline_threshold,high_threshold,input_sha256,fs,n_samples,band,quality_score,afib_score,created,lead_config) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT OR REPLACE INTO inference_provenance(recording_id,model_version,quality_model_sha256,afib_model_sha256,quality_threshold,borderline_threshold,high_threshold,input_sha256,fs,n_samples,band,quality_score,afib_score,created,lead_config,waveform_sha256) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (recording_id, MODEL_VERSION, MODELS["quality"].digest, MODELS["afib"].digest,
                    META["quality_reject_t"], META["afib_borderline_t"], META["afib_high_t"],
                    payload_hash, wf["fs"], len(wf["samples"]), res["band"],
-                   res["quality_score"], res.get("afib_score"), now, lead))
+                   res["quality_score"], res.get("afib_score"), now, lead,
+                   wf["sha256"]))
     c.execute("""UPDATE tasks SET state='done', done=? WHERE recording_id=?
                  AND kind='governance_hold' AND state='open'""", (now, recording_id))
     audit(c, actor, "governance_hold_released", recording_id, f"band={res['band']}")
@@ -861,10 +867,11 @@ def queue(limit=100, offset=0, tenant_id=None):
     # beyond any real queue yet inside int64: semantics unchanged.
     limit = min(max(limit, 1), 500); offset = min(max(offset, 0), 10**12)
     c = db()
-    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash
+    rows = c.execute("""SELECT t.*, p.name patient_name, p.tenant_id patient_tenant, r.tenant_id recording_tenant, r.patient_id recording_patient, r.band, r.afib_score, r.model_version, r.protocol_version, r.environment, r.lead_config, r.detail recording_detail, r.fs recording_fs, r.n_samples recording_n, ip.model_version prov_model, ip.lead_config prov_lead, ip.fs prov_fs, ip.n_samples prov_n, ip.quality_model_sha256 prov_qhash, ip.afib_model_sha256 prov_ahash, ip.waveform_sha256 prov_wfsha, w.sha256 wf_sha
         FROM tasks t LEFT JOIN patients p ON p.id=t.patient_id
         LEFT JOIN recordings r ON r.id=t.recording_id
         LEFT JOIN inference_provenance ip ON ip.recording_id=r.id
+        LEFT JOIN waveforms w ON w.recording_id=r.id
         WHERE (t.state='open' OR t.state IS NULL
                OR t.state NOT IN ('open','done','cancelled'))
         AND COALESCE(r.environment,'clinical')='clinical'
@@ -928,7 +935,10 @@ def queue(limit=100, offset=0, tenant_id=None):
                          r.pop("prov_n", None))
             or model_hash_corrupt(r.get("model_version"),
                                   r.pop("prov_qhash", None),
-                                  r.pop("prov_ahash", None)))
+                                  r.pop("prov_ahash", None))
+            or _disagree(r.pop("wf_sha", None),
+                         _d.get("waveform_sha256"),
+                         r.pop("prov_wfsha", None)))
         flags = []
         try:
             flags = (json.loads(detail or "{}").get("reasoning") or {}).get("rhythm_flags") or []
@@ -1091,7 +1101,7 @@ def recording_provenance(c, rec):
     if "inference_provenance" in tables:
         prov = c.execute(
             "SELECT model_version,lead_config,fs,n_samples,"
-            "quality_model_sha256,afib_model_sha256 "
+            "quality_model_sha256,afib_model_sha256,waveform_sha256 "
             "FROM inference_provenance WHERE recording_id=?",
             (rec["id"],)).fetchone()
     def _agree(name, *vals):
@@ -1107,6 +1117,18 @@ def recording_provenance(c, rec):
            detail.get("protocol_version"))
     _agree("lead_config", rec["lead_config"], detail.get("lead_config"),
            prov["lead_config"] if prov else None)
+    # Waveform identity is three copies too: swapping the stored
+    # trace for a normal recording and fixing waveforms.sha256
+    # alone verified 'clean' and a clinician decision was accepted
+    # on a trace that never produced the high result (verified
+    # live 2026-12-31). Detail + provenance copies must agree.
+    _wf = None
+    if "waveforms" in tables:
+        _row = c.execute("SELECT sha256 FROM waveforms "
+                         "WHERE recording_id=?", (rec["id"],)).fetchone()
+        _wf = _row["sha256"] if _row else None
+    _agree("waveform_sha256", _wf, detail.get("waveform_sha256"),
+           prov["waveform_sha256"] if prov else None)
     if prov is not None:
         _agree("fs", rec["fs"], prov["fs"])
         _agree("n_samples", rec["n_samples"], prov["n_samples"])
