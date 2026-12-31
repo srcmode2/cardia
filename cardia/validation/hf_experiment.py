@@ -181,6 +181,30 @@ def main():
                      "other_high": rate(V & (y == 0), (q < t) & (raw >= 0.15))}
             for t in (0.05, 0.1, 0.2, 0.5, 1.01)}
         out["test"][d] = res
+    # Transfer test: train on one source only, test on the other, which it never saw.
+    # Thresholds come from the training source's own validation split.
+    def transfer(train_ds, test_ds):
+        tr = (ds == train_ds) & (sp == "train")
+        m2 = HistGradientBoostingClassifier(max_iter=400, learning_rate=.04, max_leaf_nodes=31,
+                                            l2_regularization=1.0, early_stopping=False, random_state=7)
+        m2.fit(X[tr], y[tr] > 0)
+        c2 = m2.predict_proba(X)[:, 1]
+        neg = (ds == train_ds) & (sp == "val") & ok & (y == 0)
+        t2 = float(np.quantile(c2[neg], np.mean(s[neg] < 0.15)))
+        T = (ds == test_ds) & ok
+        res = {}
+        for name, hit in (("locked_high", s >= 0.15), ("candidate_replacement", c2 >= t2)):
+            res[name] = {"afib": rate(T & (y == 1), hit), "flutter": rate(T & (y == 2), hit),
+                         "false_alarm": rate(T & (y == 0), hit)}
+        A, B = res["locked_high"], res["candidate_replacement"]
+        res["pass"] = bool(B["afib"][2] > A["afib"][2] and B["flutter"][2] > A["flutter"][2]
+                           and B["false_alarm"][2] - A["false_alarm"][2] <= 0.5)
+        res["threshold"] = t2
+        res["auc"] = {"locked": round(float(roc_auc_score(y[T] > 0, s[T])), 4),
+                      "candidate": round(float(roc_auc_score(y[T] > 0, c2[T])), 4)}
+        return res
+    out["transfer"] = {"train_chapman_test_ptbxl": transfer("chapman", "ptbxl"),
+                       "train_ptbxl_test_chapman": transfer("ptbxl", "chapman")}
     rep = os.path.join(BASE, "reports")
     trees = [[[int(n["is_leaf"]), float(n["value"]), int(n["feature_idx"]), float(n["num_threshold"]),
                int(n["missing_go_to_left"]), int(n["left"]), int(n["right"])] for n in it[0].nodes] for it in m._predictors]
