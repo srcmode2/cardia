@@ -66,6 +66,33 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
         raise core.InputError("consent declined: screening not authorised")
     res = core.ingest(patient_id, samples, fs, source, idempotency_key, environment=environment, lead_config=lead_config)
     if res.get("idempotent_replay"):
+        if symptoms:
+            # Symptoms reported on replay are part of the record:
+            # merge into both copies (column + detail) so the
+            # escalation reason cannot be erased by one edit.
+            _row = c.execute("SELECT symptoms,detail FROM recordings "
+                             "WHERE id=?", (res["recording_id"],)).fetchone()
+            try:
+                _existing = json.loads(_row["symptoms"] or "{}")
+                if not isinstance(_existing, dict):
+                    _existing = {}
+            except Exception:
+                _existing = {}
+            _merged = {**_existing, **symptoms}
+            try:
+                _detail = json.loads(_row["detail"] or "{}")
+            except Exception:
+                _detail = None  # corrupt detail: never overwrite it
+            if isinstance(_detail, dict):
+                _detail["symptoms"] = _merged
+                c.execute("UPDATE recordings SET symptoms=?,detail=? "
+                          "WHERE id=?", (json.dumps(_merged),
+                                         json.dumps(_detail),
+                                         res["recording_id"]))
+            else:
+                c.execute("UPDATE recordings SET symptoms=? WHERE id=?",
+                          (json.dumps(_merged), res["recording_id"]))
+            c.commit()
         urgent = [s for s in URGENT_SYMPTOMS if symptoms.get(s)]
         if urgent and environment == "clinical":
             rid = res["recording_id"]
@@ -80,8 +107,21 @@ def ingest_with_safety(patient_id, samples, fs=300, source="upload",
                 c.commit(); res["urgent_escalation"] = urgent
         return res
     rid, now = res["recording_id"], time.time()
-    c.execute("UPDATE recordings SET tenant_id=?, symptoms=?, device=?, site=?, worker=? WHERE id=?",
-              (tenant_id, json.dumps(symptoms), device, site, worker, rid))
+    # Symptoms are two copies (column + detail): urgent symptoms
+    # stored in the column alone could be forged away to {} and
+    # still verify clean (verified live 2026-12-31).
+    _row = c.execute("SELECT detail FROM recordings WHERE id=?",
+                     (rid,)).fetchone()
+    try:
+        _detail = json.loads(_row["detail"] or "{}")
+        if not isinstance(_detail, dict):
+            _detail = {}
+    except Exception:
+        _detail = {}
+    _detail["symptoms"] = symptoms
+    c.execute("UPDATE recordings SET tenant_id=?, symptoms=?, device=?, site=?, worker=?, detail=? WHERE id=?",
+              (tenant_id, json.dumps(symptoms), device, site, worker,
+               json.dumps(_detail), rid))
     c.execute("UPDATE tasks SET tenant_id=? WHERE recording_id=?", (tenant_id, rid))
     urgent = [s for s in URGENT_SYMPTOMS if symptoms.get(s)]
     hr = res.get("heart_rate_bpm") or 0

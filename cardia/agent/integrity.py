@@ -8,7 +8,7 @@ def verify(tenant_id="default"):
     tenant_id = core.validate_tenant_id(tenant_id)
     c = core.db(); issues = []
     recs = c.execute("SELECT id,band,state,detail,afib_score,quality_score,environment,created,"
-                     "model_version,protocol_version,lead_config,fs,n_samples,hr "
+                     "model_version,protocol_version,lead_config,fs,n_samples,hr,symptoms "
                      "FROM recordings WHERE tenant_id=?",
                      (tenant_id,)).fetchall()
     # Corrupt band/score/state previously verified 'clean': band='low'
@@ -241,7 +241,8 @@ def verify(tenant_id="default"):
                 or core.hr_corrupt(r["hr"],
                                    detail.get("heart_rate_bpm"))
                 or core.created_corrupt(r["created"],
-                                        _audit_ts.get(r["id"])))
+                                        _audit_ts.get(r["id"]))
+                or core.symptoms_corrupt(r["symptoms"], detail))
     corrupt_identity = sum(1 for r in recs if _corrupt_identity(r))
     if corrupt_identity:
         issues.append({"check": "corrupt_provenance_identity",

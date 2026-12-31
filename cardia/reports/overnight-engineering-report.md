@@ -2206,3 +2206,47 @@ limit: copy agreement cannot prove the device truly sampled at
 the recorded fs; device attestation remains a pilot gate.
 Suite 257 passed. Locked thresholds untouched, real data only.
 Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.
+
+## Chapman offset17 combined + forged urgent symptoms (2026-12-31 ~05:45 Dubai)
+Twenty-second disjoint systematic sample, offset 17 (combine
+asserted uniqueness, hash mismatches 0; first fetch attempt hit a
+remote disconnect, retry completed from cache): AFIB n=12
+(11 high/1 unreadable/0 low, coverage 91.7% this sample),
+SR-only 32 low/1 unreadable/0 high, flutter 73.3% of scored
+high, OTHER_noSR 5.8% high.
+Combined n=6,625 unique, 0 overlap: AFIB n=258, 199 high/
+12 borderline/8 low/39 unreadable, coverage 84.9% Wilson
+[0.800,0.887] remains the clear weakness (quality gate rejects
+~1 in 6-7 AFIB in this 10s/500Hz domain), scored sensitivity
+high 199/219 [0.863,0.940], high-or-borderline 211/219
+[0.930,0.981], missed-low 8. SR-only specificity 850/851
+[0.993,1.000], AUC 0.998. Flutter 75.2% of scored high;
+OTHER_noSR 5.2% high. Subgroups AFIB scored >=65 145/158,
+<65 54/61, female 82/89, male 117/130; SR-only high 1
+(<65 male) - still too small for fairness claims. Caveats
+unchanged: 10s below >=30s preferred, label errata, systematic
+sample not full database. Thresholds NOT changed to chase
+coverage or missed lows. Not clinical validation.
+
+Adversarial: urgent symptoms lived only in recordings.symptoms.
+Forging syncope away to {} on a real AFib trace verified clean,
+queue unflagged, decidable - the recorded reason for same-day
+escalation erased by one edit (verified live). Clinical ingest
+now writes symptoms as two copies (column + detail JSON, incl.
+merge on idempotent replay, corrupt detail never overwritten);
+copies must agree and be well-formed (known keys, boolean/null)
+in the recording_provenance gate, queue provenance_corrupt
+flag, and integrity corrupt_provenance_identity. Absent copy
+(legacy/core-only ingest) is not a disagreement. Regression
+test test_forged_symptoms_not_clean_or_decidable. Research:
+red-flag presenting symptoms (syncope, chest pain, severe
+breathlessness) drive escalation and disposition independent of
+the ECG result, and record amendments must preserve the
+original entry with an audit trail - a symptom history that
+silently becomes "no symptoms" is exactly the alteration that
+must surface. Honest limit: copy agreement cannot prove the
+symptoms were truly reported; editing both copies consistently
+is only caught by the audit hash chain / urgent-task detail,
+and pre-fix legacy rows have only the column copy.
+Suite 258 passed. Locked thresholds untouched, real data only.
+Register unchanged honest 30 PASS / 17 PARTIAL / 3 BLOCKED.

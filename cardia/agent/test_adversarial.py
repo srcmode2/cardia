@@ -2456,3 +2456,45 @@ def test_forged_waveform_fs_or_hr_not_clean_or_decidable():
     c.commit(); c.close()
     assert core.clinician_decision(rid, "afib_confirmed",
                                    actor="dr")["label"] == "afib_confirmed"
+
+def test_forged_symptoms_not_clean_or_decidable():
+    # Urgent symptoms lived only in recordings.symptoms: forging
+    # syncope away to {} verified clean, queue unflagged, decidable
+    # - the same-day escalation reason erased by one edit.
+    from . import integrity
+    pid = _patient()
+    r = clinical.ingest_with_safety(pid, AFIB, 300,
+                                    symptoms={"syncope": True})
+    rid = r["recording_id"]
+    assert r["band"] == "high" and r["urgent_escalation"] == ["syncope"]
+    assert integrity.verify()["verdict"] == "clean"
+    c = core.db()
+    orig = c.execute("SELECT symptoms,detail FROM recordings WHERE id=?",
+                     (rid,)).fetchone()
+    import json as _json
+    forged_detail = _json.loads(orig["detail"])
+    forged_detail["symptoms"] = {}
+    for sql, params in (
+            ("UPDATE recordings SET symptoms='{}' WHERE id=?", (rid,)),
+            ("UPDATE recordings SET detail=? WHERE id=?",
+             (_json.dumps(forged_detail), rid)),
+            ("UPDATE recordings SET symptoms='not-json' WHERE id=?",
+             (rid,)),
+            ("UPDATE recordings SET symptoms=? WHERE id=?",
+             (_json.dumps({"syncope": "yes"}), rid))):
+        c.execute(sql, params); c.commit()
+        v = integrity.verify()
+        assert v["verdict"] != "clean", sql
+        assert any(i["check"] == "corrupt_provenance_identity"
+                   for i in v["issues"]), sql
+        assert any(t["provenance_corrupt"] for t in core.queue()
+                   if t["recording_id"] == rid), sql
+        with pytest.raises(core.InputError):
+            core.clinician_decision(rid, "afib_confirmed", actor="dr")
+        c.execute("UPDATE recordings SET symptoms=?,detail=? WHERE id=?",
+                  (orig["symptoms"], orig["detail"], rid))
+        c.commit()
+        assert integrity.verify()["verdict"] == "clean", sql
+    c.close()
+    assert core.clinician_decision(rid, "afib_confirmed",
+                                   actor="dr")["label"] == "afib_confirmed"
