@@ -1,0 +1,173 @@
+{
+ "stage": "development (no holdout data used)",
+ "existing_gate_dev": {
+  "af_n": 3579,
+  "af_hit": 2329,
+  "af_sens": 65.07,
+  "af_ci": [
+   63.5,
+   66.62
+  ],
+  "nsr_n": 788,
+  "nsr_fa": 27,
+  "nsr_fa_pct": 3.43,
+  "nsr_ci": [
+   2.37,
+   4.94
+  ],
+  "accepted": 3048,
+  "accepted_unreadable_like": 95,
+  "unreadable_like_share_pct": 3.117
+ },
+ "grid": [
+  {
+   "tc": 0.9,
+   "wr": 0.1,
+   "dev": {
+    "af_n": 3579,
+    "af_hit": 2489,
+    "af_sens": 69.54,
+    "af_ci": [
+     68.02,
+     71.03
+    ],
+    "nsr_n": 788,
+    "nsr_fa": 30,
+    "nsr_fa_pct": 3.81,
+    "nsr_ci": [
+     2.68,
+     5.38
+    ],
+    "accepted": 3227,
+    "accepted_unreadable_like": 95,
+    "unreadable_like_share_pct": 2.944
+   },
+   "passes_dev": true
+  },
+  {
+   "tc": 0.9,
+   "wr": 0.2,
+   "dev": {
+    "af_n": 3579,
+    "af_hit": 2505,
+    "af_sens": 69.99,
+    "af_ci": [
+     68.47,
+     71.47
+    ],
+    "nsr_n": 788,
+    "nsr_fa": 31,
+    "nsr_fa_pct": 3.93,
+    "nsr_ci": [
+     2.79,
+     5.53
+    ],
+    "accepted": 3250,
+    "accepted_unreadable_like": 95,
+    "unreadable_like_share_pct": 2.923
+   },
+   "passes_dev": true
+  },
+  {
+   "tc": 0.9,
+   "wr": 0.3,
+   "dev": {
+    "af_n": 3579,
+    "af_hit": 2526,
+    "af_sens": 70.58,
+    "af_ci": [
+     69.06,
+     72.05
+    ],
+    "nsr_n": 788,
+    "nsr_fa": 31,
+    "nsr_fa_pct": 3.93,
+    "nsr_ci": [
+     2.79,
+     5.53
+    ],
+    "accepted": 3274,
+    "accepted_unreadable_like": 95,
+    "unreadable_like_share_pct": 2.902
+   },
+   "passes_dev": true
+  },
+  {
+   "tc": 0.95,
+   "wr": 0.1,
+   "dev": {
+    "af_n": 3579,
+    "af_hit": 2389,
+    "af_sens": 66.75,
+    "af_ci": [
+     65.19,
+     68.28
+    ],
+    "nsr_n": 788,
+    "nsr_fa": 28,
+    "nsr_fa_pct": 3.55,
+    "nsr_ci": [
+     2.47,
+     5.09
+    ],
+    "accepted": 3111,
+    "accepted_unreadable_like": 95,
+    "unreadable_like_share_pct": 3.054
+   },
+   "passes_dev": true
+  },
+  {
+   "tc": 0.95,
+   "wr": 0.2,
+   "dev": {
+    "af_n": 3579,
+    "af_hit": 2391,
+    "af_sens": 66.81,
+    "af_ci": [
+     65.25,
+     68.33
+    ],
+    "nsr_n": 788,
+    "nsr_fa": 28,
+    "nsr_fa_pct": 3.55,
+    "nsr_ci": [
+     2.47,
+     5.09
+    ],
+    "accepted": 3118,
+    "accepted_unreadable_like": 95,
+    "unreadable_like_share_pct": 3.047
+   },
+   "passes_dev": true
+  },
+  {
+   "tc": 0.95,
+   "wr": 0.3,
+   "dev": {
+    "af_n": 3579,
+    "af_hit": 2396,
+    "af_sens": 66.95,
+    "af_ci": [
+     65.39,
+     68.47
+    ],
+    "nsr_n": 788,
+    "nsr_fa": 28,
+    "nsr_fa_pct": 3.55,
+    "nsr_ci": [
+     2.47,
+     5.09
+    ],
+    "accepted": 3123,
+    "accepted_unreadable_like": 95,
+    "unreadable_like_share_pct": 3.042
+   },
+   "passes_dev": true
+  }
+ ],
+ "chosen": {
+  "tc": 0.9,
+  "wr": 0.3
+ },
+ "decision": "candidate frozen"
+}
