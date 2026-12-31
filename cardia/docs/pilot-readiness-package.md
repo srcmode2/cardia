@@ -134,7 +134,7 @@ crash-recovery drill (kill worker mid-ingest, mid-send) with zero lost/duplicate
 clinical tasks; DLQ alert reaches a named operator. Owner: Glen (device samples/
 access), Everest (drills/tooling).
 
-## 4. Clinician-reviewed workflow — PARTIAL (built, never clinician-reviewed)
+## 4. Clinician-reviewed workflow — BLOCKED on named clinical owner (critical path)
 
 Evidence: three layers (`docs/three-layers.md`) — L1 intelligence (no decisions),
 L2 governance (protocol/consent/episode states, agent cannot bypass), L3
@@ -148,7 +148,15 @@ predictions from diagnoses, incomplete CHA₂DS₂-VA = score None (never zero).
 Tests: `agent/test_clinical.py` 16, `agent/test_agent.py` 17,
 `agent/test_lead_alerts.py` 8, `agent/test_consistency.py` 9.
 Gaps: **no clinician has reviewed this workflow; protocol v0.1-draft, approved_by
-None.** No named-owner roster, no SLA tiers approved, no demographics/identity
+None — CRITICAL-PATH BLOCKER.** Every implemented rule (eligibility, HR
+thresholds, repeat/rerecord intervals, escalation/acknowledgement SLAs, referral
+gating, CHA2DS2-VA use, urgent symptoms, second-unreadable 12-lead rule) is
+UNAPPROVED pending a named clinical owner: see
+`docs/clinical-owner-approval-pack.md` (rule-by-rule current value, evidence,
+risk if wrong, decision needed, approve/change/reject signature blocks).
+Engineering implemented and tested these rules; that is not clinical
+authorisation and engineering cannot self-approve. No clinician is named
+because none has agreed to own it. No named-owner roster, no SLA tiers approved, no demographics/identity
 correction workflow, no point-of-care two-identifier check, queue is offset-paginated
 (cursor needed at scale), corrupt rows surfaced not auto-repaired, no operator
 repair tooling.
@@ -230,7 +238,7 @@ Owner: Glen (provider contract, site rosters), clinical owner (SLA), Everest
 | 1 | Reproducible model evaluation | PARTIAL | No prospective/site data |
 | 2 | Database + tenant isolation | PARTIAL | Postgres/RLS/Docker unexecuted |
 | 3 | Durable ingestion + recovery | PARTIAL | No verified device samples |
-| 4 | Clinician-reviewed workflow | PARTIAL | No clinical owner |
+| 4 | Clinician-reviewed workflow | BLOCKED | No named clinical owner — critical path; protocol 0.1-draft approved_by None, all rules UNAPPROVED (`docs/clinical-owner-approval-pack.md`) |
 | 5 | Regulatory + privacy | NOT READY | PPB/DHA/DPIA not started |
 | 6 | Incident + escalation procedures | PARTIAL | Never drilled with people |
 | 7 | High-priority → accountable clinician | NOT PROVEN | No notification provider/roster |

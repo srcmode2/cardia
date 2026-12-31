@@ -76,14 +76,16 @@
   {
    "id": 4,
    "name": "Clinician-reviewed workflow",
-   "state": "PARTIAL",
+   "state": "BLOCKED",
    "evidence": [
     "docs/clinical-workflow-specification.md",
     "docs/three-layers.md",
-    "agent/test_clinical.py"
+    "agent/test_clinical.py",
+    "docs/clinical-owner-approval-pack.md",
+    "agent/protocol.py"
    ],
-   "blocker": "No clinical owner; protocol 0.1-draft approved_by None; no roster/SLA",
-   "owner": "clinical owner (unnamed) + Glen"
+   "blocker": "CRITICAL PATH: no named clinical owner; protocol 0.1-draft approved_by None; all workflow rules UNAPPROVED pending clinician approve/change/reject per rule; no roster/SLA. Engineering cannot self-approve.",
+   "owner": "Glen (recruit named clinical owner) + clinical owner (unnamed \u2014 blocker)"
   },
   {
    "id": 5,
@@ -119,5 +121,7 @@
    "blocker": "Notification provider none (queued_no_provider); no roster; no SLA measured; actor strings caller-asserted",
    "owner": "Glen + clinical owner + Everest"
   }
- ]
+ ],
+ "clinical_owner": null,
+ "critical_path_blocker": "No named clinical owner: protocol 0.1-draft approved_by None; every implemented workflow rule UNAPPROVED (docs/clinical-owner-approval-pack.md). Engineering cannot self-approve."
 }
