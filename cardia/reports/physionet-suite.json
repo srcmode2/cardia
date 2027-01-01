@@ -1,0 +1,1285 @@
+{
+ "protocol": "cardia/reports/patient-level-preregistration-v4.md",
+ "seed": 7,
+ "fs_analysis": 250,
+ "window_s": 30,
+ "server_env": {
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "cpus": 4,
+  "python": "3.12.16"
+ },
+ "patients": {
+  "AF": [
+   {
+    "windows": 1227,
+    "readable": 1070,
+    "high": 96,
+    "unreadable_or_error": 157,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 10.22,
+    "record": "04015",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "high": 96,
+     "borderline": 22,
+     "unreadable": 157,
+     "low": 952
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1220,
+    "high": 294,
+    "unreadable_or_error": 7,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 10.22,
+    "record": "04043",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 876,
+     "high": 294,
+     "unreadable": 7,
+     "borderline": 50
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1143,
+    "high": 11,
+    "unreadable_or_error": 84,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 10.22,
+    "record": "04048",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 1129,
+     "high": 11,
+     "unreadable": 84,
+     "borderline": 3
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1208,
+    "high": 95,
+    "unreadable_or_error": 19,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 10.22,
+    "record": "04126",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 979,
+     "unreadable": 19,
+     "high": 95,
+     "borderline": 134
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1202,
+    "high": 638,
+    "unreadable_or_error": 25,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 10.22,
+    "record": "04746",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 553,
+     "unreadable": 25,
+     "borderline": 11,
+     "high": 638
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1225,
+    "high": 170,
+    "unreadable_or_error": 2,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 10.22,
+    "record": "04908",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 1029,
+     "unreadable": 2,
+     "borderline": 26,
+     "high": 170
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1217,
+    "high": 883,
+    "unreadable_or_error": 10,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 10.22,
+    "record": "04936",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 269,
+     "high": 883,
+     "borderline": 65,
+     "unreadable": 10
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1131,
+    "high": 4,
+    "unreadable_or_error": 96,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 10.22,
+    "record": "05091",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 1114,
+     "unreadable": 96,
+     "borderline": 13,
+     "high": 4
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1164,
+    "high": 716,
+    "unreadable_or_error": 63,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 10.22,
+    "record": "05121",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 412,
+     "unreadable": 63,
+     "borderline": 36,
+     "high": 716
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1186,
+    "high": 78,
+    "unreadable_or_error": 41,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 10.22,
+    "record": "05261",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 1011,
+     "borderline": 97,
+     "high": 78,
+     "unreadable": 41
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 947,
+    "high": 882,
+    "unreadable_or_error": 280,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 10.22,
+    "record": "06426",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "high": 882,
+     "unreadable": 280,
+     "borderline": 23,
+     "low": 42
+    }
+   },
+   {
+    "windows": 1110,
+    "readable": 1055,
+    "high": 22,
+    "unreadable_or_error": 55,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 9.25,
+    "record": "06453",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 1014,
+     "unreadable": 55,
+     "high": 22,
+     "borderline": 19
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1175,
+    "high": 790,
+    "unreadable_or_error": 52,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 10.22,
+    "record": "06995",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "high": 790,
+     "unreadable": 52,
+     "borderline": 140,
+     "low": 245
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 965,
+    "high": 956,
+    "unreadable_or_error": 262,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 10.22,
+    "record": "07162",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "high": 956,
+     "unreadable": 262,
+     "borderline": 8,
+     "low": 1
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 830,
+    "high": 682,
+    "unreadable_or_error": 397,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 10.22,
+    "record": "07859",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "high": 682,
+     "unreadable": 397,
+     "borderline": 94,
+     "low": 54
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1140,
+    "high": 715,
+    "unreadable_or_error": 87,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 10.22,
+    "record": "07879",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "borderline": 22,
+     "high": 715,
+     "low": 403,
+     "unreadable": 87
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1227,
+    "high": 203,
+    "unreadable_or_error": 0,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 10.22,
+    "record": "07910",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 1009,
+     "borderline": 15,
+     "high": 203
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1225,
+    "high": 928,
+    "unreadable_or_error": 2,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 10.22,
+    "record": "08215",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 245,
+     "borderline": 52,
+     "unreadable": 2,
+     "high": 928
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1126,
+    "high": 623,
+    "unreadable_or_error": 101,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 10.22,
+    "record": "08219",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "unreadable": 101,
+     "borderline": 179,
+     "low": 324,
+     "high": 623
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1211,
+    "high": 257,
+    "unreadable_or_error": 16,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 10.22,
+    "record": "08378",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "borderline": 26,
+     "low": 928,
+     "high": 257,
+     "unreadable": 16
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1122,
+    "high": 852,
+    "unreadable_or_error": 105,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 10.22,
+    "record": "08405",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 262,
+     "unreadable": 105,
+     "borderline": 8,
+     "high": 852
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1223,
+    "high": 53,
+    "unreadable_or_error": 4,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 10.22,
+    "record": "08434",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 1138,
+     "unreadable": 4,
+     "borderline": 32,
+     "high": 53
+    }
+   },
+   {
+    "windows": 1227,
+    "readable": 1140,
+    "high": 770,
+    "unreadable_or_error": 87,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 10.22,
+    "record": "08455",
+    "fs_native": 250,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 368,
+     "unreadable": 87,
+     "borderline": 2,
+     "high": 770
+    }
+   }
+  ],
+  "NSR": [
+   {
+    "windows": 3054,
+    "readable": 2669,
+    "high": 12,
+    "unreadable_or_error": 385,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 25.45,
+    "record": "16265",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2571,
+     "borderline": 86,
+     "high": 12,
+     "unreadable": 385
+    }
+   },
+   {
+    "windows": 3000,
+    "readable": 2578,
+    "high": 5,
+    "unreadable_or_error": 422,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 25.0,
+    "record": "16272",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2558,
+     "high": 5,
+     "borderline": 15,
+     "unreadable": 422
+    }
+   },
+   {
+    "windows": 2956,
+    "readable": 2479,
+    "high": 133,
+    "unreadable_or_error": 477,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.63,
+    "record": "16273",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2205,
+     "borderline": 141,
+     "high": 133,
+     "unreadable": 477
+    }
+   },
+   {
+    "windows": 2877,
+    "readable": 2588,
+    "high": 2,
+    "unreadable_or_error": 289,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 23.98,
+    "record": "16420",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2570,
+     "unreadable": 289,
+     "borderline": 16,
+     "high": 2
+    }
+   },
+   {
+    "windows": 3114,
+    "readable": 2531,
+    "high": 2,
+    "unreadable_or_error": 583,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 25.95,
+    "record": "16483",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2524,
+     "unreadable": 583,
+     "borderline": 5,
+     "high": 2
+    }
+   },
+   {
+    "windows": 2949,
+    "readable": 2822,
+    "high": 253,
+    "unreadable_or_error": 127,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.57,
+    "record": "16539",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2076,
+     "borderline": 493,
+     "high": 253,
+     "unreadable": 127
+    }
+   },
+   {
+    "windows": 2876,
+    "readable": 2605,
+    "high": 27,
+    "unreadable_or_error": 271,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 23.97,
+    "record": "16773",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2446,
+     "borderline": 132,
+     "high": 27,
+     "unreadable": 271
+    }
+   },
+   {
+    "windows": 2938,
+    "readable": 2802,
+    "high": 0,
+    "unreadable_or_error": 136,
+    "P1_any_high": false,
+    "P2_majority_high": false,
+    "hours": 24.48,
+    "record": "16786",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2799,
+     "borderline": 3,
+     "unreadable": 136
+    }
+   },
+   {
+    "windows": 2829,
+    "readable": 2444,
+    "high": 51,
+    "unreadable_or_error": 385,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 23.57,
+    "record": "16795",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2223,
+     "borderline": 170,
+     "unreadable": 385,
+     "high": 51
+    }
+   },
+   {
+    "windows": 2776,
+    "readable": 2547,
+    "high": 96,
+    "unreadable_or_error": 229,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 23.13,
+    "record": "17052",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2266,
+     "borderline": 185,
+     "high": 96,
+     "unreadable": 229
+    }
+   },
+   {
+    "windows": 2925,
+    "readable": 2477,
+    "high": 7,
+    "unreadable_or_error": 448,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.38,
+    "record": "17453",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2427,
+     "borderline": 43,
+     "high": 7,
+     "unreadable": 448
+    }
+   },
+   {
+    "windows": 3114,
+    "readable": 2696,
+    "high": 5,
+    "unreadable_or_error": 418,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 25.95,
+    "record": "18177",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2626,
+     "borderline": 65,
+     "high": 5,
+     "unreadable": 418
+    }
+   },
+   {
+    "windows": 2849,
+    "readable": 2511,
+    "high": 8,
+    "unreadable_or_error": 338,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 23.74,
+    "record": "18184",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2485,
+     "borderline": 18,
+     "high": 8,
+     "unreadable": 338
+    }
+   },
+   {
+    "windows": 2856,
+    "readable": 2417,
+    "high": 2,
+    "unreadable_or_error": 439,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 23.8,
+    "record": "19088",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "unreadable": 439,
+     "low": 2390,
+     "high": 2,
+     "borderline": 25
+    }
+   },
+   {
+    "windows": 2901,
+    "readable": 2308,
+    "high": 0,
+    "unreadable_or_error": 593,
+    "P1_any_high": false,
+    "P2_majority_high": false,
+    "hours": 24.18,
+    "record": "19090",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2306,
+     "borderline": 2,
+     "unreadable": 593
+    }
+   },
+   {
+    "windows": 2788,
+    "readable": 2404,
+    "high": 0,
+    "unreadable_or_error": 384,
+    "P1_any_high": false,
+    "P2_majority_high": false,
+    "hours": 23.23,
+    "record": "19093",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "unreadable": 384,
+     "low": 2374,
+     "borderline": 30
+    }
+   },
+   {
+    "windows": 2900,
+    "readable": 2402,
+    "high": 5,
+    "unreadable_or_error": 498,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.17,
+    "record": "19140",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "low": 2362,
+     "borderline": 35,
+     "high": 5,
+     "unreadable": 498
+    }
+   },
+   {
+    "windows": 2786,
+    "readable": 2498,
+    "high": 1,
+    "unreadable_or_error": 288,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 23.22,
+    "record": "19830",
+    "fs_native": 128,
+    "nonfinite_windows": 0,
+    "scoring_errors": 0,
+    "band_counts": {
+     "unreadable": 288,
+     "low": 2484,
+     "borderline": 13,
+     "high": 1
+    }
+   }
+  ]
+ },
+ "exclusions": {
+  "nsr_with_afib_annotation": [],
+  "af_without_afib_annotation": [],
+  "no_published_checksum_for_dat": [
+   "afdb/00735",
+   "afdb/03665"
+  ]
+ },
+ "endpoints_P1_primary": {
+  "AF_patients": 23,
+  "sensitivity": [
+   23,
+   23,
+   1.0,
+   [
+    0.8569,
+    1.0
+   ]
+  ],
+  "NSR_patients": 18,
+  "specificity": [
+   3,
+   18,
+   0.16666666666666666,
+   [
+    0.0584,
+    0.3922
+   ]
+  ]
+ },
+ "endpoints_P2_secondary": {
+  "AF_patients_evaluable": 23,
+  "sensitivity": [
+   12,
+   23,
+   0.5217391304347826,
+   [
+    0.3296,
+    0.7076
+   ]
+  ],
+  "NSR_patients_evaluable": 18,
+  "specificity": [
+   18,
+   18,
+   1.0,
+   [
+    0.8241,
+    1.0
+   ]
+  ]
+ },
+ "hours": {
+  "AF": 234.09,
+  "NSR": 437.4
+ },
+ "false_flags_per_NSR_hour": {
+  "P1_any_high_windows_total": 609,
+  "per_hour": 1.392
+ },
+ "stage1_seconds": 925.9,
+ "noise_stress": {
+  "clean": {
+   "AF_windows": 60,
+   "AF_high": 51,
+   "AF_sensitivity": [
+    51,
+    60,
+    0.85,
+    [
+     0.7389,
+     0.919
+    ]
+   ],
+   "AF_unreadable": 7,
+   "NSR_windows": 60,
+   "NSR_not_high": 60,
+   "NSR_specificity": [
+    60,
+    60,
+    1.0,
+    [
+     0.9398,
+     1.0
+    ]
+   ],
+   "NSR_unreadable": 9
+  },
+  "em": {
+   "24dB": {
+    "AF_windows": 60,
+    "AF_high": 45,
+    "AF_sensitivity": [
+     45,
+     60,
+     0.75,
+     [
+      0.6277,
+      0.8422
+     ]
+    ],
+    "AF_unreadable": 13,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 9
+   },
+   "18dB": {
+    "AF_windows": 60,
+    "AF_high": 42,
+    "AF_sensitivity": [
+     42,
+     60,
+     0.7,
+     [
+      0.5749,
+      0.801
+     ]
+    ],
+    "AF_unreadable": 15,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 9
+   },
+   "12dB": {
+    "AF_windows": 60,
+    "AF_high": 37,
+    "AF_sensitivity": [
+     37,
+     60,
+     0.6166666666666667,
+     [
+      0.4902,
+      0.7291
+     ]
+    ],
+    "AF_unreadable": 21,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 9
+   },
+   "6dB": {
+    "AF_windows": 60,
+    "AF_high": 31,
+    "AF_sensitivity": [
+     31,
+     60,
+     0.5166666666666667,
+     [
+      0.3931,
+      0.6383
+     ]
+    ],
+    "AF_unreadable": 27,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 13
+   },
+   "0dB": {
+    "AF_windows": 60,
+    "AF_high": 6,
+    "AF_sensitivity": [
+     6,
+     60,
+     0.1,
+     [
+      0.0466,
+      0.2015
+     ]
+    ],
+    "AF_unreadable": 52,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 20
+   }
+  },
+  "ma": {
+   "24dB": {
+    "AF_windows": 60,
+    "AF_high": 45,
+    "AF_sensitivity": [
+     45,
+     60,
+     0.75,
+     [
+      0.6277,
+      0.8422
+     ]
+    ],
+    "AF_unreadable": 13,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 9
+   },
+   "18dB": {
+    "AF_windows": 60,
+    "AF_high": 46,
+    "AF_sensitivity": [
+     46,
+     60,
+     0.7666666666666667,
+     [
+      0.6456,
+      0.8556
+     ]
+    ],
+    "AF_unreadable": 12,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 9
+   },
+   "12dB": {
+    "AF_windows": 60,
+    "AF_high": 43,
+    "AF_sensitivity": [
+     43,
+     60,
+     0.7166666666666667,
+     [
+      0.5923,
+      0.8149
+     ]
+    ],
+    "AF_unreadable": 14,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 9
+   },
+   "6dB": {
+    "AF_windows": 60,
+    "AF_high": 40,
+    "AF_sensitivity": [
+     40,
+     60,
+     0.6666666666666666,
+     [
+      0.5406,
+      0.7727
+     ]
+    ],
+    "AF_unreadable": 18,
+    "NSR_windows": 60,
+    "NSR_not_high": 59,
+    "NSR_specificity": [
+     59,
+     60,
+     0.9833333333333333,
+     [
+      0.9114,
+      0.9971
+     ]
+    ],
+    "NSR_unreadable": 9
+   },
+   "0dB": {
+    "AF_windows": 60,
+    "AF_high": 23,
+    "AF_sensitivity": [
+     23,
+     60,
+     0.38333333333333336,
+     [
+      0.2709,
+      0.5098
+     ]
+    ],
+    "AF_unreadable": 37,
+    "NSR_windows": 60,
+    "NSR_not_high": 59,
+    "NSR_specificity": [
+     59,
+     60,
+     0.9833333333333333,
+     [
+      0.9114,
+      0.9971
+     ]
+    ],
+    "NSR_unreadable": 11
+   }
+  },
+  "bw": {
+   "24dB": {
+    "AF_windows": 60,
+    "AF_high": 46,
+    "AF_sensitivity": [
+     46,
+     60,
+     0.7666666666666667,
+     [
+      0.6456,
+      0.8556
+     ]
+    ],
+    "AF_unreadable": 12,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 9
+   },
+   "18dB": {
+    "AF_windows": 60,
+    "AF_high": 46,
+    "AF_sensitivity": [
+     46,
+     60,
+     0.7666666666666667,
+     [
+      0.6456,
+      0.8556
+     ]
+    ],
+    "AF_unreadable": 12,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 9
+   },
+   "12dB": {
+    "AF_windows": 60,
+    "AF_high": 49,
+    "AF_sensitivity": [
+     49,
+     60,
+     0.8166666666666667,
+     [
+      0.7008,
+      0.8944
+     ]
+    ],
+    "AF_unreadable": 9,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 9
+   },
+   "6dB": {
+    "AF_windows": 60,
+    "AF_high": 46,
+    "AF_sensitivity": [
+     46,
+     60,
+     0.7666666666666667,
+     [
+      0.6456,
+      0.8556
+     ]
+    ],
+    "AF_unreadable": 12,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 9
+   },
+   "0dB": {
+    "AF_windows": 60,
+    "AF_high": 37,
+    "AF_sensitivity": [
+     37,
+     60,
+     0.6166666666666667,
+     [
+      0.4902,
+      0.7291
+     ]
+    ],
+    "AF_unreadable": 21,
+    "NSR_windows": 60,
+    "NSR_not_high": 60,
+    "NSR_specificity": [
+     60,
+     60,
+     1.0,
+     [
+      0.9398,
+      1.0
+     ]
+    ],
+    "NSR_unreadable": 9
+   }
+  }
+ },
+ "noise_selection": {
+  "AF_candidates": 10952,
+  "NSR_candidates": 52488,
+  "AF_selected": 60,
+  "NSR_selected": 60,
+  "seed": 7
+ },
+ "total_seconds": 979.5
+}
