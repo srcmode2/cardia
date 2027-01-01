@@ -47,10 +47,26 @@ def wilson(k, n, z=1.96):
 _sums_cache = {}
 
 
+def _get(url, timeout=120):
+    """GET with bounded retry on transient network errors (connect or read timeouts, 5xx, 429)."""
+    last = None
+    for attempt in range(5):
+        try:
+            r = requests.get(url, timeout=timeout)
+            if r.status_code in (429, 500, 502, 503, 504):
+                last = RuntimeError(f"HTTP {r.status_code}")
+            else:
+                r.raise_for_status()
+                return r
+        except requests.RequestException as e:
+            last = e
+        time.sleep(2 ** attempt)
+    raise RuntimeError(f"failed after retries: {url}: {last}")
+
+
 def _sums(db):
     if db not in _sums_cache:
-        r = requests.get(f"https://physionet.org/files/{db}/1.0.0/SHA256SUMS.txt", timeout=120)
-        r.raise_for_status()
+        r = _get(f"https://physionet.org/files/{db}/1.0.0/SHA256SUMS.txt")
         d = {}
         for line in r.text.splitlines():
             p = line.split()
@@ -100,8 +116,7 @@ def sha256(path):
 
 
 def records_of(db):
-    r = requests.get(f"https://physionet.org/files/{db}/1.0.0/RECORDS", timeout=120)
-    r.raise_for_status()
+    r = _get(f"https://physionet.org/files/{db}/1.0.0/RECORDS")
     return [x.strip() for x in r.text.splitlines() if x.strip()]
 
 

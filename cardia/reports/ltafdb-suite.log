@@ -1,0 +1,121 @@
+[0;93m2027-01-01 15:28:01.496558883 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+/home/runner/work/cardia/cardia/cardia/validation/ltafdb_suite.py:79: DeprecationWarning: rdrecord is deprecated; use read_record instead (see the migration guide). The legacy name will be removed in a future major release.
+  sig = wfdb.rdrecord(base, channels=[0])
+/home/runner/work/cardia/cardia/cardia/validation/ltafdb_suite.py:80: DeprecationWarning: rdann is deprecated; use read_annotations instead (see the migration guide). The legacy name will be removed in a future major release.
+  ann = wfdb.rdann(base, "atr")
+00: af 227 sinus 2219 P1 True
+01: af 1932 sinus 199 P1 True
+03: af 149 sinus 1234 P1 True
+05: af 0 sinus 2903 P1 True
+06: af 81 sinus 2889 P1 True
+07: af 406 sinus 2214 P1 True
+08: af 0 sinus 3069 P1 True
+10: af 2009 sinus 881 P1 True
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/numpy/lib/_function_base_impl.py:3067: RuntimeWarning: invalid value encountered in divide
+  c /= stddev[:, None]
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/numpy/lib/_function_base_impl.py:3068: RuntimeWarning: invalid value encountered in divide
+  c /= stddev[None, :]
+100: af 114 sinus 2142 P1 True
+101: af 328 sinus 1960 P1 True
+102: af 84 sinus 2738 P1 True
+103: af 1493 sinus 209 P1 True
+104: af 42 sinus 2123 P1 True
+105: af 584 sinus 1479 P1 True
+11: af 3125 sinus 0 P1 True
+110: af 122 sinus 2657 P1 True
+111: af 996 sinus 1806 P1 True
+112: af 893 sinus 1028 P1 True
+113: af 235 sinus 2585 P1 True
+114: af 21 sinus 2748 P1 True
+115: af 2320 sinus 295 P1 True
+116: af 35 sinus 2394 P1 True
+117: af 1100 sinus 1773 P1 True
+118: af 502 sinus 2341 P1 True
+119: af 222 sinus 2249 P1 True
+12: af 2891 sinus 0 P1 True
+120: af 23 sinus 2777 P1 True
+121: af 338 sinus 791 P1 True
+122: af 1036 sinus 956 P1 True
+13: af 591 sinus 1160 P1 True
+15: af 2243 sinus 0 P1 True
+16: af 25 sinus 2714 P1 True
+17: af 2990 sinus 0 P1 True
+18: af 2998 sinus 0 P1 True
+19: af 4 sinus 2789 P1 True
+20: af 2917 sinus 0 P1 True
+200: af 2843 sinus 0 P1 True
+201: af 2871 sinus 0 P1 True
+202: af 2879 sinus 0 P1 True
+203: af 2172 sinus 0 P1 True
+204: af 2202 sinus 0 P1 True
+205: af 2859 sinus 0 P1 True
+206: af 2489 sinus 0 P1 True
+207: af 2849 sinus 0 P1 True
+208: af 2870 sinus 0 P1 True
+21: af 2512 sinus 0 P1 True
+22: af 10 sinus 1836 P1 True
+23: af 676 sinus 1415 P1 True
+24: af 2 sinus 2222 P1 True
+25: af 1948 sinus 0 P1 True
+26: af 1854 sinus 77 P1 True
+28: af 524 sinus 1774 P1 True
+30: af 0 sinus 720 P1 True
+32: af 3 sinus 2098 P1 True
+33: af 2792 sinus 0 P1 True
+34: af 2941 sinus 0 P1 True
+35: af 461 sinus 2230 P1 True
+37: af 1 sinus 1331 P1 True
+38: af 51 sinus 1874 P1 True
+39: af 2465 sinus 352 P1 True
+42: af 587 sinus 1787 P1 True
+43: af 3069 sinus 0 P1 True
+44: af 3041 sinus 0 P1 True
+45: af 256 sinus 2533 P1 True
+47: af 0 sinus 2150 P1 True
+48: af 2868 sinus 0 P1 True
+49: af 2873 sinus 0 P1 True
+51: af 150 sinus 2464 P1 True
+53: af 134 sinus 25 P1 True
+54: af 2998 sinus 0 P1 True
+55: af 480 sinus 2565 P1 True
+56: af 1052 sinus 1833 P1 True
+58: af 749 sinus 1260 P1 True
+60: af 2678 sinus 0 P1 True
+62: af 2936 sinus 0 P1 True
+64: af 685 sinus 0 P1 True
+65: af 3088 sinus 0 P1 True
+68: af 2866 sinus 0 P1 True
+69: af 2840 sinus 0 P1 True
+70: af 3130 sinus 0 P1 True
+71: af 2884 sinus 0 P1 True
+72: af 2405 sinus 449 P1 True
+74: af 2113 sinus 0 P1 True
+75: af 2496 sinus 0 P1 True
+# Pre-registered v5: LTAFDB ambulatory long-term analysis
+
+Protocol: `cardia/reports/ltafdb-preregistration-v5.md`. Locked product at locked thresholds; 30 s windows at 250 Hz; seed 7.
+
+## Records
+
+- Listed 84; analysed 84; hours analysed 1960.6
+- AF patients 80; negative patients 4
+- Excluded: {'no_published_checksum_for_dat': []}
+
+## Patient level
+
+- P1 sensitivity: 80/80 = 1.000 (95% CI 0.954–1.000)
+- P1 specificity: 0/4
+- P2 sensitivity: 43/80
+- P2 sensitivity is over AF patients with at least 10 readable windows
+
+## Window level
+
+- AF windows 119728; flagged high 102354; unreadable 13538
+- AF window sensitivity 0.855 (Wilson 0.853–0.857; cluster bootstrap [0.8111, 0.8897])
+- Sinus windows 88317; flagged high 2847; unreadable 10907
+- Sinus specificity (unreadable counted as not flagged) 0.9678 (Wilson 0.9666–0.9689)
+- Sinus specificity, readable only 0.9632
+- Sinus high-band windows per hour of sinus rhythm: 3.868
+- Descriptive only. No pass threshold. Not clinical validation.
+
+
