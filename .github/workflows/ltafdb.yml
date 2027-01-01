@@ -30,3 +30,4 @@ jobs:
           git add -f cardia/reports/ltafdb-suite.json cardia/reports/ltafdb-suite.md cardia/reports/ltafdb-suite.log
           git commit -m "LTAFDB suite results (run ${GITHUB_RUN_ID}) [skip ci]"
           git push -u origin "results/ltafdb-${GITHUB_RUN_ID}"
+# run: retry on transient timeouts
