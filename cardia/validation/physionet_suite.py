@@ -55,7 +55,12 @@ def _sums(db):
         for line in r.text.splitlines():
             p = line.split()
             if len(p) == 2:
-                d[p[1].lstrip("*")] = p[0]
+                name = p[1].lstrip("*")
+                while name.startswith("./"):
+                    name = name[2:]
+                d[name] = p[0]
+        if not d:
+            raise RuntimeError(f"{db}/SHA256SUMS.txt parsed to no entries")
         _sums_cache[db] = d
     return _sums_cache[db]
 
@@ -66,7 +71,8 @@ def fetch(db, name):
     path = os.path.join(DL, db, name)
     expect = _sums(db).get(name)
     if expect is None:
-        raise RuntimeError(f"{db}/{name} not listed in SHA256SUMS.txt")
+        sample = sorted(_sums(db))[:3]
+        raise RuntimeError(f"{db}/{name} not listed in SHA256SUMS.txt (sample entries: {sample})")
     if os.path.exists(path) and sha256(path) == expect:
         return path
     last = None
