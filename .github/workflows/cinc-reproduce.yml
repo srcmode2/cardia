@@ -1,0 +1,52 @@
+name: Reproduce CinC validation outputs (from public data)
+on:
+  push:
+    branches: [cinc-reproduce]
+    paths: [".github/workflows/cinc-reproduce.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned requirements
+        run: pip install -r cardia/requirements.txt requests
+      - name: Fetch CinC 2017 (public mirror) and AFDB (PhysioNet, checksum-verified)
+        working-directory: cardia
+        run: |
+          git clone --depth 1 https://github.com/ishaan1539/AtrialFibrilation_ECG_Classification /tmp/cinc
+          mkdir -p data
+          ln -s /tmp/cinc/training2017 data/training2017
+          ls data/training2017 | grep -c "\.mat$"
+          python validation/fetch_physionet.py afdb data/afdb
+      - name: Keep committed copies for comparison
+        working-directory: cardia
+        run: |
+          mkdir -p /tmp/committed
+          cp reports/confusion_cinc_oof.json reports/model-validation-results.json /tmp/committed/
+      - name: Regenerate features and train (seeded)
+        working-directory: cardia
+        run: python train_v2.py 2>&1 | tee reports/cinc-repro-train.log
+      - name: Regenerate out-of-fold validation lane
+        working-directory: cardia
+        run: python -m validation.run_validation_lane 2>&1 | tee reports/cinc-repro-lane.log
+      - name: Regenerate CinC OOF confusion
+        working-directory: cardia
+        run: python validation/patient_level_eval.py 2>&1 | tee reports/cinc-repro-confusion.log
+      - name: Compare with committed outputs
+        working-directory: cardia
+        run: python validation/compare_reproduction.py /tmp/committed reports
+      - name: Publish results to a per-run branch
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -b "results/cinc-repro-${GITHUB_RUN_ID}"
+          git add -f cardia/reports/confusion_cinc_oof.json cardia/reports/model-validation-results.json cardia/reports/cinc-reproduction-check.md cardia/reports/cinc-repro-*.log
+          git commit -m "CinC reproduction results (run ${GITHUB_RUN_ID}) [skip ci]"
+          git push -u origin "results/cinc-repro-${GITHUB_RUN_ID}"
