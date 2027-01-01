@@ -1,0 +1,47 @@
+[0;93m2027-01-01 13:23:28.890343588 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+OOF quality AUC 0.9540532252222701 afib AUC 0.9641053129829378
+25/26/27 saved
+22 done
+23 done
+22/23 saved
+24 hum50 20
+24 hum50 10
+24 hum50 0
+24 wander 20
+24 wander 10
+24 wander 0
+24 muscle 20
+24 muscle 10
+24 muscle 0
+24 saved
+/home/runner/work/cardia/cardia/cardia/validation/run_validation_lane.py:107: DeprecationWarning: rdrecord is deprecated; use read_record instead (see the migration guide). The legacy name will be removed in a future major release.
+  rec = wfdb.rdrecord(f"data/afdb/{rec_name}", channels=[0])
+/home/runner/work/cardia/cardia/cardia/validation/run_validation_lane.py:108: DeprecationWarning: rdann is deprecated; use read_annotations instead (see the migration guide). The legacy name will be removed in a future major release.
+  ann = wfdb.rdann(f"data/afdb/{rec_name}", "atr")
+21 skip 00735 sampto must be greater than sampfrom
+21 skip 03665 sampto must be greater than sampfrom
+21 04015 windows so far 39
+21 04043 windows so far 547
+21 04048 windows so far 604
+21 04126 windows so far 663
+21 04746 windows so far 704
+21 04908 windows so far 768
+21 04936 windows so far 991
+21 05091 windows so far 1039
+21 05121 windows so far 1148
+21 05261 windows so far 1219
+21 06426 windows so far 1352
+21 06453 windows so far 1404
+21 06995 windows so far 1436
+21 07162 windows so far 1442
+21 07859 windows so far 1448
+21 07879 windows so far 1466
+21 07910 windows so far 1508
+21 08215 windows so far 1526
+21 08219 windows so far 1750
+21 08378 windows so far 1801
+21 08405 windows so far 1814
+21 08434 windows so far 1845
+21 08455 windows so far 1861
+21 done 1.0 [0.9999999999999999, 1.0]
+ALL DONE
