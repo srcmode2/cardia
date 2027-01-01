@@ -78,17 +78,16 @@ jobs:
           pattern: chapman-*
           path: /tmp/chapman
           merge-multiple: true
-      - name: Place per-offset results and combine (same script as committed pipeline)
+      - name: Combine the 40 offsets (current deduplicated universe)
         run: |
-          mkdir -p /tmp/committed && cp cardia/reports/external-chapman-*.json /tmp/committed/
           cp /tmp/chapman/*.json cardia/reports/
           python cardia/validation/combine_chapman.py 2>&1 | tee cardia/reports/audit-ci-chapman-combine.log
-          for f in /tmp/committed/external-chapman-*.json; do b=$(basename "$f" .json); [ "$b" = external-chapman-results-combined ] && continue; python cardia/validation/audit_compare_json.py "$f" "cardia/reports/$b.json" "$b" || true; done
-          python cardia/validation/audit_compare_json.py /tmp/committed/external-chapman-results-combined.json cardia/reports/external-chapman-results-combined.json chapman-combined
-      - name: Commit audit results to this branch
-        if: always()
+      - name: Publish results to a fresh results branch (fails loudly)
         run: |
+          set -euo pipefail
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add -f cardia/reports/audit-ci-* cardia/reports/hf-mass-test.json cardia/reports/external-chapman-results-combined.json cardia/validation/audit_compare_json.py cardia/validation/chapman_matrix.py || true
-          git commit -m "Audit heavy reproduction results [skip ci]" && git pull --rebase -q origin audit-2027 && git push || echo "nothing new"
+          git checkout -b "results/heavy-${GITHUB_RUN_ID}"
+          git add -f cardia/reports/audit-ci-* cardia/reports/external-chapman-*.json cardia/reports/hf-mass-test.json
+          git commit -m "Heavy audit results (run ${GITHUB_RUN_ID}) [skip ci]"
+          git push -u origin "results/heavy-${GITHUB_RUN_ID}"

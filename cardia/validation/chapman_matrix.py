@@ -9,6 +9,7 @@ rows = []
 for f in files:
     m = re.search(r"offset(\d+)\.json$", f)
     off = int(m.group(1)) if m else 0
-    pre_dedupe = off in (0, 25, 50, 75, 100, 125)
-    rows.append({"offset": off, "file": f, "universe": "sha-order" if pre_dedupe else "dedup"})
+    # All 40 offsets use the deduplicated universe (reproducible from repository code).
+    # The pre-dedupe sha-order variant is kept only to document the superseded 12,007 run.
+    rows.append({"offset": off, "file": f, "universe": "dedup"})
 print(json.dumps({"include": rows}))
