@@ -1,0 +1,2701 @@
+{
+ "offset": 125,
+ "step": 151,
+ "universe_records": 45152,
+ "sample_n": 299,
+ "rows": [
+  {
+   "record": "WFDBRecords/01/011/JS00130",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0011244416236877441,
+   "template_corr": 0.9946224088168938,
+   "wander_ratio": 0.11417311075201367,
+   "ungated_afib_score": 0.003949463367462158
+  },
+  {
+   "record": "WFDBRecords/01/012/JS00287",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00026482343673706055,
+   "template_corr": 0.9959403753712143,
+   "wander_ratio": 0.07454051187725705,
+   "ungated_afib_score": 0.0030481815338134766
+  },
+  {
+   "record": "WFDBRecords/01/014/JS00441",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.0018197298049926758,
+   "template_corr": 0.9775040879529439,
+   "wander_ratio": 0.0038351557066056865,
+   "ungated_afib_score": 0.818064272403717
+  },
+  {
+   "record": "WFDBRecords/01/015/JS00602",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.003523409366607666,
+   "template_corr": 0.9820839065083684,
+   "wander_ratio": 0.00939993555233586,
+   "ungated_afib_score": 0.8446142077445984
+  },
+  {
+   "record": "WFDBRecords/01/017/JS00764",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.005103170871734619,
+   "template_corr": 0.9997761011735047,
+   "wander_ratio": 0.0013327128040476475,
+   "ungated_afib_score": 0.015375852584838867
+  },
+  {
+   "record": "WFDBRecords/01/018/JS00928",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.0017133355140686035,
+   "template_corr": 0.9926923028820687,
+   "wander_ratio": 0.006631581129435948,
+   "ungated_afib_score": 0.9137594699859619
+  },
+  {
+   "record": "WFDBRecords/02/020/JS01084",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0006228089332580566,
+   "template_corr": 0.9980290074012447,
+   "wander_ratio": 0.021287446226728398,
+   "ungated_afib_score": 0.00023251771926879883
+  },
+  {
+   "record": "WFDBRecords/02/021/JS01242",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00020617246627807617,
+   "template_corr": 0.9966708747790392,
+   "wander_ratio": 0.052556045241649925,
+   "ungated_afib_score": 0.002016425132751465
+  },
+  {
+   "record": "WFDBRecords/02/023/JS01396",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.00021034479141235352,
+   "template_corr": 0.9855469236928254,
+   "wander_ratio": 0.04106736172887353,
+   "ungated_afib_score": 0.8700821995735168
+  },
+  {
+   "record": "WFDBRecords/02/024/JS01551",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.00045669078826904297,
+   "template_corr": 0.9880753835107343,
+   "wander_ratio": 0.02570845933231268,
+   "ungated_afib_score": 0.4920000433921814
+  },
+  {
+   "record": "WFDBRecords/02/026/JS01706",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0005826950073242188,
+   "template_corr": 0.999303777718655,
+   "wander_ratio": 0.02434167958319624,
+   "ungated_afib_score": 0.006592154502868652
+  },
+  {
+   "record": "WFDBRecords/02/027/JS01862",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0002263188362121582,
+   "template_corr": 0.9643640207664954,
+   "wander_ratio": 0.08367150311704705,
+   "ungated_afib_score": 0.007825076580047607
+  },
+  {
+   "record": "WFDBRecords/02/029/JS02017",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.0006978511810302734,
+   "template_corr": 0.9666963295086042,
+   "wander_ratio": 0.1888662545048042,
+   "ungated_afib_score": 0.7986695170402527
+  },
+  {
+   "record": "WFDBRecords/03/030/JS02173",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00025981664657592773,
+   "template_corr": 0.9916233170865383,
+   "wander_ratio": 0.041372905411827476,
+   "ungated_afib_score": 0.002182602882385254
+  },
+  {
+   "record": "WFDBRecords/03/032/JS02333",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0005143880844116211,
+   "template_corr": 0.9959023360775654,
+   "wander_ratio": 0.03267880893135752,
+   "ungated_afib_score": 6.175041198730469e-05
+  },
+  {
+   "record": "WFDBRecords/03/033/JS02497",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.03301447629928589,
+   "template_corr": 0.9132228779172561,
+   "wander_ratio": 0.025941061086144048,
+   "ungated_afib_score": 0.0036143064498901367
+  },
+  {
+   "record": "WFDBRecords/03/035/JS02656",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0026549696922302246,
+   "template_corr": 0.9950066255430206,
+   "wander_ratio": 0.0075255420112799,
+   "ungated_afib_score": 0.00029391050338745117
+  },
+  {
+   "record": "WFDBRecords/03/036/JS02813",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.00013971328735351562,
+   "template_corr": 0.9644781467194312,
+   "wander_ratio": 0.08336232369984271,
+   "ungated_afib_score": 0.5356464982032776
+  },
+  {
+   "record": "WFDBRecords/03/038/JS02970",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 0.000457763671875,
+   "template_corr": 0.9930749207662459,
+   "wander_ratio": 0.009588828674178752,
+   "ungated_afib_score": 4.2319297790527344e-05
+  },
+  {
+   "record": "WFDBRecords/03/039/JS03131",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.012577176094055176,
+   "template_corr": 0.953768146376758,
+   "wander_ratio": 0.013312888684700859,
+   "ungated_afib_score": 0.9449523091316223
+  },
+  {
+   "record": "WFDBRecords/04/041/JS03294",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0005154609680175781,
+   "template_corr": 0.9747938790729549,
+   "wander_ratio": 0.14790102034470887,
+   "ungated_afib_score": 0.002184152603149414
+  },
+  {
+   "record": "WFDBRecords/04/042/JS03448",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.000611424446105957,
+   "template_corr": 0.9968377517058888,
+   "wander_ratio": 0.065092545047528,
+   "ungated_afib_score": 0.00013935565948486328
+  },
+  {
+   "record": "WFDBRecords/04/044/JS03608",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00013518333435058594,
+   "template_corr": 0.9956942415680381,
+   "wander_ratio": 0.01598791481774869,
+   "ungated_afib_score": 0.0003472566604614258
+  },
+  {
+   "record": "WFDBRecords/04/045/JS03767",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0024862289428710938,
+   "template_corr": 0.9949348083856159,
+   "wander_ratio": 0.02718204969128412,
+   "ungated_afib_score": 0.00018280744552612305
+  },
+  {
+   "record": "WFDBRecords/04/047/JS03923",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.002517879009246826,
+   "template_corr": 0.9846082142571984,
+   "wander_ratio": 0.008751027139215514,
+   "ungated_afib_score": 0.005841851234436035
+  },
+  {
+   "record": "WFDBRecords/04/049/JS04081",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.004143059253692627,
+   "template_corr": 0.9940091466798524,
+   "wander_ratio": 0.033672960440677975,
+   "ungated_afib_score": 0.002540409564971924
+  },
+  {
+   "record": "WFDBRecords/05/050/JS04239",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00022965669631958008,
+   "template_corr": 0.9883831092607566,
+   "wander_ratio": 0.05842059863441613,
+   "ungated_afib_score": 0.0004399418830871582
+  },
+  {
+   "record": "WFDBRecords/05/052/JS04398",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.09105855226516724,
+   "template_corr": 0.9013988122755412,
+   "wander_ratio": 0.5345105491121385,
+   "ungated_afib_score": 0.00042241811752319336
+  },
+  {
+   "record": "WFDBRecords/05/053/JS04557",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0010500550270080566,
+   "template_corr": 0.984845254477815,
+   "wander_ratio": 0.10895654313292664,
+   "ungated_afib_score": 0.00026553869247436523
+  },
+  {
+   "record": "WFDBRecords/05/055/JS04713",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 2.276897430419922e-05,
+   "template_corr": 0.9963602373495355,
+   "wander_ratio": 0.003645848596116817,
+   "ungated_afib_score": 0.0002232193946838379
+  },
+  {
+   "record": "WFDBRecords/05/056/JS04871",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00019103288650512695,
+   "template_corr": 0.9920913613285954,
+   "wander_ratio": 0.04091188524606507,
+   "ungated_afib_score": 0.03253048658370972
+  },
+  {
+   "record": "WFDBRecords/05/058/JS05028",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 7.534027099609375e-05,
+   "template_corr": 0.9901698858608159,
+   "wander_ratio": 0.08987280543825603,
+   "ungated_afib_score": 0.0002556443214416504
+  },
+  {
+   "record": "WFDBRecords/05/059/JS05184",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.009841859340667725,
+   "template_corr": 0.9354412661066394,
+   "wander_ratio": 0.06442048340376096,
+   "ungated_afib_score": 0.8454141020774841
+  },
+  {
+   "record": "WFDBRecords/06/061/JS05340",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 0.0006448626518249512,
+   "template_corr": 0.9955831157647953,
+   "wander_ratio": 0.05070452174630405,
+   "ungated_afib_score": 0.0005886554718017578
+  },
+  {
+   "record": "WFDBRecords/06/062/JS05500",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.00028318166732788086,
+   "template_corr": 0.9961841312410833,
+   "wander_ratio": 0.02935027856150148,
+   "ungated_afib_score": 0.0011004209518432617
+  },
+  {
+   "record": "WFDBRecords/06/064/JS05656",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0004819631576538086,
+   "template_corr": 0.9918658440597441,
+   "wander_ratio": 0.01837915786205184,
+   "ungated_afib_score": 0.0005846023559570312
+  },
+  {
+   "record": "WFDBRecords/06/065/JS05809",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.013893365859985352,
+   "template_corr": 0.9486938997145328,
+   "wander_ratio": 0.20401306180576206,
+   "ungated_afib_score": 0.060725271701812744
+  },
+  {
+   "record": "WFDBRecords/06/067/JS05963",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.898726224899292,
+   "template_corr": 0.5236428868362986,
+   "wander_ratio": 0.1494017495212948,
+   "ungated_afib_score": 0.3922930359840393
+  },
+  {
+   "record": "WFDBRecords/06/068/JS06120",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.006708264350891113,
+   "template_corr": 0.9854014780239877,
+   "wander_ratio": 0.012768212722201659,
+   "ungated_afib_score": 0.00020486116409301758
+  },
+  {
+   "record": "WFDBRecords/07/070/JS06282",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0007063150405883789,
+   "template_corr": 0.9850502385928297,
+   "wander_ratio": 0.08221485464457755,
+   "ungated_afib_score": 0.00021475553512573242
+  },
+  {
+   "record": "WFDBRecords/07/071/JS06440",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0054915547370910645,
+   "template_corr": 0.9597306433982999,
+   "wander_ratio": 0.13849591955821014,
+   "ungated_afib_score": 0.952099621295929
+  },
+  {
+   "record": "WFDBRecords/07/073/JS06597",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0013919472694396973,
+   "template_corr": 0.9950278047265385,
+   "wander_ratio": 0.011912994667660114,
+   "ungated_afib_score": 0.00021070241928100586
+  },
+  {
+   "record": "WFDBRecords/07/074/JS06750",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0008919835090637207,
+   "template_corr": 0.9845020313185662,
+   "wander_ratio": 0.0879564267978668,
+   "ungated_afib_score": 0.0001685619354248047
+  },
+  {
+   "record": "WFDBRecords/07/076/JS06906",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.04457223415374756,
+   "template_corr": 0.9322959483010499,
+   "wander_ratio": 0.48491537121233913,
+   "ungated_afib_score": 0.7114890217781067
+  },
+  {
+   "record": "WFDBRecords/07/077/JS07066",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0006230473518371582,
+   "template_corr": 0.9916605616728758,
+   "wander_ratio": 0.03320150669381913,
+   "ungated_afib_score": 0.0028545260429382324
+  },
+  {
+   "record": "WFDBRecords/07/079/JS07226",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0007699728012084961,
+   "template_corr": 0.991545536809871,
+   "wander_ratio": 0.018455936792184675,
+   "ungated_afib_score": 0.0008731484413146973
+  },
+  {
+   "record": "WFDBRecords/08/080/JS07380",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0005396008491516113,
+   "template_corr": 0.9958217943739975,
+   "wander_ratio": 0.019403063975417054,
+   "ungated_afib_score": 0.0006456971168518066
+  },
+  {
+   "record": "WFDBRecords/08/082/JS07535",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00405198335647583,
+   "template_corr": 0.9364383763259645,
+   "wander_ratio": 0.15102249515969254,
+   "ungated_afib_score": 0.5003693699836731
+  },
+  {
+   "record": "WFDBRecords/08/083/JS07691",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0009570717811584473,
+   "template_corr": 0.9977986088204228,
+   "wander_ratio": 0.020083989090906088,
+   "ungated_afib_score": 0.00034177303314208984
+  },
+  {
+   "record": "WFDBRecords/08/085/JS07854",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.000118255615234375,
+   "template_corr": 0.9931275854258845,
+   "wander_ratio": 0.06737528843417111,
+   "ungated_afib_score": 0.0001932978630065918
+  },
+  {
+   "record": "WFDBRecords/08/086/JS08009",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.00020617246627807617,
+   "template_corr": 0.9971698090078688,
+   "wander_ratio": 0.008618145823593649,
+   "ungated_afib_score": 0.1060553789138794
+  },
+  {
+   "record": "WFDBRecords/08/088/JS08167",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.000888526439666748,
+   "template_corr": 0.9956744637335448,
+   "wander_ratio": 0.06567854905121803,
+   "ungated_afib_score": 0.017521142959594727
+  },
+  {
+   "record": "WFDBRecords/08/089/JS08320",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0002982020378112793,
+   "template_corr": 0.9959659001759728,
+   "wander_ratio": 0.08115327071086172,
+   "ungated_afib_score": 0.0002308487892150879
+  },
+  {
+   "record": "WFDBRecords/09/091/JS08478",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0009189844131469727,
+   "template_corr": 0.9877720981976938,
+   "wander_ratio": 0.007049254692880717,
+   "ungated_afib_score": 0.0016383528709411621
+  },
+  {
+   "record": "WFDBRecords/09/092/JS08634",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.0007052421569824219,
+   "template_corr": 0.9832666132076164,
+   "wander_ratio": 0.20156939867832388,
+   "ungated_afib_score": 0.702670156955719
+  },
+  {
+   "record": "WFDBRecords/09/094/JS08790",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.001335740089416504,
+   "template_corr": 0.9969784311233909,
+   "wander_ratio": 0.0008223945825285057,
+   "ungated_afib_score": 0.00032722949981689453
+  },
+  {
+   "record": "WFDBRecords/09/095/JS08942",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.0002135634422302246,
+   "template_corr": 0.9962458106383877,
+   "wander_ratio": 0.014497930500948362,
+   "ungated_afib_score": 0.7716296315193176
+  },
+  {
+   "record": "WFDBRecords/09/097/JS09097",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00020200014114379883,
+   "template_corr": 0.9933863951668362,
+   "wander_ratio": 0.07686679276733382,
+   "ungated_afib_score": 0.00026673078536987305
+  },
+  {
+   "record": "WFDBRecords/09/098/JS09253",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0007796287536621094,
+   "template_corr": 0.9870689746680696,
+   "wander_ratio": 0.1347543724218317,
+   "ungated_afib_score": 0.0026317238807678223
+  },
+  {
+   "record": "WFDBRecords/10/100/JS09409",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0006798505783081055,
+   "template_corr": 0.9778093285452495,
+   "wander_ratio": 0.06730429998243513,
+   "ungated_afib_score": 0.0007291436195373535
+  },
+  {
+   "record": "WFDBRecords/10/101/JS09568",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0442318320274353,
+   "template_corr": 0.8952004354880283,
+   "wander_ratio": 0.030564667063227843,
+   "ungated_afib_score": 0.27544933557510376
+  },
+  {
+   "record": "WFDBRecords/10/103/JS09724",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.015658080577850342,
+   "template_corr": 0.9715965641485251,
+   "wander_ratio": 0.024331393172612816,
+   "ungated_afib_score": 0.8436381816864014
+  },
+  {
+   "record": "WFDBRecords/10/104/JS09885",
+   "group": "AFIB",
+   "fs": 500,
+   "quality_score": 0.0007150769233703613,
+   "template_corr": 0.9914627697153106,
+   "wander_ratio": 0.0217806756657688,
+   "ungated_afib_score": 0.8098452687263489
+  },
+  {
+   "record": "WFDBRecords/10/106/JS10038",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00024324655532836914,
+   "template_corr": 0.9969450305664482,
+   "wander_ratio": 0.0016528753453492488,
+   "ungated_afib_score": 0.003720700740814209
+  },
+  {
+   "record": "WFDBRecords/10/107/JS10189",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 8.83340835571289e-05,
+   "template_corr": 0.9967673470015845,
+   "wander_ratio": 0.0002555606039986879,
+   "ungated_afib_score": 0.19461840391159058
+  },
+  {
+   "record": "WFDBRecords/10/109/JS10340",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00015544891357421875,
+   "template_corr": 0.9899721565310791,
+   "wander_ratio": 0.0966186306806506,
+   "ungated_afib_score": 0.01781594753265381
+  },
+  {
+   "record": "WFDBRecords/11/110/JS10491",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.000513911247253418,
+   "template_corr": 0.9708835932090122,
+   "wander_ratio": 0.012185923561151368,
+   "ungated_afib_score": 0.001340627670288086
+  },
+  {
+   "record": "WFDBRecords/11/112/JS10642",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.002615511417388916,
+   "template_corr": 0.9658498930450581,
+   "wander_ratio": 0.03303974913396829,
+   "ungated_afib_score": 0.21812307834625244
+  },
+  {
+   "record": "WFDBRecords/11/113/JS10793",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.1854514479637146,
+   "template_corr": 0.9237135600109622,
+   "wander_ratio": 0.2526145736824207,
+   "ungated_afib_score": 0.7765104174613953
+  },
+  {
+   "record": "WFDBRecords/11/115/JS10944",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0003573894500732422,
+   "template_corr": 0.9752238289822657,
+   "wander_ratio": 0.08135316651789731,
+   "ungated_afib_score": 0.0022949576377868652
+  },
+  {
+   "record": "WFDBRecords/11/116/JS11095",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.19479292631149292,
+   "template_corr": 0.651711610033448,
+   "wander_ratio": 0.03368530710732666,
+   "ungated_afib_score": 0.010508954524993896
+  },
+  {
+   "record": "WFDBRecords/11/118/JS11246",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.06479668617248535,
+   "template_corr": 0.9471566792928312,
+   "wander_ratio": 0.0078024925833604574,
+   "ungated_afib_score": 0.03338444232940674
+  },
+  {
+   "record": "WFDBRecords/11/119/JS11397",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0005322098731994629,
+   "template_corr": 0.9889763194397662,
+   "wander_ratio": 0.005359364740883754,
+   "ungated_afib_score": 0.09882068634033203
+  },
+  {
+   "record": "WFDBRecords/12/121/JS11548",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 0.019985079765319824,
+   "template_corr": 0.0,
+   "wander_ratio": 0.12087677289313155,
+   "ungated_afib_score": null
+  },
+  {
+   "record": "WFDBRecords/12/122/JS11699",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0004321932792663574,
+   "template_corr": 0.9801418432772104,
+   "wander_ratio": 0.015253488746211774,
+   "ungated_afib_score": 0.003146827220916748
+  },
+  {
+   "record": "WFDBRecords/12/124/JS11850",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0001963973045349121,
+   "template_corr": 0.9902831579027995,
+   "wander_ratio": 0.09955572620240691,
+   "ungated_afib_score": 0.00014483928680419922
+  },
+  {
+   "record": "WFDBRecords/12/126/JS12001",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0006167888641357422,
+   "template_corr": 0.9929717468713711,
+   "wander_ratio": 0.021121480012425652,
+   "ungated_afib_score": 0.0005182623863220215
+  },
+  {
+   "record": "WFDBRecords/12/127/JS12152",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0003123283386230469,
+   "template_corr": 0.9980004756249178,
+   "wander_ratio": 0.019971856637341304,
+   "ungated_afib_score": 4.315376281738281e-05
+  },
+  {
+   "record": "WFDBRecords/12/129/JS12303",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 0.0017372965812683105,
+   "template_corr": 0.9850383063471218,
+   "wander_ratio": 0.04981118040483952,
+   "ungated_afib_score": 0.002574920654296875
+  },
+  {
+   "record": "WFDBRecords/13/130/JS12454",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00017756223678588867,
+   "template_corr": 0.9904712679008124,
+   "wander_ratio": 0.05249833785859197,
+   "ungated_afib_score": 0.035933494567871094
+  },
+  {
+   "record": "WFDBRecords/13/132/JS12605",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0006698369979858398,
+   "template_corr": 0.9851955095857763,
+   "wander_ratio": 0.01462685434254934,
+   "ungated_afib_score": 0.9532665014266968
+  },
+  {
+   "record": "WFDBRecords/13/133/JS12756",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0012581944465637207,
+   "template_corr": 0.980406400085857,
+   "wander_ratio": 0.0033172027877388177,
+   "ungated_afib_score": 0.5349025726318359
+  },
+  {
+   "record": "WFDBRecords/13/135/JS12907",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00011551380157470703,
+   "template_corr": 0.9949265000195762,
+   "wander_ratio": 0.0953986244520046,
+   "ungated_afib_score": 0.0009183883666992188
+  },
+  {
+   "record": "WFDBRecords/13/136/JS13058",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.014373838901519775,
+   "template_corr": 0.8276807971742993,
+   "wander_ratio": 0.12054917059819417,
+   "ungated_afib_score": 0.9448049068450928
+  },
+  {
+   "record": "WFDBRecords/13/138/JS13209",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00010406970977783203,
+   "template_corr": 0.9748897444986324,
+   "wander_ratio": 0.0025415802108465393,
+   "ungated_afib_score": 0.4791012406349182
+  },
+  {
+   "record": "WFDBRecords/13/139/JS13360",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00023061037063598633,
+   "template_corr": 0.9927543405574313,
+   "wander_ratio": 0.013530964624117202,
+   "ungated_afib_score": 0.13721156120300293
+  },
+  {
+   "record": "WFDBRecords/14/141/JS13511",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0002849698066711426,
+   "template_corr": 0.9926557442768802,
+   "wander_ratio": 0.01751112882320529,
+   "ungated_afib_score": 0.15779167413711548
+  },
+  {
+   "record": "WFDBRecords/14/142/JS13662",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0036820173263549805,
+   "template_corr": 0.9884429444250659,
+   "wander_ratio": 0.041264674773476444,
+   "ungated_afib_score": 0.05305606126785278
+  },
+  {
+   "record": "WFDBRecords/14/144/JS13813",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00032269954681396484,
+   "template_corr": 0.9902438465299708,
+   "wander_ratio": 0.024045577197858423,
+   "ungated_afib_score": 0.2558937072753906
+  },
+  {
+   "record": "WFDBRecords/14/145/JS13964",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0006738901138305664,
+   "template_corr": 0.9810572146309302,
+   "wander_ratio": 0.021784539049372706,
+   "ungated_afib_score": 0.9682685136795044
+  },
+  {
+   "record": "WFDBRecords/14/147/JS14115",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.6282001733779907,
+   "template_corr": 0.8120273329624081,
+   "wander_ratio": 0.18031808827238113,
+   "ungated_afib_score": 0.030768752098083496
+  },
+  {
+   "record": "WFDBRecords/14/148/JS14266",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.04804128408432007,
+   "template_corr": 0.9983469278771679,
+   "wander_ratio": 0.0022378471832023247,
+   "ungated_afib_score": 0.00024694204330444336
+  },
+  {
+   "record": "WFDBRecords/15/150/JS14417",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.01182544231414795,
+   "template_corr": 0.9495489197114817,
+   "wander_ratio": 0.20099230878105293,
+   "ungated_afib_score": 0.0004686117172241211
+  },
+  {
+   "record": "WFDBRecords/15/151/JS14568",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.004913032054901123,
+   "template_corr": 0.982033053584749,
+   "wander_ratio": 0.033729642188118476,
+   "ungated_afib_score": 0.8375505208969116
+  },
+  {
+   "record": "WFDBRecords/15/153/JS14719",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0025863051414489746,
+   "template_corr": 0.9950715638728749,
+   "wander_ratio": 0.027421329246346014,
+   "ungated_afib_score": 0.6452094316482544
+  },
+  {
+   "record": "WFDBRecords/15/154/JS14870",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.1147884726524353,
+   "template_corr": 0.8420769852922345,
+   "wander_ratio": 0.050171562720650424,
+   "ungated_afib_score": 0.8707002401351929
+  },
+  {
+   "record": "WFDBRecords/15/156/JS15021",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0036919116973876953,
+   "template_corr": 0.9807642763799644,
+   "wander_ratio": 0.020938710416555643,
+   "ungated_afib_score": 0.2193901538848877
+  },
+  {
+   "record": "WFDBRecords/15/157/JS15172",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.021125376224517822,
+   "template_corr": 0.9019613010349821,
+   "wander_ratio": 0.010143235219260006,
+   "ungated_afib_score": 0.8150044679641724
+  },
+  {
+   "record": "WFDBRecords/15/159/JS15323",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0008103251457214355,
+   "template_corr": 0.989751260251788,
+   "wander_ratio": 0.02477761866325081,
+   "ungated_afib_score": 0.7990832328796387
+  },
+  {
+   "record": "WFDBRecords/16/160/JS15474",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 8.702278137207031e-05,
+   "template_corr": 0.9924604177372356,
+   "wander_ratio": 0.04218154301421346,
+   "ungated_afib_score": 0.9406471848487854
+  },
+  {
+   "record": "WFDBRecords/16/162/JS15625",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0003275871276855469,
+   "template_corr": 0.9946580461058397,
+   "wander_ratio": 0.02537926601553093,
+   "ungated_afib_score": 0.15181714296340942
+  },
+  {
+   "record": "WFDBRecords/16/163/JS15776",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.002201259136199951,
+   "template_corr": 0.9958375997968609,
+   "wander_ratio": 0.030147967006126822,
+   "ungated_afib_score": 0.5568094849586487
+  },
+  {
+   "record": "WFDBRecords/16/165/JS15927",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 2.5987625122070312e-05,
+   "template_corr": 0.9883365102074361,
+   "wander_ratio": 0.0014764498611676683,
+   "ungated_afib_score": 0.3079768419265747
+  },
+  {
+   "record": "WFDBRecords/16/166/JS16078",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0003998875617980957,
+   "template_corr": 0.9766516852216078,
+   "wander_ratio": 0.14666218847926482,
+   "ungated_afib_score": 0.19337469339370728
+  },
+  {
+   "record": "WFDBRecords/16/168/JS16229",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.39167290925979614,
+   "template_corr": 0.6930162893526419,
+   "wander_ratio": 0.1387869591504011,
+   "ungated_afib_score": 0.9482211470603943
+  },
+  {
+   "record": "WFDBRecords/16/169/JS16380",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0009139776229858398,
+   "template_corr": 0.9683205161980308,
+   "wander_ratio": 0.02407812818534219,
+   "ungated_afib_score": 0.48706483840942383
+  },
+  {
+   "record": "WFDBRecords/17/171/JS16531",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.054583609104156494,
+   "template_corr": 0.9053639348291231,
+   "wander_ratio": 0.08190205571976816,
+   "ungated_afib_score": 0.31327319145202637
+  },
+  {
+   "record": "WFDBRecords/17/172/JS16682",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.028309524059295654,
+   "template_corr": 0.982625847506817,
+   "wander_ratio": 0.020002230913975617,
+   "ungated_afib_score": 0.7205713391304016
+  },
+  {
+   "record": "WFDBRecords/17/174/JS16833",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.26196640729904175,
+   "template_corr": 0.9499745435466516,
+   "wander_ratio": 0.590937772310895,
+   "ungated_afib_score": 0.6488019227981567
+  },
+  {
+   "record": "WFDBRecords/17/175/JS16984",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00512850284576416,
+   "template_corr": 0.9806410575199073,
+   "wander_ratio": 0.023719593071407814,
+   "ungated_afib_score": 0.8244779706001282
+  },
+  {
+   "record": "WFDBRecords/17/177/JS17135",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0074196457862854,
+   "template_corr": 0.9799953942895177,
+   "wander_ratio": 0.016027753273562758,
+   "ungated_afib_score": 0.7865960597991943
+  },
+  {
+   "record": "WFDBRecords/17/178/JS17286",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.02278125286102295,
+   "template_corr": 0.9079826571398599,
+   "wander_ratio": 0.023925337808006358,
+   "ungated_afib_score": 0.8730423450469971
+  },
+  {
+   "record": "WFDBRecords/18/180/JS17437",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0018504858016967773,
+   "template_corr": 0.9714877322119778,
+   "wander_ratio": 0.012302604471892966,
+   "ungated_afib_score": 0.9511608481407166
+  },
+  {
+   "record": "WFDBRecords/18/181/JS17588",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.000457763671875,
+   "template_corr": 0.9890140846240923,
+   "wander_ratio": 0.00709267662448846,
+   "ungated_afib_score": 0.9064422249794006
+  },
+  {
+   "record": "WFDBRecords/18/183/JS17739",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0006749629974365234,
+   "template_corr": 0.9875148261816538,
+   "wander_ratio": 0.004124142412804098,
+   "ungated_afib_score": 0.8569397330284119
+  },
+  {
+   "record": "WFDBRecords/18/184/JS17890",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00029402971267700195,
+   "template_corr": 0.9927807438883836,
+   "wander_ratio": 0.008399112883083447,
+   "ungated_afib_score": 0.899636447429657
+  },
+  {
+   "record": "WFDBRecords/18/186/JS18041",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0013478398323059082,
+   "template_corr": 0.986006074397459,
+   "wander_ratio": 0.06584271730606539,
+   "ungated_afib_score": 0.17184853553771973
+  },
+  {
+   "record": "WFDBRecords/18/187/JS18192",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00025218725204467773,
+   "template_corr": 0.9948050435247744,
+   "wander_ratio": 0.02519979178849129,
+   "ungated_afib_score": 0.5704818964004517
+  },
+  {
+   "record": "WFDBRecords/18/189/JS18343",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0030622482299804688,
+   "template_corr": 0.9833056760593584,
+   "wander_ratio": 0.04149511842477466,
+   "ungated_afib_score": 0.5808756947517395
+  },
+  {
+   "record": "WFDBRecords/19/190/JS18494",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00019186735153198242,
+   "template_corr": 0.9891516532147008,
+   "wander_ratio": 0.0521687493376041,
+   "ungated_afib_score": 0.6427499651908875
+  },
+  {
+   "record": "WFDBRecords/19/192/JS18645",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00010180473327636719,
+   "template_corr": 0.991014395301201,
+   "wander_ratio": 0.0028379226316667416,
+   "ungated_afib_score": 0.002330958843231201
+  },
+  {
+   "record": "WFDBRecords/19/193/JS18796",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0008133053779602051,
+   "template_corr": 0.9791162743048909,
+   "wander_ratio": 0.06916809552537195,
+   "ungated_afib_score": 0.44422054290771484
+  },
+  {
+   "record": "WFDBRecords/19/195/JS18947",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.018151521682739258,
+   "template_corr": 0.9854946092392594,
+   "wander_ratio": 0.004253277084820194,
+   "ungated_afib_score": 0.1866084337234497
+  },
+  {
+   "record": "WFDBRecords/19/196/JS19098",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.2885580062866211,
+   "template_corr": 0.7431956681443656,
+   "wander_ratio": 0.0255587038486581,
+   "ungated_afib_score": 0.08344113826751709
+  },
+  {
+   "record": "WFDBRecords/19/198/JS19249",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.002279937267303467,
+   "template_corr": 0.958051056694647,
+   "wander_ratio": 0.4149640455838747,
+   "ungated_afib_score": 0.5284953713417053
+  },
+  {
+   "record": "WFDBRecords/20/200/JS19400",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00017708539962768555,
+   "template_corr": 0.9882385634919849,
+   "wander_ratio": 0.004699802586100191,
+   "ungated_afib_score": 0.03209799528121948
+  },
+  {
+   "record": "WFDBRecords/20/201/JS19551",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0004839897155761719,
+   "template_corr": 0.9842698882110714,
+   "wander_ratio": 0.026048135277731133,
+   "ungated_afib_score": 0.08730709552764893
+  },
+  {
+   "record": "WFDBRecords/20/203/JS19702",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.0009143352508544922,
+   "template_corr": 0.9694433961893508,
+   "wander_ratio": 0.012713433242127974,
+   "ungated_afib_score": 0.21025538444519043
+  },
+  {
+   "record": "WFDBRecords/20/204/JS19853",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00481104850769043,
+   "template_corr": 0.9407145901725791,
+   "wander_ratio": 0.047053921683232296,
+   "ungated_afib_score": 0.9594030976295471
+  },
+  {
+   "record": "WFDBRecords/20/206/JS20004",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.01652318239212036,
+   "template_corr": 0.8594727996544421,
+   "wander_ratio": 0.047978628127174,
+   "ungated_afib_score": 0.3988368511199951
+  },
+  {
+   "record": "WFDBRecords/20/207/JS20155",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.08861333131790161,
+   "template_corr": 0.9075436154121064,
+   "wander_ratio": 0.02875078531179072,
+   "ungated_afib_score": 0.9130876064300537
+  },
+  {
+   "record": "WFDBRecords/20/209/JS20306",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0005115270614624023,
+   "template_corr": 0.9998693609844812,
+   "wander_ratio": 0.0016281534915699022,
+   "ungated_afib_score": null
+  },
+  {
+   "record": "WFDBRecords/21/210/JS20457",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0002853274345397949,
+   "template_corr": 0.999004558658452,
+   "wander_ratio": 0.027349334182407162,
+   "ungated_afib_score": 0.0011485815048217773
+  },
+  {
+   "record": "WFDBRecords/21/212/JS20608",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0002154707908630371,
+   "template_corr": 0.9937218893260912,
+   "wander_ratio": 0.053624915410796704,
+   "ungated_afib_score": 0.017906367778778076
+  },
+  {
+   "record": "WFDBRecords/21/213/JS20759",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.06482017040252686,
+   "template_corr": 0.9166223221453405,
+   "wander_ratio": 0.04158872941085817,
+   "ungated_afib_score": 0.019663989543914795
+  },
+  {
+   "record": "WFDBRecords/21/215/JS20910",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.17629528045654297,
+   "template_corr": 0.0,
+   "wander_ratio": 0.05049619871419162,
+   "ungated_afib_score": null
+  },
+  {
+   "record": "WFDBRecords/21/216/JS21061",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00013828277587890625,
+   "template_corr": 0.9917214349684834,
+   "wander_ratio": 0.024451472442486324,
+   "ungated_afib_score": 0.0025796890258789062
+  },
+  {
+   "record": "WFDBRecords/21/218/JS21212",
+   "group": "AFLUTTER",
+   "fs": 500,
+   "quality_score": 0.00015342235565185547,
+   "template_corr": 0.9889427379170361,
+   "wander_ratio": 0.0043521540220939426,
+   "ungated_afib_score": 0.5768309831619263
+  },
+  {
+   "record": "WFDBRecords/21/219/JS21363",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0002575516700744629,
+   "template_corr": 0.9921778648826307,
+   "wander_ratio": 0.07725617376885638,
+   "ungated_afib_score": 0.0005869865417480469
+  },
+  {
+   "record": "WFDBRecords/22/221/JS21514",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.000461578369140625,
+   "template_corr": 0.9965591825436377,
+   "wander_ratio": 0.0682986141254969,
+   "ungated_afib_score": 0.005128622055053711
+  },
+  {
+   "record": "WFDBRecords/22/222/JS21665",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0001793503761291504,
+   "template_corr": 0.991592776404688,
+   "wander_ratio": 0.07024416199545909,
+   "ungated_afib_score": 0.0035288333892822266
+  },
+  {
+   "record": "WFDBRecords/22/224/JS21816",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00033593177795410156,
+   "template_corr": 0.9962561436784902,
+   "wander_ratio": 0.04639150566820443,
+   "ungated_afib_score": 0.0020889639854431152
+  },
+  {
+   "record": "WFDBRecords/22/225/JS21967",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0005970001220703125,
+   "template_corr": 0.9975838891150768,
+   "wander_ratio": 0.025405035863320793,
+   "ungated_afib_score": 5.2094459533691406e-05
+  },
+  {
+   "record": "WFDBRecords/22/227/JS22118",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0002766251564025879,
+   "template_corr": 0.9926357737552176,
+   "wander_ratio": 0.0066076280820646155,
+   "ungated_afib_score": 0.00165557861328125
+  },
+  {
+   "record": "WFDBRecords/22/228/JS22269",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0010195374488830566,
+   "template_corr": 0.9923075811367605,
+   "wander_ratio": 0.06623646995664279,
+   "ungated_afib_score": 0.01096653938293457
+  },
+  {
+   "record": "WFDBRecords/23/230/JS22420",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00133514404296875,
+   "template_corr": 0.9986899358676931,
+   "wander_ratio": 0.015070602215885284,
+   "ungated_afib_score": 0.00032651424407958984
+  },
+  {
+   "record": "WFDBRecords/23/231/JS22571",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0003751516342163086,
+   "template_corr": 0.984260401183968,
+   "wander_ratio": 0.28909933481360084,
+   "ungated_afib_score": 4.017353057861328e-05
+  },
+  {
+   "record": "WFDBRecords/23/233/JS22722",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00020772218704223633,
+   "template_corr": 0.9976317333087131,
+   "wander_ratio": 0.015895718495070398,
+   "ungated_afib_score": 0.00020188093185424805
+  },
+  {
+   "record": "WFDBRecords/23/234/JS22873",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 2.3484230041503906e-05,
+   "template_corr": 0.9987690105259627,
+   "wander_ratio": 0.003320568436095965,
+   "ungated_afib_score": 0.001891016960144043
+  },
+  {
+   "record": "WFDBRecords/23/236/JS23024",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0030791759490966797,
+   "template_corr": 0.9976905957799965,
+   "wander_ratio": 0.03282161845841422,
+   "ungated_afib_score": 5.793571472167969e-05
+  },
+  {
+   "record": "WFDBRecords/23/237/JS23175",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.05038350820541382,
+   "template_corr": 0.9912072690077502,
+   "wander_ratio": 0.2346717014218545,
+   "ungated_afib_score": 0.0003306865692138672
+  },
+  {
+   "record": "WFDBRecords/23/239/JS23326",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.05915921926498413,
+   "template_corr": 0.953854776427918,
+   "wander_ratio": 0.047908194555858576,
+   "ungated_afib_score": 0.0001093149185180664
+  },
+  {
+   "record": "WFDBRecords/24/240/JS23477",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.000571906566619873,
+   "template_corr": 0.9966401323479592,
+   "wander_ratio": 0.05121789211269137,
+   "ungated_afib_score": 0.02861231565475464
+  },
+  {
+   "record": "WFDBRecords/24/242/JS23628",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 0.054506003856658936,
+   "template_corr": 0.8761464943386099,
+   "wander_ratio": 0.16793787063496482,
+   "ungated_afib_score": 0.023912549018859863
+  },
+  {
+   "record": "WFDBRecords/24/243/JS23779",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.029044806957244873,
+   "template_corr": 0.9536135250032103,
+   "wander_ratio": 0.018542361390222823,
+   "ungated_afib_score": 0.020971059799194336
+  },
+  {
+   "record": "WFDBRecords/24/245/JS23930",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00041300058364868164,
+   "template_corr": 0.9819402174320441,
+   "wander_ratio": 0.05066348508612129,
+   "ungated_afib_score": 0.0017350316047668457
+  },
+  {
+   "record": "WFDBRecords/24/246/JS24081",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0015309453010559082,
+   "template_corr": 0.9945431429052114,
+   "wander_ratio": 0.007327147006776866,
+   "ungated_afib_score": 0.027476012706756592
+  },
+  {
+   "record": "WFDBRecords/24/248/JS24232",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.02319920063018799,
+   "template_corr": 0.9486128583610316,
+   "wander_ratio": 0.409106787284828,
+   "ungated_afib_score": 0.2247866988182068
+  },
+  {
+   "record": "WFDBRecords/24/249/JS24383",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 9.357929229736328e-05,
+   "template_corr": 0.9882732642919683,
+   "wander_ratio": 0.08279059009585414,
+   "ungated_afib_score": 0.003613591194152832
+  },
+  {
+   "record": "WFDBRecords/25/251/JS24534",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0008671879768371582,
+   "template_corr": 0.9771781260940586,
+   "wander_ratio": 0.38227496352270207,
+   "ungated_afib_score": 0.016037583351135254
+  },
+  {
+   "record": "WFDBRecords/25/252/JS24685",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0003771781921386719,
+   "template_corr": 0.9948461484148399,
+   "wander_ratio": 0.07016210214568137,
+   "ungated_afib_score": 0.002390623092651367
+  },
+  {
+   "record": "WFDBRecords/25/254/JS24836",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00039058923721313477,
+   "template_corr": 0.9966197577243223,
+   "wander_ratio": 0.09868526961422013,
+   "ungated_afib_score": 0.005308806896209717
+  },
+  {
+   "record": "WFDBRecords/25/255/JS24987",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.001162707805633545,
+   "template_corr": 0.9974461389426158,
+   "wander_ratio": 0.018293901746355593,
+   "ungated_afib_score": 0.00015282630920410156
+  },
+  {
+   "record": "WFDBRecords/25/257/JS25138",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0008065104484558105,
+   "template_corr": 0.9952016319178129,
+   "wander_ratio": 0.07766918740670749,
+   "ungated_afib_score": 0.0005559325218200684
+  },
+  {
+   "record": "WFDBRecords/25/258/JS25289",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0014097094535827637,
+   "template_corr": 0.9640748387722147,
+   "wander_ratio": 0.07764807367864199,
+   "ungated_afib_score": 0.008571088314056396
+  },
+  {
+   "record": "WFDBRecords/26/260/JS25440",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0008168816566467285,
+   "template_corr": 0.9955307115188597,
+   "wander_ratio": 0.04554505919344758,
+   "ungated_afib_score": 0.000659644603729248
+  },
+  {
+   "record": "WFDBRecords/26/261/JS25591",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.004360795021057129,
+   "template_corr": 0.9985553834275265,
+   "wander_ratio": 0.20734499889127783,
+   "ungated_afib_score": 0.046203017234802246
+  },
+  {
+   "record": "WFDBRecords/26/263/JS25742",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0017317533493041992,
+   "template_corr": 0.9952122980559311,
+   "wander_ratio": 0.018112662401573644,
+   "ungated_afib_score": 0.0001100301742553711
+  },
+  {
+   "record": "WFDBRecords/26/264/JS25893",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0016187429428100586,
+   "template_corr": 0.9819435896776827,
+   "wander_ratio": 0.3122306644793524,
+   "ungated_afib_score": 0.0005623698234558105
+  },
+  {
+   "record": "WFDBRecords/26/266/JS26044",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0017226934432983398,
+   "template_corr": 0.9962854139271357,
+   "wander_ratio": 0.05874867981752675,
+   "ungated_afib_score": 0.0010366439819335938
+  },
+  {
+   "record": "WFDBRecords/26/267/JS26195",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0029117465019226074,
+   "template_corr": 0.96342434862857,
+   "wander_ratio": 0.28515230801135993,
+   "ungated_afib_score": 0.00024622678756713867
+  },
+  {
+   "record": "WFDBRecords/26/269/JS26346",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00011098384857177734,
+   "template_corr": 0.9907475704144013,
+   "wander_ratio": 0.04071433692924844,
+   "ungated_afib_score": 0.0008625984191894531
+  },
+  {
+   "record": "WFDBRecords/27/270/JS26497",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0035384297370910645,
+   "template_corr": 0.9984740471838657,
+   "wander_ratio": 0.034600397872618226,
+   "ungated_afib_score": 0.0031290650367736816
+  },
+  {
+   "record": "WFDBRecords/27/272/JS26648",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0013304948806762695,
+   "template_corr": 0.9988075093204932,
+   "wander_ratio": 0.038343791189932884,
+   "ungated_afib_score": 0.003290891647338867
+  },
+  {
+   "record": "WFDBRecords/27/273/JS26799",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.004715621471405029,
+   "template_corr": 0.9972040344901337,
+   "wander_ratio": 0.03898735587420085,
+   "ungated_afib_score": 0.00205916166305542
+  },
+  {
+   "record": "WFDBRecords/27/275/JS26950",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0008015036582946777,
+   "template_corr": 0.9958582417742444,
+   "wander_ratio": 0.07892427722522473,
+   "ungated_afib_score": 0.0015286803245544434
+  },
+  {
+   "record": "WFDBRecords/27/277/JS27101",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0009076595306396484,
+   "template_corr": 0.9737576119124316,
+   "wander_ratio": 0.06135998453611789,
+   "ungated_afib_score": 0.00011372566223144531
+  },
+  {
+   "record": "WFDBRecords/27/278/JS27252",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00019592046737670898,
+   "template_corr": 0.9886749656156826,
+   "wander_ratio": 0.1298546042361389,
+   "ungated_afib_score": 8.07046890258789e-05
+  },
+  {
+   "record": "WFDBRecords/28/280/JS27403",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00027817487716674805,
+   "template_corr": 0.9914388280000286,
+   "wander_ratio": 0.04414872209443239,
+   "ungated_afib_score": 0.004738211631774902
+  },
+  {
+   "record": "WFDBRecords/28/281/JS27554",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.000614166259765625,
+   "template_corr": 0.998293504465476,
+   "wander_ratio": 0.06749107499172172,
+   "ungated_afib_score": 0.0005279183387756348
+  },
+  {
+   "record": "WFDBRecords/28/283/JS27705",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.018855690956115723,
+   "template_corr": 0.9608954636607229,
+   "wander_ratio": 0.09744144271366038,
+   "ungated_afib_score": 0.01012355089187622
+  },
+  {
+   "record": "WFDBRecords/28/284/JS27856",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.001148223876953125,
+   "template_corr": 0.9989172544114684,
+   "wander_ratio": 0.054017723290052916,
+   "ungated_afib_score": 0.0007216334342956543
+  },
+  {
+   "record": "WFDBRecords/28/286/JS28007",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00225985050201416,
+   "template_corr": 0.9977617087243181,
+   "wander_ratio": 0.05392566127409403,
+   "ungated_afib_score": 0.0012453794479370117
+  },
+  {
+   "record": "WFDBRecords/28/287/JS28158",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.002096891403198242,
+   "template_corr": 0.9980779791860518,
+   "wander_ratio": 0.047101568989598934,
+   "ungated_afib_score": 0.000295102596282959
+  },
+  {
+   "record": "WFDBRecords/28/289/JS28309",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00030219554901123047,
+   "template_corr": 0.9944207731771489,
+   "wander_ratio": 0.15695225225173465,
+   "ungated_afib_score": 0.0011008977890014648
+  },
+  {
+   "record": "WFDBRecords/29/290/JS28460",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00020164251327514648,
+   "template_corr": 0.9981998750986197,
+   "wander_ratio": 0.008333343503316507,
+   "ungated_afib_score": 6.389617919921875e-05
+  },
+  {
+   "record": "WFDBRecords/29/292/JS28611",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0022667646408081055,
+   "template_corr": 0.983445394925617,
+   "wander_ratio": 0.15268313034379724,
+   "ungated_afib_score": 0.0006648898124694824
+  },
+  {
+   "record": "WFDBRecords/29/293/JS28762",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0003402233123779297,
+   "template_corr": 0.9919220451508197,
+   "wander_ratio": 0.03400718391710494,
+   "ungated_afib_score": 7.355213165283203e-05
+  },
+  {
+   "record": "WFDBRecords/29/295/JS28913",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00011599063873291016,
+   "template_corr": 0.9959417937697198,
+   "wander_ratio": 0.09245675549536632,
+   "ungated_afib_score": 0.0004379153251647949
+  },
+  {
+   "record": "WFDBRecords/29/296/JS29064",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00030422210693359375,
+   "template_corr": 0.9922781957200508,
+   "wander_ratio": 0.01996318288663325,
+   "ungated_afib_score": 0.0008651614189147949
+  },
+  {
+   "record": "WFDBRecords/29/298/JS29215",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.004333853721618652,
+   "template_corr": 0.9965881726366513,
+   "wander_ratio": 0.03016607514361149,
+   "ungated_afib_score": 0.0005453228950500488
+  },
+  {
+   "record": "WFDBRecords/29/299/JS29366",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0005407929420471191,
+   "template_corr": 0.9991223051250288,
+   "wander_ratio": 0.04200555329402048,
+   "ungated_afib_score": 9.799003601074219e-05
+  },
+  {
+   "record": "WFDBRecords/30/301/JS29517",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00020235776901245117,
+   "template_corr": 0.9974804683456866,
+   "wander_ratio": 0.0946446988162486,
+   "ungated_afib_score": 0.0006111860275268555
+  },
+  {
+   "record": "WFDBRecords/30/302/JS29668",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00039583444595336914,
+   "template_corr": 0.9975297722025931,
+   "wander_ratio": 0.04810220054719461,
+   "ungated_afib_score": 0.001188516616821289
+  },
+  {
+   "record": "WFDBRecords/30/304/JS29819",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0002644658088684082,
+   "template_corr": 0.9955915885389341,
+   "wander_ratio": 0.03186820952923598,
+   "ungated_afib_score": 0.00023633241653442383
+  },
+  {
+   "record": "WFDBRecords/30/305/JS29970",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0006221532821655273,
+   "template_corr": 0.9971594149738496,
+   "wander_ratio": 0.07179334033516854,
+   "ungated_afib_score": 0.00012671947479248047
+  },
+  {
+   "record": "WFDBRecords/30/307/JS30121",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00011229515075683594,
+   "template_corr": 0.9923413385448094,
+   "wander_ratio": 0.0812738959655927,
+   "ungated_afib_score": 6.67572021484375e-05
+  },
+  {
+   "record": "WFDBRecords/30/308/JS30272",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00016117095947265625,
+   "template_corr": 0.9982539677341609,
+   "wander_ratio": 0.05539832959435278,
+   "ungated_afib_score": 0.00022929906845092773
+  },
+  {
+   "record": "WFDBRecords/31/310/JS30423",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00032401084899902344,
+   "template_corr": 0.9825033798019123,
+   "wander_ratio": 0.09970680394168308,
+   "ungated_afib_score": 0.0010838508605957031
+  },
+  {
+   "record": "WFDBRecords/31/311/JS30574",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 5.328655242919922e-05,
+   "template_corr": 0.9963610985534045,
+   "wander_ratio": 0.10133815218960988,
+   "ungated_afib_score": 0.0005530714988708496
+  },
+  {
+   "record": "WFDBRecords/31/313/JS30725",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00013017654418945312,
+   "template_corr": 0.9971800269551765,
+   "wander_ratio": 0.04708742039254736,
+   "ungated_afib_score": 0.00017470121383666992
+  },
+  {
+   "record": "WFDBRecords/31/314/JS30876",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00014269351959228516,
+   "template_corr": 0.9973998036655738,
+   "wander_ratio": 0.09695570743411484,
+   "ungated_afib_score": 0.0036771297454833984
+  },
+  {
+   "record": "WFDBRecords/31/316/JS31027",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0010249614715576172,
+   "template_corr": 0.9892061350615452,
+   "wander_ratio": 0.013146774158065715,
+   "ungated_afib_score": 0.00043827295303344727
+  },
+  {
+   "record": "WFDBRecords/31/317/JS31178",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00045031309127807617,
+   "template_corr": 0.9964380274055501,
+   "wander_ratio": 0.02675769057183152,
+   "ungated_afib_score": 0.00030040740966796875
+  },
+  {
+   "record": "WFDBRecords/31/319/JS31329",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00048363208770751953,
+   "template_corr": 0.9892249125675281,
+   "wander_ratio": 0.026690294371620314,
+   "ungated_afib_score": 0.0002892613410949707
+  },
+  {
+   "record": "WFDBRecords/32/320/JS31480",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0005158185958862305,
+   "template_corr": 0.9973690209463614,
+   "wander_ratio": 0.012903056534431545,
+   "ungated_afib_score": 0.002401411533355713
+  },
+  {
+   "record": "WFDBRecords/32/322/JS31631",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.002396523952484131,
+   "template_corr": 0.9710165670605513,
+   "wander_ratio": 0.06109745217434556,
+   "ungated_afib_score": 7.128715515136719e-05
+  },
+  {
+   "record": "WFDBRecords/32/323/JS31782",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00044459104537963867,
+   "template_corr": 0.9948495359255525,
+   "wander_ratio": 0.041963785887107675,
+   "ungated_afib_score": 0.002112090587615967
+  },
+  {
+   "record": "WFDBRecords/32/325/JS31933",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00037789344787597656,
+   "template_corr": 0.9988466955094953,
+   "wander_ratio": 0.04243909663161198,
+   "ungated_afib_score": 3.5881996154785156e-05
+  },
+  {
+   "record": "WFDBRecords/32/326/JS32084",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0001799464225769043,
+   "template_corr": 0.996528588397629,
+   "wander_ratio": 0.07937875281761933,
+   "ungated_afib_score": 0.00010323524475097656
+  },
+  {
+   "record": "WFDBRecords/32/328/JS32235",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 7.49826431274414e-05,
+   "template_corr": 0.9898340365420553,
+   "wander_ratio": 0.07211156035685713,
+   "ungated_afib_score": 0.003840327262878418
+  },
+  {
+   "record": "WFDBRecords/32/329/JS32386",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0010398626327514648,
+   "template_corr": 0.9984521769792027,
+   "wander_ratio": 0.009820698151782022,
+   "ungated_afib_score": 0.000977635383605957
+  },
+  {
+   "record": "WFDBRecords/33/331/JS32537",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00041157007217407227,
+   "template_corr": 0.9945907677024403,
+   "wander_ratio": 0.01723649734046866,
+   "ungated_afib_score": 0.0005789995193481445
+  },
+  {
+   "record": "WFDBRecords/33/332/JS32688",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0001270771026611328,
+   "template_corr": 0.9982169588923444,
+   "wander_ratio": 0.04866268276327334,
+   "ungated_afib_score": 4.410743713378906e-05
+  },
+  {
+   "record": "WFDBRecords/33/334/JS32839",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00019210577011108398,
+   "template_corr": 0.9985271416594101,
+   "wander_ratio": 0.023289724723622382,
+   "ungated_afib_score": 0.0002765059471130371
+  },
+  {
+   "record": "WFDBRecords/33/335/JS32990",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00019747018814086914,
+   "template_corr": 0.9930124935966455,
+   "wander_ratio": 0.023670128965330203,
+   "ungated_afib_score": 0.00016045570373535156
+  },
+  {
+   "record": "WFDBRecords/33/337/JS33141",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00040978193283081055,
+   "template_corr": 0.997726428792305,
+   "wander_ratio": 0.01119906448668173,
+   "ungated_afib_score": 5.7697296142578125e-05
+  },
+  {
+   "record": "WFDBRecords/33/338/JS33292",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 9.66787338256836e-05,
+   "template_corr": 0.995942853623246,
+   "wander_ratio": 0.10482540983411631,
+   "ungated_afib_score": 0.052013099193573
+  },
+  {
+   "record": "WFDBRecords/34/340/JS33443",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0015200972557067871,
+   "template_corr": 0.9973246905458283,
+   "wander_ratio": 0.020080612119256193,
+   "ungated_afib_score": 0.0001398324966430664
+  },
+  {
+   "record": "WFDBRecords/34/341/JS33594",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00022262334823608398,
+   "template_corr": 0.9966001042879825,
+   "wander_ratio": 0.05318180283456425,
+   "ungated_afib_score": 4.8279762268066406e-05
+  },
+  {
+   "record": "WFDBRecords/34/343/JS33745",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 7.677078247070312e-05,
+   "template_corr": 0.9942892837173323,
+   "wander_ratio": 0.0731696042856388,
+   "ungated_afib_score": 0.0006303191184997559
+  },
+  {
+   "record": "WFDBRecords/34/344/JS33896",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0008999109268188477,
+   "template_corr": 0.9889524626622908,
+   "wander_ratio": 0.020278711755958887,
+   "ungated_afib_score": 0.00019317865371704102
+  },
+  {
+   "record": "WFDBRecords/34/346/JS34047",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0012595057487487793,
+   "template_corr": 0.9941850020112002,
+   "wander_ratio": 0.07215054284522761,
+   "ungated_afib_score": 3.24249267578125e-05
+  },
+  {
+   "record": "WFDBRecords/34/347/JS34198",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.002341032028198242,
+   "template_corr": 0.960052615187914,
+   "wander_ratio": 0.06852119199420563,
+   "ungated_afib_score": 0.010261476039886475
+  },
+  {
+   "record": "WFDBRecords/34/349/JS34349",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00017493963241577148,
+   "template_corr": 0.9985164423632347,
+   "wander_ratio": 0.059342133706289435,
+   "ungated_afib_score": 0.0012438297271728516
+  },
+  {
+   "record": "WFDBRecords/35/351/JS34500",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00011992454528808594,
+   "template_corr": 0.9921017457832911,
+   "wander_ratio": 0.14203014093941552,
+   "ungated_afib_score": 0.005905032157897949
+  },
+  {
+   "record": "WFDBRecords/35/352/JS34651",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 0.0008025765419006348,
+   "template_corr": 0.989782674451343,
+   "wander_ratio": 0.196936451108896,
+   "ungated_afib_score": 0.007852375507354736
+  },
+  {
+   "record": "WFDBRecords/35/354/JS34802",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0009042024612426758,
+   "template_corr": 0.9885929027774902,
+   "wander_ratio": 0.025202814918572226,
+   "ungated_afib_score": 0.008324503898620605
+  },
+  {
+   "record": "WFDBRecords/35/355/JS34953",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00015485286712646484,
+   "template_corr": 0.9923596393753966,
+   "wander_ratio": 0.02509754053367599,
+   "ungated_afib_score": 0.0006705522537231445
+  },
+  {
+   "record": "WFDBRecords/35/357/JS35104",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.000269472599029541,
+   "template_corr": 0.998811341453252,
+   "wander_ratio": 0.002191638216489674,
+   "ungated_afib_score": 0.014518678188323975
+  },
+  {
+   "record": "WFDBRecords/35/358/JS35255",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0020749568939208984,
+   "template_corr": 0.9874895593764953,
+   "wander_ratio": 0.5706754502965495,
+   "ungated_afib_score": 0.0022355318069458008
+  },
+  {
+   "record": "WFDBRecords/36/360/JS35406",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0021373629570007324,
+   "template_corr": 0.9748733783227783,
+   "wander_ratio": 0.17671477653359355,
+   "ungated_afib_score": 0.058055758476257324
+  },
+  {
+   "record": "WFDBRecords/36/361/JS35557",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0026775002479553223,
+   "template_corr": 0.9954475243266085,
+   "wander_ratio": 0.004121507909333038,
+   "ungated_afib_score": 0.9752554297447205
+  },
+  {
+   "record": "WFDBRecords/36/363/JS35708",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0007963776588439941,
+   "template_corr": 0.9943431672287645,
+   "wander_ratio": 0.10907766648165089,
+   "ungated_afib_score": 0.10005587339401245
+  },
+  {
+   "record": "WFDBRecords/36/364/JS35859",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0001289844512939453,
+   "template_corr": 0.9894655538350539,
+   "wander_ratio": 0.01715933231565306,
+   "ungated_afib_score": 0.034027099609375
+  },
+  {
+   "record": "WFDBRecords/36/366/JS36010",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00016570091247558594,
+   "template_corr": 0.9912313915512327,
+   "wander_ratio": 0.05926960378045558,
+   "ungated_afib_score": 0.03388774394989014
+  },
+  {
+   "record": "WFDBRecords/36/367/JS36161",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 0.001345992088317871,
+   "template_corr": 0.9996171218388819,
+   "wander_ratio": 0.018283542966083623,
+   "ungated_afib_score": 0.0004819631576538086
+  },
+  {
+   "record": "WFDBRecords/36/369/JS36312",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.002129197120666504,
+   "template_corr": 0.9865692338592684,
+   "wander_ratio": 0.012260056200715382,
+   "ungated_afib_score": 0.0008538961410522461
+  },
+  {
+   "record": "WFDBRecords/37/370/JS36463",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0016145706176757812,
+   "template_corr": 0.9826197934229731,
+   "wander_ratio": 0.06442630577778141,
+   "ungated_afib_score": 0.00016129016876220703
+  },
+  {
+   "record": "WFDBRecords/37/372/JS36614",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 8.249282836914062e-05,
+   "template_corr": 0.9946435365229,
+   "wander_ratio": 0.04603461157235617,
+   "ungated_afib_score": 0.00037980079650878906
+  },
+  {
+   "record": "WFDBRecords/37/373/JS36765",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 8.416175842285156e-05,
+   "template_corr": 0.9905627730578056,
+   "wander_ratio": 0.07896481949210016,
+   "ungated_afib_score": 0.0008393526077270508
+  },
+  {
+   "record": "WFDBRecords/37/375/JS36916",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 0.00019687414169311523,
+   "template_corr": 0.9906862854621682,
+   "wander_ratio": 0.25702635336210905,
+   "ungated_afib_score": 0.005956590175628662
+  },
+  {
+   "record": "WFDBRecords/37/376/JS37067",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0013665556907653809,
+   "template_corr": 0.9691625193359122,
+   "wander_ratio": 0.2613346337779673,
+   "ungated_afib_score": 0.00012314319610595703
+  },
+  {
+   "record": "WFDBRecords/37/378/JS37218",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.00014710426330566406,
+   "template_corr": 0.9882834302572909,
+   "wander_ratio": 0.16706143255254383,
+   "ungated_afib_score": 3.8743019104003906e-05
+  },
+  {
+   "record": "WFDBRecords/37/379/JS37369",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.001954197883605957,
+   "template_corr": 0.960980369847191,
+   "wander_ratio": 0.20178287164048112,
+   "ungated_afib_score": 0.0009613037109375
+  },
+  {
+   "record": "WFDBRecords/38/381/JS37520",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.00025516748428344727,
+   "template_corr": 0.9956151734074503,
+   "wander_ratio": 0.03352487012587607,
+   "ungated_afib_score": 0.0002688765525817871
+  },
+  {
+   "record": "WFDBRecords/38/382/JS37671",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0003368854522705078,
+   "template_corr": 0.9841865022771533,
+   "wander_ratio": 0.1363182716181724,
+   "ungated_afib_score": 0.0002505183219909668
+  },
+  {
+   "record": "WFDBRecords/38/384/JS37822",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0018773674964904785,
+   "template_corr": 0.9812856251455875,
+   "wander_ratio": 0.20708027432075937,
+   "ungated_afib_score": 0.0002041459083557129
+  },
+  {
+   "record": "WFDBRecords/38/385/JS37973",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 3.898143768310547e-05,
+   "template_corr": 0.9921417056640329,
+   "wander_ratio": 0.06367090155791441,
+   "ungated_afib_score": 3.170967102050781e-05
+  },
+  {
+   "record": "WFDBRecords/38/387/JS38124",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.00021141767501831055,
+   "template_corr": 0.9881293590672233,
+   "wander_ratio": 0.055896637323855934,
+   "ungated_afib_score": 0.0005469918251037598
+  },
+  {
+   "record": "WFDBRecords/38/388/JS38275",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.001295924186706543,
+   "template_corr": 0.99148644235357,
+   "wander_ratio": 0.03041590416999827,
+   "ungated_afib_score": 0.0004050135612487793
+  },
+  {
+   "record": "WFDBRecords/39/390/JS38426",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0003362894058227539,
+   "template_corr": 0.9968228113851485,
+   "wander_ratio": 0.005229139428579421,
+   "ungated_afib_score": 0.00010526180267333984
+  },
+  {
+   "record": "WFDBRecords/39/391/JS38577",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.001732945442199707,
+   "template_corr": 0.997226434214409,
+   "wander_ratio": 0.01551334127214036,
+   "ungated_afib_score": 0.01544111967086792
+  },
+  {
+   "record": "WFDBRecords/39/393/JS38728",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 0.001114189624786377,
+   "template_corr": 0.9832335317184209,
+   "wander_ratio": 0.08574971358597319,
+   "ungated_afib_score": 0.00011157989501953125
+  },
+  {
+   "record": "WFDBRecords/39/394/JS38879",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 0.00020331144332885742,
+   "template_corr": 0.9672193664564183,
+   "wander_ratio": 0.10784033009013051,
+   "ungated_afib_score": 0.00013685226440429688
+  },
+  {
+   "record": "WFDBRecords/39/396/JS39030",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 4.601478576660156e-05,
+   "template_corr": 0.9986383423475532,
+   "wander_ratio": 0.0014247677687234618,
+   "ungated_afib_score": 0.00031065940856933594
+  },
+  {
+   "record": "WFDBRecords/39/397/JS39181",
+   "group": "SR_plus_other",
+   "fs": 500,
+   "quality_score": 0.00037300586700439453,
+   "template_corr": 0.9968152497963029,
+   "wander_ratio": 0.010395486132688515,
+   "ungated_afib_score": 0.0015902519226074219
+  },
+  {
+   "record": "WFDBRecords/39/399/JS39332",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 3.600120544433594e-05,
+   "template_corr": 0.9975142746032004,
+   "wander_ratio": 0.002988313062660841,
+   "ungated_afib_score": 0.00011670589447021484
+  },
+  {
+   "record": "WFDBRecords/40/400/JS39483",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0019693970680236816,
+   "template_corr": 0.986320774614835,
+   "wander_ratio": 0.03770087834669724,
+   "ungated_afib_score": 0.0006274580955505371
+  },
+  {
+   "record": "WFDBRecords/40/402/JS39634",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.00036025047302246094,
+   "template_corr": 0.994727012937888,
+   "wander_ratio": 0.014615707348848752,
+   "ungated_afib_score": 0.000933229923248291
+  },
+  {
+   "record": "WFDBRecords/40/403/JS39785",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.00035691261291503906,
+   "template_corr": 0.9953409811671039,
+   "wander_ratio": 0.009122802397861018,
+   "ungated_afib_score": 0.0011330842971801758
+  },
+  {
+   "record": "WFDBRecords/40/405/JS39936",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0005339980125427246,
+   "template_corr": 0.9899876390089358,
+   "wander_ratio": 0.021239130789705612,
+   "ungated_afib_score": 0.0010378360748291016
+  },
+  {
+   "record": "WFDBRecords/40/406/JS40087",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0002021193504333496,
+   "template_corr": 0.9910644303843719,
+   "wander_ratio": 0.10096387798956674,
+   "ungated_afib_score": 0.00039583444595336914
+  },
+  {
+   "record": "WFDBRecords/40/408/JS40238",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0003470182418823242,
+   "template_corr": 0.994265425983818,
+   "wander_ratio": 0.0040050556066384595,
+   "ungated_afib_score": 0.011906921863555908
+  },
+  {
+   "record": "WFDBRecords/40/409/JS40389",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.00038760900497436523,
+   "template_corr": 0.9946377062353096,
+   "wander_ratio": 0.009144730160434402,
+   "ungated_afib_score": 0.0015274882316589355
+  },
+  {
+   "record": "WFDBRecords/41/411/JS40540",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0008472204208374023,
+   "template_corr": 0.9876130937385734,
+   "wander_ratio": 0.0182193493860404,
+   "ungated_afib_score": 0.0003751516342163086
+  },
+  {
+   "record": "WFDBRecords/41/412/JS40691",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.00036144256591796875,
+   "template_corr": 0.9909559514932543,
+   "wander_ratio": 0.022893979792722174,
+   "ungated_afib_score": 9.775161743164062e-05
+  },
+  {
+   "record": "WFDBRecords/41/414/JS40842",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.00010895729064941406,
+   "template_corr": 0.9938486896473171,
+   "wander_ratio": 0.08930734769909458,
+   "ungated_afib_score": 0.0007015466690063477
+  },
+  {
+   "record": "WFDBRecords/41/415/JS40993",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.00018018484115600586,
+   "template_corr": 0.9900621841602018,
+   "wander_ratio": 0.06045267386159283,
+   "ungated_afib_score": 0.0003897547721862793
+  },
+  {
+   "record": "WFDBRecords/41/417/JS41144",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.00031495094299316406,
+   "template_corr": 0.9943231153121106,
+   "wander_ratio": 0.01025548989999208,
+   "ungated_afib_score": 5.650520324707031e-05
+  },
+  {
+   "record": "WFDBRecords/41/418/JS41295",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.0002085566520690918,
+   "template_corr": 0.9892514268089239,
+   "wander_ratio": 0.038235183181115705,
+   "ungated_afib_score": 2.6226043701171875e-05
+  },
+  {
+   "record": "WFDBRecords/42/420/JS41446",
+   "group": "SR_only",
+   "fs": 500,
+   "quality_score": 0.00017130374908447266,
+   "template_corr": 0.9967205710044449,
+   "wander_ratio": 0.005427712766146477,
+   "ungated_afib_score": 0.00031375885009765625
+  },
+  {
+   "record": "WFDBRecords/42/421/JS41597",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0008900761604309082,
+   "template_corr": 0.9937265818199034,
+   "wander_ratio": 0.004090166033520348,
+   "ungated_afib_score": 0.0025690197944641113
+  },
+  {
+   "record": "WFDBRecords/42/423/JS41748",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.001708686351776123,
+   "template_corr": 0.9975532558956244,
+   "wander_ratio": 0.007253612007557557,
+   "ungated_afib_score": 0.00041598081588745117
+  },
+  {
+   "record": "WFDBRecords/42/424/JS41899",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0001938939094543457,
+   "template_corr": 0.9985873024979831,
+   "wander_ratio": 0.0014585401774146742,
+   "ungated_afib_score": 0.0005511641502380371
+  },
+  {
+   "record": "WFDBRecords/42/426/JS42050",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.7549753189086914,
+   "template_corr": 0.41982024556303105,
+   "wander_ratio": 0.21435525317864323,
+   "ungated_afib_score": 0.08288729190826416
+  },
+  {
+   "record": "WFDBRecords/42/428/JS42201",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 3.314018249511719e-05,
+   "template_corr": 0.9958730403364432,
+   "wander_ratio": 0.0012111668867701392,
+   "ungated_afib_score": 0.001474916934967041
+  },
+  {
+   "record": "WFDBRecords/42/429/JS42352",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.004432737827301025,
+   "template_corr": 0.9837591458165894,
+   "wander_ratio": 0.014385962917625911,
+   "ungated_afib_score": 0.0016620159149169922
+  },
+  {
+   "record": "WFDBRecords/43/431/JS42503",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00027686357498168945,
+   "template_corr": 0.9804753462897722,
+   "wander_ratio": 0.023829541251222712,
+   "ungated_afib_score": 0.0013407468795776367
+  },
+  {
+   "record": "WFDBRecords/43/432/JS42654",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0008785128593444824,
+   "template_corr": 0.9837068908716486,
+   "wander_ratio": 0.03970686121221551,
+   "ungated_afib_score": 0.02499210834503174
+  },
+  {
+   "record": "WFDBRecords/43/434/JS42805",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0020945072174072266,
+   "template_corr": 0.9816367561785445,
+   "wander_ratio": 0.006638563000109132,
+   "ungated_afib_score": 0.002169191837310791
+  },
+  {
+   "record": "WFDBRecords/43/435/JS42956",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 3.6835670471191406e-05,
+   "template_corr": 0.9955226370419847,
+   "wander_ratio": 0.0032852020430118667,
+   "ungated_afib_score": 0.00038677453994750977
+  },
+  {
+   "record": "WFDBRecords/43/437/JS43107",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0004756450653076172,
+   "template_corr": 0.9954046219448285,
+   "wander_ratio": 0.006287958788843392,
+   "ungated_afib_score": 0.0005102157592773438
+  },
+  {
+   "record": "WFDBRecords/43/438/JS43258",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 7.748603820800781e-05,
+   "template_corr": 0.9952728494515334,
+   "wander_ratio": 0.001908433412544221,
+   "ungated_afib_score": 0.0030712485313415527
+  },
+  {
+   "record": "WFDBRecords/44/440/JS43409",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0001323223114013672,
+   "template_corr": 0.9864345728268896,
+   "wander_ratio": 0.09744347145343084,
+   "ungated_afib_score": 0.00105363130569458
+  },
+  {
+   "record": "WFDBRecords/44/441/JS43560",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.00025004148483276367,
+   "template_corr": 0.9924273318631558,
+   "wander_ratio": 0.028199994683510584,
+   "ungated_afib_score": 0.0012485980987548828
+  },
+  {
+   "record": "WFDBRecords/44/443/JS43711",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.005265474319458008,
+   "template_corr": 0.916085875444715,
+   "wander_ratio": 0.24127613853726082,
+   "ungated_afib_score": 0.0002925992012023926
+  },
+  {
+   "record": "WFDBRecords/44/444/JS43862",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0004195570945739746,
+   "template_corr": 0.9676031006020314,
+   "wander_ratio": 0.0016998975333833528,
+   "ungated_afib_score": 0.0009641647338867188
+  },
+  {
+   "record": "WFDBRecords/44/446/JS44013",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 6.520748138427734e-05,
+   "template_corr": 0.9947261899312201,
+   "wander_ratio": 0.0023451852700065606,
+   "ungated_afib_score": 0.0018759369850158691
+  },
+  {
+   "record": "WFDBRecords/44/447/JS44164",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 7.724761962890625e-05,
+   "template_corr": 0.9950394310674002,
+   "wander_ratio": 0.0021842622254698504,
+   "ungated_afib_score": 0.002359747886657715
+  },
+  {
+   "record": "WFDBRecords/44/449/JS44315",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0007378458976745605,
+   "template_corr": 0.9828508820443203,
+   "wander_ratio": 0.040101276785914776,
+   "ungated_afib_score": 0.0025783777236938477
+  },
+  {
+   "record": "WFDBRecords/45/450/JS44466",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 3.3020973205566406e-05,
+   "template_corr": 0.9957152025174032,
+   "wander_ratio": 0.0016872552413702293,
+   "ungated_afib_score": 0.003116309642791748
+  },
+  {
+   "record": "WFDBRecords/45/452/JS44617",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0032430291175842285,
+   "template_corr": 0.9793956985689469,
+   "wander_ratio": 0.029912868849218156,
+   "ungated_afib_score": 0.001456141471862793
+  },
+  {
+   "record": "WFDBRecords/45/453/JS44768",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.0003802776336669922,
+   "template_corr": 0.9914314186305339,
+   "wander_ratio": 0.021784284514857935,
+   "ungated_afib_score": 0.0005990266799926758
+  },
+  {
+   "record": "WFDBRecords/45/455/JS44919",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.12568509578704834,
+   "template_corr": 0.7484412333851721,
+   "wander_ratio": 0.12053175554387052,
+   "ungated_afib_score": 0.016092419624328613
+  },
+  {
+   "record": "WFDBRecords/45/456/JS45070",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 3.790855407714844e-05,
+   "template_corr": 0.9989322704630927,
+   "wander_ratio": 0.0018796173136369988,
+   "ungated_afib_score": 0.00029462575912475586
+  },
+  {
+   "record": "WFDBRecords/45/458/JS45221",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 9.202957153320312e-05,
+   "template_corr": 0.9972538786644394,
+   "wander_ratio": 0.002559016006141564,
+   "ungated_afib_score": 0.00044220685958862305
+  },
+  {
+   "record": "WFDBRecords/45/459/JS45372",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.013087868690490723,
+   "template_corr": 0.9382361416044045,
+   "wander_ratio": 0.12166813462149288,
+   "ungated_afib_score": 0.6260101795196533
+  },
+  {
+   "record": "WFDBRecords/46/461/JS45523",
+   "group": "OTHER_noSR",
+   "fs": 500,
+   "quality_score": 0.381747305393219,
+   "template_corr": 0.0,
+   "wander_ratio": 0.004440161666987227,
+   "ungated_afib_score": null
+  }
+ ],
+ "errors": [],
+ "model_version": "a05c3a7ea32d"
+}

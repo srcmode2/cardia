@@ -1,0 +1,32 @@
+{
+ "files": 40,
+ "sample_total_from_offsets": 11963,
+ "rows": 11963,
+ "duplicate_records": 0,
+ "errors": 0,
+ "error_types": [],
+ "sr_only": {
+  "n": 1579,
+  "existing_fa": 2,
+  "candidate_fa": 3,
+  "rise_points": 0.063,
+  "admitted_by_override": 7
+ },
+ "afib": {
+  "n": 465,
+  "existing_detected": 359,
+  "candidate_detected": 366,
+  "admitted_by_override": 8
+ },
+ "admitted_sr_profile": {
+  "tc_median": 0.9334732894376417,
+  "wander_median": 0.03007878598214306
+ },
+ "criteria": {
+  "1_sr_fa_rise_le_0.5pt": true,
+  "2_afib_detections_not_fewer": true
+ },
+ "sample_sufficient": false,
+ "result": "INCONCLUSIVE",
+ "scope": "Retrospective screening evaluation on Chapman 10 s, 500 Hz records. Not clinical validation."
+}
