@@ -1,5 +1,8 @@
 name: Audit heavy reproductions (HF mass test, Chapman per-offset, combine)
 on:
+  push:
+    branches: [audit-2027]
+    paths: [".github/workflows/audit-heavy.yml"]
   workflow_dispatch:
 permissions:
   contents: write
