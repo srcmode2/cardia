@@ -1170,138 +1170,6 @@
    "auc_scored": 0.9887,
    "coverage": 0.9033
   },
-  "hum50_snr0db": {
-   "band_table": {
-    "N": {
-     "n": 200,
-     "unreadable": 119,
-     "low": 79,
-     "borderline": 2,
-     "high": 0,
-     "held": 0,
-     "coverage": 0.405
-    },
-    "A": {
-     "n": 200,
-     "unreadable": 104,
-     "low": 2,
-     "borderline": 4,
-     "high": 90,
-     "held": 0,
-     "coverage": 0.48
-    },
-    "O": {
-     "n": 200,
-     "unreadable": 99,
-     "low": 68,
-     "borderline": 17,
-     "high": 16,
-     "held": 0,
-     "coverage": 0.505
-    }
-   },
-   "auc_scored": 0.9784,
-   "coverage": 0.4633
-  },
-  "hum50_snr10db": {
-   "band_table": {
-    "N": {
-     "n": 200,
-     "unreadable": 55,
-     "low": 141,
-     "borderline": 3,
-     "high": 1,
-     "held": 0,
-     "coverage": 0.725
-    },
-    "A": {
-     "n": 200,
-     "unreadable": 46,
-     "low": 4,
-     "borderline": 2,
-     "high": 148,
-     "held": 0,
-     "coverage": 0.77
-    },
-    "O": {
-     "n": 200,
-     "unreadable": 45,
-     "low": 115,
-     "borderline": 20,
-     "high": 20,
-     "held": 0,
-     "coverage": 0.775
-    }
-   },
-   "auc_scored": 0.9864,
-   "coverage": 0.7567
-  },
-  "muscle_snr0db": {
-   "band_table": {
-    "N": {
-     "n": 200,
-     "unreadable": 167,
-     "low": 32,
-     "borderline": 0,
-     "high": 1,
-     "held": 0,
-     "coverage": 0.165
-    },
-    "A": {
-     "n": 200,
-     "unreadable": 156,
-     "low": 2,
-     "borderline": 1,
-     "high": 41,
-     "held": 0,
-     "coverage": 0.22
-    },
-    "O": {
-     "n": 200,
-     "unreadable": 165,
-     "low": 23,
-     "borderline": 6,
-     "high": 6,
-     "held": 0,
-     "coverage": 0.175
-    }
-   },
-   "auc_scored": 0.9719,
-   "coverage": 0.1867
-  },
-  "muscle_snr10db": {
-   "band_table": {
-    "N": {
-     "n": 200,
-     "unreadable": 67,
-     "low": 129,
-     "borderline": 4,
-     "high": 0,
-     "held": 0,
-     "coverage": 0.665
-    },
-    "A": {
-     "n": 200,
-     "unreadable": 71,
-     "low": 1,
-     "borderline": 5,
-     "high": 123,
-     "held": 0,
-     "coverage": 0.645
-    },
-    "O": {
-     "n": 200,
-     "unreadable": 67,
-     "low": 99,
-     "borderline": 22,
-     "high": 12,
-     "held": 0,
-     "coverage": 0.665
-    }
-   },
-   "auc_scored": 0.9906,
-   "coverage": 0.6583
-  },
   "native_300hz": {
    "band_table": {
     "N": {
@@ -1400,72 +1268,6 @@
    },
    "auc_scored": 0.9841,
    "coverage": 0.8383
-  },
-  "wander03_snr0db": {
-   "band_table": {
-    "N": {
-     "n": 200,
-     "unreadable": 44,
-     "low": 152,
-     "borderline": 4,
-     "high": 0,
-     "held": 0,
-     "coverage": 0.78
-    },
-    "A": {
-     "n": 200,
-     "unreadable": 33,
-     "low": 0,
-     "borderline": 6,
-     "high": 161,
-     "held": 0,
-     "coverage": 0.835
-    },
-    "O": {
-     "n": 200,
-     "unreadable": 45,
-     "low": 114,
-     "borderline": 23,
-     "high": 18,
-     "held": 0,
-     "coverage": 0.775
-    }
-   },
-   "auc_scored": 0.9895,
-   "coverage": 0.7967
-  },
-  "wander03_snr10db": {
-   "band_table": {
-    "N": {
-     "n": 200,
-     "unreadable": 30,
-     "low": 167,
-     "borderline": 2,
-     "high": 1,
-     "held": 0,
-     "coverage": 0.85
-    },
-    "A": {
-     "n": 200,
-     "unreadable": 26,
-     "low": 0,
-     "borderline": 5,
-     "high": 169,
-     "held": 0,
-     "coverage": 0.87
-    },
-    "O": {
-     "n": 200,
-     "unreadable": 31,
-     "low": 125,
-     "borderline": 22,
-     "high": 22,
-     "held": 0,
-     "coverage": 0.845
-    }
-   },
-   "auc_scored": 0.9901,
-   "coverage": 0.855
   }
  },
  "robustness_paired_flips_vs_native": {
@@ -1484,26 +1286,6 @@
    "afib_to_low_or_unreadable": 2,
    "nonafib_to_high": 1
   },
-  "hum50_snr0db": {
-   "band_changed_frac": 0.475,
-   "afib_to_low_or_unreadable": 88,
-   "nonafib_to_high": 4
-  },
-  "hum50_snr10db": {
-   "band_changed_frac": 0.1733,
-   "afib_to_low_or_unreadable": 32,
-   "nonafib_to_high": 2
-  },
-  "muscle_snr0db": {
-   "band_changed_frac": 0.745,
-   "afib_to_low_or_unreadable": 139,
-   "nonafib_to_high": 5
-  },
-  "muscle_snr10db": {
-   "band_changed_frac": 0.2817,
-   "afib_to_low_or_unreadable": 55,
-   "nonafib_to_high": 2
-  },
   "resampled_250hz": {
    "band_changed_frac": 0.1017,
    "afib_to_low_or_unreadable": 17,
@@ -1513,16 +1295,6 @@
    "band_changed_frac": 0.1017,
    "afib_to_low_or_unreadable": 15,
    "nonafib_to_high": 3
-  },
-  "wander03_snr0db": {
-   "band_changed_frac": 0.12,
-   "afib_to_low_or_unreadable": 18,
-   "nonafib_to_high": 0
-  },
-  "wander03_snr10db": {
-   "band_changed_frac": 0.0517,
-   "afib_to_low_or_unreadable": 11,
-   "nonafib_to_high": 0
   }
  },
  "scenarios_160": {

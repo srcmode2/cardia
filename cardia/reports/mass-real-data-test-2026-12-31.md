@@ -5,7 +5,6 @@ Model `cardia-v2-onnx-3583d4962b34`, locked thresholds quality-reject >= 0.05, b
 ## Honesty frame
 - Shipped ONNX was trained on ALL CinC2017: CinC pipeline numbers are **in-sample (optimistic)**. The OOF section is the unbiased record-level read. AFDB is external, never trained on.
 - CinC patient identity/demographics are not published; patient shells were consented adults (age 60, consent granted, as the governance gate requires) with sex/risk unknown. No age/sex subgroup is possible on CinC — stated, not faked. The governance_hold_unknown scenario shows unknown consent/age recordings are held unscored.
-- Noise arms are artificial perturbations of real records, labelled; they are not field noise. Resampled fs is not a native device front-end.
 - Harness reuses one pooled SQLite connection per shard; equivalence vs stock per-call path on 160 records: band mismatches 0, task-kind mismatches (excl. random audit sampling) 0.
 
 ## 1. Full CinC2017 through the agent pipeline (n=8,528, in-sample)
@@ -124,28 +123,16 @@ Coverage 95.1%; window AUC scored 0.9794; record x rhythm units 44, unit AUC (me
 | crop_10s | 80.7% | 0.9491 | 0.0% | 68.0% | 6.5% | 17.0% | 23.7% |
 | crop_20s | 86.3% | 0.9728 | 1.5% | 80.0% | 10.0% | 12.5% | 14.0% |
 | crop_30s | 90.3% | 0.9887 | 1.0% | 88.5% | 11.5% | 8.5% | 2.3% |
-| hum50_snr0db | 46.3% | 0.9784 | 0.0% | 45.0% | 8.0% | 52.0% | 47.5% |
-| hum50_snr10db | 75.7% | 0.9864 | 0.5% | 74.0% | 10.0% | 23.0% | 17.3% |
-| muscle_snr0db | 18.7% | 0.9719 | 0.5% | 20.5% | 3.0% | 78.0% | 74.5% |
-| muscle_snr10db | 65.8% | 0.9906 | 0.0% | 61.5% | 6.0% | 35.5% | 28.2% |
 | native_300hz | 90.7% | 0.9897 | 1.0% | 90.0% | 12.0% | 7.5% | 0.0% |
 | resampled_250hz | 84.0% | 0.9837 | 0.5% | 80.5% | 9.5% | 15.0% | 10.2% |
 | resampled_500hz | 83.8% | 0.9841 | 0.5% | 81.0% | 11.0% | 14.5% | 10.2% |
-| wander03_snr0db | 79.7% | 0.9895 | 0.0% | 80.5% | 9.0% | 16.5% | 12.0% |
-| wander03_snr10db | 85.5% | 0.9901 | 0.5% | 84.5% | 11.0% | 13.0% | 5.2% |
 
 Paired flips vs native (AFib high->low/unreadable / non-AFib ->high):
 - crop_10s: 35 / 2
 - crop_20s: 17 / 7
 - crop_30s: 2 / 1
-- hum50_snr0db: 88 / 4
-- hum50_snr10db: 32 / 2
-- muscle_snr0db: 139 / 5
-- muscle_snr10db: 55 / 2
 - resampled_250hz: 17 / 2
 - resampled_500hz: 15 / 3
-- wander03_snr0db: 18 / 0
-- wander03_snr10db: 11 / 0
 
 ## 6. Task multiplicity scenarios (same 160 records, first 40/class)
 

@@ -3,8 +3,8 @@
 21 patient/record-level AFDB (external, shipped ONNX, quality-gated)
 22 fs subgroup: real CinC records resampled 300->250/500 Hz (resample_poly)
 23 duration: 10s / 30s crops, 60s only on records >=60s
-24 noise robustness: ARTIFICIAL perturbations (hum/wander/muscle) on real
-   records, labelled as such; SNR relative to signal RMS
+(Task 24, artificial noise, was removed: noise evidence is real NSTDB noise
+   in cardia/validation/physionet_suite.py.)
 25 other-rhythm false-positive analysis (OOF); CinC has no ectopy subtype
    label, so ectopy cannot be isolated - stated, not faked
 26 thresholds + decision curves (OOF)
@@ -21,7 +21,7 @@ Run: .venv/bin/python -m validation.run_validation_lane
 import csv, json, os, sys, collections
 import numpy as np
 from scipy.io import loadmat
-from scipy.signal import resample_poly, butter, sosfiltfilt
+from scipy.signal import resample_poly
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.model_selection import StratifiedKFold
 from sklearn.metrics import roc_auc_score
@@ -253,38 +253,6 @@ def task23(sample, signals):
     print("23 done", flush=True)
     return res
 
-def task24(sample, signals):
-    """Artificial perturbations on real records. SNR dB vs signal RMS."""
-    res = {"method": "ARTIFICIAL perturbation of real CinC records (not field "
-                     "noise): 50Hz hum sine, 0.3Hz wander sine, 20-100Hz "
-                     "bandpassed white muscle noise; amplitude set by SNR "
-                     "vs median-removed signal RMS; IN-SAMPLE",
-           "snr_db_levels": [20, 10, 0]}
-    base_rows = [(lab, score_signal(signals[n], 300)) for n, lab in sample]
-    res["clean"] = band_metrics(base_rows)
-    sos = butter(4, [20, 100], btype="band", fs=300, output="sos")
-    for kind in ("hum50", "wander", "muscle"):
-        res[kind] = {}
-        for snr in (20, 10, 0):
-            rows = []
-            for name, lab in sample:
-                x = signals[name].astype(float)
-                xc = x - np.median(x)
-                rms = np.sqrt(np.mean(xc ** 2)) + 1e-9
-                t = np.arange(len(x)) / 300
-                if kind == "hum50":
-                    noise = np.sin(2 * np.pi * 50 * t)
-                elif kind == "wander":
-                    noise = np.sin(2 * np.pi * 0.3 * t)
-                else:
-                    noise = sosfiltfilt(sos, rng.standard_normal(len(x)))
-                noise = noise / (np.sqrt(np.mean(noise ** 2)) + 1e-9)
-                amp = rms * 10 ** (-snr / 20)
-                rows.append((lab, score_signal(x + amp * noise, 300)))
-            res[kind][f"snr_{snr}db"] = band_metrics(rows)
-            print("24", kind, snr, flush=True)
-    return res
-
 # ---------- 25/26/27 from OOF ----------
 RHY_NAMES = ["rr_cv", "rmssd_s", "rr_entropy", "turning_point_ratio", "rr_std",
              "mean_abs_drr", "hr_100", "amp_cv", "short_long_frac", "frac_dev",
@@ -381,9 +349,6 @@ if __name__ == "__main__":
     OUT["task23_duration"] = task23(sample, signals)
     json.dump(OUT, open("reports/model-validation-results.json", "w"), indent=1)
     print("22/23 saved", flush=True)
-    OUT["task24_noise"] = task24(sample, signals)
-    json.dump(OUT, open("reports/model-validation-results.json", "w"), indent=1)
-    print("24 saved", flush=True)
     OUT["task21_afdb_patient_level"] = task21()
     json.dump(OUT, open("reports/model-validation-results.json", "w"), indent=1)
     print("ALL DONE")

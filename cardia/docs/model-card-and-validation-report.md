@@ -51,9 +51,8 @@ PPV by prevalence and decision curves: lane report task 26. At 1% prevalence
 most positives are false; screen targeted high-risk groups and confirm.
 
 ## Robustness measured
-- fs 250/500 resampled, duration 10/30/60 s, artificial hum/wander/muscle
-  SNR curves: lane report tasks 22-24 (in-sample CinC; stress curves, not
-  field equivalence).
+- fs 250/500 resampled, duration 10/30/60 s: lane report tasks 22-23
+  (in-sample CinC). Noise evidence is real NSTDB noise (see physionet-suite).
 
 ## Known failure modes
 - Other rhythms (ectopy/flutter pattern) = main false positives.

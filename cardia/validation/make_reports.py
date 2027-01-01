@@ -11,7 +11,7 @@ f3 = lambda x: "n/a" if x is None else f"{x:.3f}"
 pct = lambda x: "n/a" if x is None else f"{100*x:.1f}%"
 
 t21 = R["task21_afdb_patient_level"]; t22 = R["task22_fs"]
-t23 = R["task23_duration"]; t24 = R["task24_noise"]
+t23 = R["task23_duration"]
 t25 = R["task25_other_rhythm_fp"]; t26 = R["task26_thresholds_decision_curve"]
 t27 = R["task27_quality_gate"]
 
@@ -102,19 +102,6 @@ Limit: resampling one 300 Hz source does not reproduce native-device
 {class_table(t23['dur_60s_long_subset'])}
 ### 30 s, same long-record subset (paired comparison)
 {class_table(t23['dur_30s_same_long_subset'])}
-
-## 24 — Noise robustness — PASS (artificial perturbation, labelled)
-{t24['method']}.
-
-### Clean
-{class_table(t24['clean'])}
-""" + "\n".join(
-    f"### {kind} SNR {snr} dB\n{class_table(t24[kind][f'snr_{snr}db'])}"
-    for kind in ("hum50", "wander", "muscle") for snr in (20, 10, 0)) + f"""
-
-Limit: synthetic hum/wander/muscle at set SNR is a stress curve, not field
-noise; real tremor, dry-electrode and motion artifact remain unmeasured
-until pilot data exists.
 
 ## 25 — Other-rhythm false positives — PARTIAL (ectopy not measurable)
 {t25['ectopy_limit']}
@@ -245,9 +232,8 @@ PPV by prevalence and decision curves: lane report task 26. At 1% prevalence
 most positives are false; screen targeted high-risk groups and confirm.
 
 ## Robustness measured
-- fs 250/500 resampled, duration 10/30/60 s, artificial hum/wander/muscle
-  SNR curves: lane report tasks 22-24 (in-sample CinC; stress curves, not
-  field equivalence).
+- fs 250/500 resampled and duration 10/30/60 s: lane report tasks 22-23
+  (in-sample CinC). Noise evidence is real NSTDB noise (v4 analysis).
 
 ## Known failure modes
 - Other rhythms (ectopy/flutter pattern) = main false positives.

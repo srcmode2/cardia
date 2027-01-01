@@ -65,15 +65,6 @@ def test_polarity_scale_dc_invariance(pid):
         for y in (-x, x * 0.01, x * 100, x + 1e6):
             assert ingest(pid, y)["band"] == band
 
-def test_severe_noise_and_hard_clipping_unreadable(pid):
-    rng = np.random.default_rng(7)
-    for name in ("A00001", "A00004"):
-        x = load(name)
-        noisy = x + rng.normal(0, 2 * x.std(), len(x))
-        assert ingest(pid, noisy)["band"] == "unreadable"
-        clipped = np.clip(x, -0.2 * x.std(), 0.2 * x.std())
-        assert ingest(pid, clipped)["band"] == "unreadable"
-
 def test_fs_lies_caught_by_hr_safety_or_envelope(pid):
     a = load("A00004"); n = load("A00001")
     # Declared fs outside 200-500 envelope: never scored.

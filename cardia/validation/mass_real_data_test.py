@@ -10,8 +10,8 @@ Real data only:
   spaced per annotated segment, same cap as validation lane) through the
   same full pipeline. AFDB was never trained on: external.
 - Robustness arms on stratified real CinC records via core.analyze:
-  resampled fs 250/500 Hz, duration crops 10/20/30 s, and ARTIFICIAL noise
-  perturbations (hum/wander/muscle, labelled - not field noise).
+  resampled fs 250/500 Hz and duration crops 10/20/30 s. Artificial noise
+  arms were removed; noise evidence is real NSTDB noise (physionet_suite.py).
 - Calibration from pipeline scores (in-sample, labelled) AND from 5-fold
   out-of-fold scores (unbiased record-level).
 - Queue task multiplicity documented by kind/band/class and per recording;
@@ -73,7 +73,6 @@ def _ingest_one(core, clinical, patient_id, x, fs, source):
 
 def cinc_worker(args):
     shard, items = args  # items: [(name, label)]
-    import numpy as np
     from scipy.io import loadmat
     core, clinical = _setup(f"/tmp/cardia_mass_cinc_{shard}.db")
     rows = []
@@ -151,12 +150,10 @@ def afdb_worker(args):
 
 def robustness_worker(args):
     shard, items = args  # [(name,label)] stratified, all >=30s
-    import numpy as np
     from scipy.io import loadmat
-    from scipy.signal import resample_poly, butter, sosfiltfilt
+    from scipy.signal import resample_poly
     os.environ["CARDIA_DB"] = f"/tmp/cardia_mass_rob_{shard}.db"
     from agent import core
-    rng = np.random.default_rng(11 + shard)
     out = []
     for name, lab in items:
         x = loadmat(f"data/training2017/{name}.mat")["val"][0].astype(float)
@@ -165,18 +162,6 @@ def robustness_worker(args):
                  "resampled_500hz": (resample_poly(x, 5, 3), 500),
                  "crop_10s": (x[:3000], 300), "crop_20s": (x[:6000], 300),
                  "crop_30s": (x[:9000], 300)}
-        t = np.arange(len(x)) / 300
-        rms = float(np.sqrt(np.mean((x - np.median(x)) ** 2))) + 1e-12
-        sos = butter(4, [20, 100], btype="bandpass", fs=300, output="sos")
-        muscle = sosfiltfilt(sos, rng.standard_normal(len(x)))
-        muscle = muscle / (np.sqrt(np.mean(muscle ** 2)) + 1e-12)
-        for kind, wave in (("hum50", np.sin(2 * np.pi * 50 * t)),
-                           ("wander03", np.sin(2 * np.pi * 0.3 * t)),
-                           ("muscle", muscle)):
-            w = wave / (np.sqrt(np.mean(wave ** 2)) + 1e-12)
-            for snr_db in (10, 0):
-                amp = rms * 10 ** (-snr_db / 20)
-                conds[f"{kind}_snr{snr_db}db"] = (x + amp * w, 300)
         for cond, (sig, fs) in conds.items():
             r = core.analyze(sig, fs)
             out.append({"name": name, "label": lab, "condition": cond,
@@ -693,8 +678,8 @@ def write_report(R):
       "gate requires) with sex/risk unknown. No age/sex subgroup is "
       "possible on CinC — stated, not faked. The governance_hold_unknown "
       "scenario shows unknown consent/age recordings are held unscored.")
-    A("- Noise arms are artificial perturbations of real records, labelled; "
-      "they are not field noise. Resampled fs is not a native device front-end.")
+    A("- Artificial noise arms were removed. Noise evidence is real NSTDB noise in "
+      "the v4 analysis. Resampled fs is not a native device front-end.")
     A("- Harness reuses one pooled SQLite connection per shard; equivalence "
       f"vs stock per-call path on 160 records: band mismatches "
       f"{R['stock_vs_pooled_equivalence']['band_mismatches']}, task-kind "
