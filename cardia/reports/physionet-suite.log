@@ -1,0 +1,108 @@
+[0;93m2027-01-01 12:45:48.406389657 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+/home/runner/work/cardia/cardia/cardia/validation/physionet_suite.py:190: DeprecationWarning: rdrecord is deprecated; use read_record instead (see the migration guide). The legacy name will be removed in a future major release.
+  sig = wfdb.rdrecord(base, channels=[0])
+/home/runner/work/cardia/cardia/cardia/validation/physionet_suite.py:191: DeprecationWarning: rdann is deprecated; use read_annotations instead (see the migration guide). The legacy name will be removed in a future major release.
+  ann = wfdb.rdann(base, "atr")
+AF 04015: windows 1227 readable 1070 high 96
+AF 04043: windows 1227 readable 1220 high 294
+AF 04048: windows 1227 readable 1143 high 11
+AF 04126: windows 1227 readable 1208 high 95
+AF 04746: windows 1227 readable 1202 high 638
+AF 04908: windows 1227 readable 1225 high 170
+AF 04936: windows 1227 readable 1217 high 883
+AF 05091: windows 1227 readable 1131 high 4
+AF 05121: windows 1227 readable 1164 high 716
+AF 05261: windows 1227 readable 1186 high 78
+AF 06426: windows 1227 readable 947 high 882
+AF 06453: windows 1110 readable 1055 high 22
+AF 06995: windows 1227 readable 1175 high 790
+AF 07162: windows 1227 readable 965 high 956
+AF 07859: windows 1227 readable 830 high 682
+AF 07879: windows 1227 readable 1140 high 715
+AF 07910: windows 1227 readable 1227 high 203
+AF 08215: windows 1227 readable 1225 high 928
+AF 08219: windows 1227 readable 1126 high 623
+AF 08378: windows 1227 readable 1211 high 257
+AF 08405: windows 1227 readable 1122 high 852
+AF 08434: windows 1227 readable 1223 high 53
+AF 08455: windows 1227 readable 1140 high 770
+NSR 16265: windows 3054 readable 2669 high 12
+NSR 16272: windows 3000 readable 2578 high 5
+NSR 16273: windows 2956 readable 2479 high 133
+NSR 16420: windows 2877 readable 2588 high 2
+NSR 16483: windows 3114 readable 2531 high 2
+NSR 16539: windows 2949 readable 2822 high 253
+NSR 16773: windows 2876 readable 2605 high 27
+NSR 16786: windows 2938 readable 2802 high 0
+NSR 16795: windows 2829 readable 2444 high 51
+NSR 17052: windows 2776 readable 2547 high 96
+NSR 17453: windows 2925 readable 2477 high 7
+NSR 18177: windows 3114 readable 2696 high 5
+NSR 18184: windows 2849 readable 2511 high 8
+NSR 19088: windows 2856 readable 2417 high 2
+NSR 19090: windows 2901 readable 2308 high 0
+NSR 19093: windows 2788 readable 2404 high 0
+NSR 19140: windows 2900 readable 2402 high 5
+NSR 19830: windows 2786 readable 2498 high 1
+/home/runner/work/cardia/cardia/cardia/validation/physionet_suite.py:263: DeprecationWarning: rdrecord is deprecated; use read_record instead (see the migration guide). The legacy name will be removed in a future major release.
+  sig = wfdb.rdrecord(base, channels=[0])
+/home/runner/work/cardia/cardia/cardia/validation/physionet_suite.py:272: DeprecationWarning: rdrecord is deprecated; use read_record instead (see the migration guide). The legacy name will be removed in a future major release.
+  nsig = wfdb.rdrecord(os.path.join(DL, "nstdb", nt), channels=[0])
+noise em 24 dB done
+noise em 18 dB done
+noise em 12 dB done
+noise em 6 dB done
+noise em 0 dB done
+noise ma 24 dB done
+noise ma 18 dB done
+noise ma 12 dB done
+noise ma 6 dB done
+noise ma 0 dB done
+noise bw 24 dB done
+noise bw 18 dB done
+noise bw 12 dB done
+noise bw 6 dB done
+noise bw 0 dB done
+# Pre-registered v4 analysis: PhysioNet AFDB / NSRDB / NSTDB
+
+Locked product at locked thresholds; 30 s windows at 250 Hz; seed 7. Protocol: `cardia/reports/patient-level-preregistration-v4.md`.
+
+## Patient-level (primary P1: any high-band window flags the patient)
+
+- AF patients (AFDB): 23; normal-sinus patients (NSRDB): 18
+- sensitivity 23/23 = 1.000 (95% CI 0.857–1.000); specificity 3/18 = 0.167 (95% CI 0.058–0.392)
+- Analysed hours: AF 234.09, normal-sinus 437.4
+- False high-band windows per normal-sinus hour: 1.392
+
+## Patient-level secondary (P2: at least 50% of readable windows high)
+
+- sensitivity 12/23 = 0.522 (95% CI 0.330–0.708); specificity 18/18 = 1.000 (95% CI 0.824–1.000)
+
+## Real-noise stress (window level, clean vs noisy, same windows)
+
+| Noise | SNR | AF sensitivity | AF unreadable | NSR specificity | NSR unreadable |
+|---|---|---|---|---|---|
+| none | – | 51/60 (0.739–0.919) | 7 | 60/60 (0.940–1.000) | 9 |
+| em | 24 dB | 45/60 (0.628–0.842) | 13 | 60/60 (0.940–1.000) | 9 |
+| em | 18 dB | 42/60 (0.575–0.801) | 15 | 60/60 (0.940–1.000) | 9 |
+| em | 12 dB | 37/60 (0.490–0.729) | 21 | 60/60 (0.940–1.000) | 9 |
+| em | 6 dB | 31/60 (0.393–0.638) | 27 | 60/60 (0.940–1.000) | 13 |
+| em | 0 dB | 6/60 (0.047–0.202) | 52 | 60/60 (0.940–1.000) | 20 |
+| ma | 24 dB | 45/60 (0.628–0.842) | 13 | 60/60 (0.940–1.000) | 9 |
+| ma | 18 dB | 46/60 (0.646–0.856) | 12 | 60/60 (0.940–1.000) | 9 |
+| ma | 12 dB | 43/60 (0.592–0.815) | 14 | 60/60 (0.940–1.000) | 9 |
+| ma | 6 dB | 40/60 (0.541–0.773) | 18 | 59/60 (0.911–0.997) | 9 |
+| ma | 0 dB | 23/60 (0.271–0.510) | 37 | 59/60 (0.911–0.997) | 11 |
+| bw | 24 dB | 46/60 (0.646–0.856) | 12 | 60/60 (0.940–1.000) | 9 |
+| bw | 18 dB | 46/60 (0.646–0.856) | 12 | 60/60 (0.940–1.000) | 9 |
+| bw | 12 dB | 49/60 (0.701–0.894) | 9 | 60/60 (0.940–1.000) | 9 |
+| bw | 6 dB | 46/60 (0.646–0.856) | 12 | 60/60 (0.940–1.000) | 9 |
+| bw | 0 dB | 37/60 (0.490–0.729) | 21 | 60/60 (0.940–1.000) | 9 |
+
+## Exclusions and coverage
+
+- Excluded: {'nsr_with_afib_annotation': [], 'af_without_afib_annotation': [], 'no_published_checksum_for_dat': ['afdb/00735', 'afdb/03665']}
+- Noise selection: {'AF_candidates': 10952, 'NSR_candidates': 52488, 'AF_selected': 60, 'NSR_selected': 60, 'seed': 7}
+- Descriptive only. No pass threshold. Not clinical validation.
+
+
