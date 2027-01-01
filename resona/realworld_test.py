@@ -1,6 +1,9 @@
 import json, numpy as np, os
+import pytest
 from scipy.io import wavfile
 from features import feature_vector, Baseline, fused_score, auc
+if not os.path.exists('data/clap_embeddings.json'):
+    pytest.skip('real-world data not present in this checkout', allow_module_level=True)
 emb=json.load(open('data/clap_embeddings.json'))
 CACHE='data/feature_cache.npz'
 def load(machine,split,label,mid,i):

@@ -10,6 +10,8 @@ SCREEN = {"recording_id": "rec123", "band": "high", "afib_score": 0.79,
 
 # 31 WFDB
 def test_wfdb_real_record_metadata_preserved():
+    if not os.path.exists(AFDB + ".hea"):
+        pytest.skip("MIT-BIH AFDB record not present in this checkout")
     r = interop.ingest_wfdb(AFDB, channel=0, max_seconds=30)
     assert r["fs"] == 250 and r["unit"] == "mV"
     assert len(r["samples"]) == 30 * 250
