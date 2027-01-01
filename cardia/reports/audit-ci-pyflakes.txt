@@ -1,41 +1,32 @@
-cardia/embed_ecg.py:1:1: 'json' imported but unused
-cardia/embed_ecg.py:5:1: 'hubert_ecg' imported but unused
 cardia/engine2.py:5:1: 'scipy.signal.butter' imported but unused
 cardia/engine2.py:5:1: 'scipy.signal.sosfiltfilt' imported but unused
 cardia/engine2.py:5:1: 'scipy.signal.find_peaks' imported but unused
 cardia/engine2.py:6:1: 'ecg.clean' imported but unused
-cardia/validation/hf_experiment.py:11:1: 'math' imported but unused
-cardia/validation/hf_experiment.py:11:1: 'tempfile' imported but unused
-cardia/validation/hf_experiment.py:22:1: 'engine2.sqi_features' imported but unused
-cardia/validation/patient_level_eval.py:10:1: 'agent.core' imported but unused
-cardia/validation/combine_chapman.py:5:1: 'math' imported but unused
-cardia/validation/combine_chapman.py:6:1: 'numpy as np' imported but unused
-cardia/validation/external_mitdb_eval.py:26:5: local variable 'ranks' is assigned to but never used
-cardia/validation/hf_cpsc_inspect.py:3:1: 'sys' imported but unused
+cardia/embed_variants.py:5:1: 'hubert_ecg' imported but unused
 cardia/validation/fairness_subgroups.py:6:1: 'os' imported but unused
 cardia/validation/fairness_subgroups.py:6:1: 're' imported but unused
 cardia/validation/mass_real_data_test.py:76:5: 'numpy as np' imported but unused
-cardia/agent/pipeline.py:2:1: 'io' imported but unused
-cardia/agent/pipeline.py:2:1: 'json' imported but unused
-cardia/agent/test_api_endpoints.py:3:1: '.core' imported but unused
-cardia/agent/test_reliability.py:167:5: local variable 'res' is assigned to but never used
-cardia/agent/test_reliability.py:292:5: 'sqlite3' imported but unused
-cardia/agent/protocol.py:5:1: 'json' imported but unused
-cardia/agent/protocol.py:5:1: 'time' imported but unused
-cardia/agent/test_agent.py:3:1: 'tempfile' imported but unused
-cardia/agent/test_agent.py:6:1: 'numpy as np' imported but unused
+cardia/validation/patient_level_eval.py:10:1: 'agent.core' imported but unused
+cardia/validation/external_mitdb_eval.py:26:5: local variable 'ranks' is assigned to but never used
+cardia/validation/hf_cpsc_inspect.py:3:1: 'sys' imported but unused
+cardia/validation/combine_chapman.py:5:1: 'math' imported but unused
+cardia/validation/combine_chapman.py:6:1: 'numpy as np' imported but unused
+cardia/validation/hf_experiment.py:11:1: 'math' imported but unused
+cardia/validation/hf_experiment.py:11:1: 'tempfile' imported but unused
+cardia/validation/hf_experiment.py:22:1: 'engine2.sqi_features' imported but unused
+cardia/embed_ecg.py:1:1: 'json' imported but unused
+cardia/embed_ecg.py:5:1: 'hubert_ecg' imported but unused
+cardia/agent/test_lead_alerts.py:4:1: 'tempfile' imported but unused
 cardia/agent/test_clinical.py:1:1: 'os' imported but unused
 cardia/agent/test_clinical.py:1:1: 'tempfile' imported but unused
-cardia/agent/test_consistency.py:4:1: 're' imported but unused
-cardia/agent/test_integrity.py:1:1: 'os' imported but unused
-cardia/agent/test_integrity.py:1:1: 'tempfile' imported but unused
-cardia/agent/test_integrity.py:310:5: local variable 'pid' is assigned to but never used
-cardia/agent/test_integrity.py:385:5: local variable 'd' is assigned to but never used
-cardia/agent/test_security_oracle.py:7:1: 'pytest' imported but unused
-cardia/agent/test_pilot_gate.py:7:1: 'copy' imported but unused
+cardia/agent/notify.py:9:1: 'os' imported but unused
 cardia/agent/test_chained_attacks.py:139:5: 'datetime' imported but unused
-cardia/agent/test_lead_alerts.py:4:1: 'tempfile' imported but unused
-cardia/agent/integrity.py:4:1: 'numpy as np' imported but unused
+cardia/agent/test_consistency.py:4:1: 're' imported but unused
+cardia/agent/test_pilot_gate.py:7:1: 'copy' imported but unused
+cardia/agent/pipeline.py:2:1: 'io' imported but unused
+cardia/agent/pipeline.py:2:1: 'json' imported but unused
+cardia/agent/test_agent.py:3:1: 'tempfile' imported but unused
+cardia/agent/test_agent.py:6:1: 'numpy as np' imported but unused
 cardia/agent/test_adversarial.py:3:1: 'tempfile' imported but unused
 cardia/agent/test_adversarial.py:660:5: local variable 'r' is assigned to but never used
 cardia/agent/test_adversarial.py:1788:5: local variable 'ref2' is assigned to but never used
@@ -48,8 +39,17 @@ cardia/agent/test_jobs.py:9:5: local variable 'j' is assigned to but never used
 cardia/agent/test_jobs.py:19:5: local variable 'j' is assigned to but never used
 cardia/agent/test_jobs.py:127:5: local variable 'a' is assigned to but never used
 cardia/agent/test_jobs.py:147:5: local variable 'a' is assigned to but never used
-cardia/agent/notify.py:9:1: 'os' imported but unused
-cardia/embed_variants.py:5:1: 'hubert_ecg' imported but unused
+cardia/agent/protocol.py:5:1: 'json' imported but unused
+cardia/agent/protocol.py:5:1: 'time' imported but unused
+cardia/agent/test_reliability.py:167:5: local variable 'res' is assigned to but never used
+cardia/agent/test_reliability.py:292:5: 'sqlite3' imported but unused
+cardia/agent/test_integrity.py:1:1: 'os' imported but unused
+cardia/agent/test_integrity.py:1:1: 'tempfile' imported but unused
+cardia/agent/test_integrity.py:310:5: local variable 'pid' is assigned to but never used
+cardia/agent/test_integrity.py:385:5: local variable 'd' is assigned to but never used
+cardia/agent/test_api_endpoints.py:3:1: '.core' imported but unused
+cardia/agent/test_security_oracle.py:7:1: 'pytest' imported but unused
+cardia/agent/integrity.py:4:1: 'numpy as np' imported but unused
 cardia/validate_v2.py:3:1: 'os' imported but unused
 resona/retest_status.py:5:1: 'features.status_from_ratio' imported but unused
 resona/retest_status.py:5:1: 'features.auc' imported but unused
