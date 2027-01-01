@@ -22,3 +22,12 @@ Source: `.github/workflows/audit-heavy.yml`. Results were NOT committed back to 
 ## Still open
 - Explain the 46,277 vs 45,152 universe and the per-offset differences (requires the historical SHA256SUMS or commit-level rerun).
 - Clinical and prospective validation: not possible from code; requires clinical approval and a field study.
+
+## Root cause (git history, checked 2027-01-01)
+- The pre-dedupe sampling code that produced offsets 0/25/50/75/100/125 was never committed. The earliest version in git (14072a4, 2026-12-31) already deduplicates before sampling.
+- The added `--universe sha-order` option reproduces the current SHA256SUMS file (45,152 records), not the 46,277 universe recorded in those six files. That universe cannot be reconstructed from repository content.
+- Current-code CI AFIB count (465) matches the committed combined AFIB count.
+
+## Status and decision for the owner
+- The 12,007 headline figure is NOT reproduced. A reproducibility note was added to `cardia/docs/technical-vs-clinical-performance.md` next to the citation. No clinical number was changed.
+- Options: (a) adopt the reproducible current-code result (n = 11,963) and update the documents, or (b) keep 12,007 labelled as unreproducible until the original six samples are recovered. I have not chosen for you, because the choice changes reported clinical numbers.

@@ -42,6 +42,8 @@ identity is unpublished, so record-level OOF is the honest unit there.
 Chapman records are the closest to patient-level, still retrospective
 and hospital-collected.
 
+Reproducibility note (2027-01-01, audit-2027-03): the 12,007 figure below was produced with six pre-dedupe offsets (0/25/50/75/100/125) whose sampling code is not in the repository. Re-running all 40 offsets with the current code gives 11,963 unique records and the same AFIB rejected count (465). The 12,007 figure must be treated as not reproduced until the owner decides which result to adopt. See cardia/reports/audit-2027-03-heavy-reproduction.md.
+
 Note on Chapman n: combined file now 12,007 unique records / 465 AFIB
 (69 unreadable), 40 disjoint systematic samples (offsets 35–38 added
 2026-12-31, verified disjoint before combining, hash mismatches 0;
