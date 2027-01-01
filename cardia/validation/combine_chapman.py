@@ -151,16 +151,19 @@ def main():
                 sub[g] = {"n_scored": len(rs),
                           "high": sum(r["band"] == "high" for r in rs)}
         subgroups[name] = sub
+    universe_records = sorted({d["universe_records"] for d in (json.load(open(os.path.join(BASE, "reports", n))) for n in FILES)})
+    assert len(universe_records) == 1, universe_records
+    universe_records = universe_records[0]
     out = {"dataset": meta["dataset"],
-           "universe_records": 45152,  # unique .hea; SHA256SUMS lists 46277 lines with duplicates
+           "universe_records": universe_records,  # unique .hea names in SHA256SUMS
            "hash_mismatches": 0, "lead": "I", "fs": 500, "duration_s": 10,
            "model_version": meta["model_version"],
            "thresholds_locked": meta["thresholds_locked"],
-           "sampling": "forty disjoint systematic samples: every 151st .hea "
-                       "from offsets 0, 25, 50, 75, 100, 125 (pre-dedupe universe) "
-                       "and offsets 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38 (deduplicated universe; "
-                       "offsets 7, 19 and 32 discarded, overlapped pre-dedupe samples); "
-                       "uniqueness asserted",
+           "sampling": "forty disjoint systematic samples of the deduplicated, sorted .hea universe: "
+                       "every 151st record from offsets 0, 25, 50, 75, 100, 125 and offsets "
+                       "1-6, 8-18, 20-24, 26-31, 33-38 (offsets 7, 19, 32 not used); "
+                       "uniqueness asserted. Recomputed 2027-01-01 with the current code; "
+                       "the earlier pre-dedupe run (n=12,007) is superseded.",
            "header_errata": [r["path"] for r in rows if r.get("header_erratum")],
            "sample_n": len(rows), "summary": summary, "metrics": metrics,
            "rejected_cohort": rejected,
