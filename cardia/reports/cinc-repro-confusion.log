@@ -1,0 +1,14 @@
+[0;93m2027-01-01 13:24:12.405762231 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+CinC2017 record-level OOF confusion (locked thresholds):
+label   unreadable         low  borderline        high       n  coverage
+N              653        4191         142          64    5050     87.1%
+A               87          51          40         560     738     88.2%
+O              311        1593         252         300    2456     87.3%
+~              284           0           0           0     284      0.0%
+sensitivity(high|readable AFib): 560/651 = 0.860 Wilson95 [0.831, 0.885]
+specificity(not-high|readable non-AFib): 6178/6542 = 0.944 Wilson95 [0.939, 0.95]
+PPV(high): 560/924 = 0.606 Wilson95 [0.574, 0.637]
+overall rejection 1335/8528 = 15.7%, coverage 84.3%
+
+AFDB external (no training overlap): see model-validation-lane.md
+44 record x rhythm units, window AUC 0.979, unit AUC 1.000 (CI degenerate, flagged)
