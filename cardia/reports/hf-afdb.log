@@ -1,0 +1,146 @@
+[0;93m2026-12-31 11:53:50.720185664 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{
+ "windows": 27565,
+ "scored_by_locked": 25641,
+ "records": 23,
+ "skipped": {
+  "not_single_rhythm_or_unreadable": 561
+ },
+ "candidate_threshold": 0.20316218860356078,
+ "locked_threshold": 0.15,
+ "locked_unreadable_windows": {
+  "af": 1234,
+  "flutter": 2
+ },
+ "locked_high": {
+  "af": {
+   "hit": 9371,
+   "n": 9722,
+   "pct": 96.39,
+   "ci95": [
+    96.0,
+    96.74
+   ]
+  },
+  "flutter": {
+   "hit": 56,
+   "n": 184,
+   "pct": 30.43,
+   "ci95": [
+    24.24,
+    37.43
+   ]
+  },
+  "other_false_alarm": {
+   "hit": 982,
+   "n": 15735,
+   "pct": 6.24,
+   "ci95": [
+    5.87,
+    6.63
+   ]
+  }
+ },
+ "candidate_high": {
+  "af": {
+   "hit": 9660,
+   "n": 9722,
+   "pct": 99.36,
+   "ci95": [
+    99.18,
+    99.5
+   ]
+  },
+  "flutter": {
+   "hit": 145,
+   "n": 184,
+   "pct": 78.8,
+   "ci95": [
+    72.34,
+    84.09
+   ]
+  },
+  "other_false_alarm": {
+   "hit": 627,
+   "n": 15735,
+   "pct": 3.98,
+   "ci95": [
+    3.69,
+    4.3
+   ]
+  }
+ },
+ "pass": true,
+ "false_alarm_rise_points": -2.26,
+ "record_level_afib_caught": {
+  "locked": [
+   22,
+   22
+  ],
+  "candidate": [
+   22,
+   22
+  ]
+ },
+ "post_hoc_all_windows_unreadable_counts_as_miss": {
+  "locked_high": {
+   "af": {
+    "hit": 9371,
+    "n": 10956,
+    "pct": 85.53,
+    "ci95": [
+     84.86,
+     86.18
+    ]
+   },
+   "flutter": {
+    "hit": 56,
+    "n": 186,
+    "pct": 30.11,
+    "ci95": [
+     23.97,
+     37.05
+    ]
+   },
+   "other_false_alarm": {
+    "hit": 982,
+    "n": 16423,
+    "pct": 5.98,
+    "ci95": [
+     5.63,
+     6.35
+    ]
+   }
+  },
+  "candidate_high": {
+   "af": {
+    "hit": 10884,
+    "n": 10956,
+    "pct": 99.34,
+    "ci95": [
+     99.17,
+     99.48
+    ]
+   },
+   "flutter": {
+    "hit": 147,
+    "n": 186,
+    "pct": 79.03,
+    "ci95": [
+     72.62,
+     84.27
+    ]
+   },
+   "other_false_alarm": {
+    "hit": 953,
+    "n": 16423,
+    "pct": 5.8,
+    "ci95": [
+     5.46,
+     6.17
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,71 @@
+{
+ "stage": "holdout (candidate frozen before this run)",
+ "frozen_candidate": {
+  "tc": 0.9,
+  "wr": 0.3
+ },
+ "existing_gate": {
+  "af_n": 863,
+  "af_hit": 570,
+  "af_sens": 66.05,
+  "af_ci": [
+   62.82,
+   69.13
+  ],
+  "nsr_n": 126,
+  "nsr_fa": 2,
+  "nsr_fa_pct": 1.59,
+  "nsr_ci": [
+   0.44,
+   5.6
+  ],
+  "accepted": 694,
+  "accepted_unreadable_like": 19,
+  "unreadable_like_share_pct": 2.738
+ },
+ "candidate": {
+  "af_n": 863,
+  "af_hit": 632,
+  "af_sens": 73.23,
+  "af_ci": [
+   70.18,
+   76.08
+  ],
+  "nsr_n": 126,
+  "nsr_fa": 2,
+  "nsr_fa_pct": 1.59,
+  "nsr_ci": [
+   0.44,
+   5.6
+  ],
+  "accepted": 761,
+  "accepted_unreadable_like": 19,
+  "unreadable_like_share_pct": 2.497
+ },
+ "ungated_comparator": {
+  "af_n": 863,
+  "af_hit": 765,
+  "af_sens": 88.64,
+  "af_ci": [
+   86.35,
+   90.59
+  ],
+  "nsr_n": 126,
+  "nsr_fa": 7,
+  "nsr_fa_pct": 5.56,
+  "nsr_ci": [
+   2.72,
+   11.02
+  ],
+  "accepted": 982,
+  "accepted_unreadable_like": 153,
+  "unreadable_like_share_pct": 15.58
+ },
+ "criteria": {
+  "1_af_sens_gt_existing": true,
+  "2_nsr_fa_rise_le_0.5pt": true,
+  "3_unreadable_like_share_not_worse": true
+ },
+ "result": "PASS",
+ "note": "Screening-only retrospective evaluation on CPSC 2021; not clinical validation."
+}

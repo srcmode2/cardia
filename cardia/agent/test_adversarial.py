@@ -582,7 +582,6 @@ def test_unmatched_route_fail_closed():
         assert c.get("/health").status_code == 200
         print("ok")
     """)
-    import subprocess, sys
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-500:]
 
@@ -1253,7 +1252,6 @@ def test_backup_refuses_sidecars_and_hardlink_alias(tmp_path):
     """-wal/-shm/-journal are part of the live DB; a hardlink alias is
     the live DB. Backup must refuse all, as InputError, never raw
     sqlite errors or a sidecar overwrite."""
-    import os
     from agent import backup, core
     core.add_patient("Sidecar Probe", 70, consent_status="granted")
     for sfx in ("-wal", "-shm", "-journal"):

@@ -30,7 +30,7 @@ class HuBERTECG(HubertModel):
         # embedding for codebooks
         self.label_embedding = nn.ModuleList([nn.Embedding(vocab_size, config.classifier_proj_size) for vocab_size in config.vocab_sizes])
         
-        assert len(self.final_proj) == len(self.label_embedding), f"final_proj and label_embedding must have the same length"
+        assert len(self.final_proj) == len(self.label_embedding), "final_proj and label_embedding must have the same length"
         
     def logits(self, transformer_output: torch.Tensor) -> torch.Tensor:
         # takes (B, T, D)

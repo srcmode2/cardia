@@ -1,0 +1,117 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[0;93m2026-12-31 13:44:13.538062707 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[0;93m2026-12-31 13:44:13.538062710 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[0;93m2026-12-31 13:44:13.538226213 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[0;93m2026-12-31 13:44:13.538226187 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+{
+ "set": "first 1000 recordings by name",
+ "recordings_listed": 1000,
+ "status": {
+  "window_excluded_label": 29139,
+  "record_no_eligible_windows": 543,
+  "recording_used": 457
+ },
+ "windows": 5356,
+ "scored_by_locked": 3742,
+ "records_with_windows": 457,
+ "locked_unreadable_windows": {
+  "af": 1443,
+  "normal": 171
+ },
+ "candidate_threshold": 0.20316218860356078,
+ "locked_threshold": 0.15,
+ "locked_high": {
+  "af": {
+   "hit": 2899,
+   "n": 2999,
+   "pct": 96.67,
+   "ci95": [
+    95.96,
+    97.25
+   ]
+  },
+  "normal_false_alarm": {
+   "hit": 29,
+   "n": 743,
+   "pct": 3.9,
+   "ci95": [
+    2.73,
+    5.55
+   ]
+  }
+ },
+ "candidate_high": {
+  "af": {
+   "hit": 2951,
+   "n": 2999,
+   "pct": 98.4,
+   "ci95": [
+    97.88,
+    98.79
+   ]
+  },
+  "normal_false_alarm": {
+   "hit": 37,
+   "n": 743,
+   "pct": 4.98,
+   "ci95": [
+    3.63,
+    6.79
+   ]
+  }
+ },
+ "false_alarm_rise_points": 1.08,
+ "pass": false,
+ "post_hoc_all_windows_unreadable_counts_as_miss": {
+  "locked_high": {
+   "af": {
+    "hit": 2899,
+    "n": 4442,
+    "pct": 65.26,
+    "ci95": [
+     63.85,
+     66.65
+    ]
+   },
+   "normal_false_alarm": {
+    "hit": 29,
+    "n": 914,
+    "pct": 3.17,
+    "ci95": [
+     2.22,
+     4.52
+    ]
+   }
+  },
+  "candidate_high": {
+   "af": {
+    "hit": 4383,
+    "n": 4442,
+    "pct": 98.67,
+    "ci95": [
+     98.29,
+     98.97
+    ]
+   },
+   "normal_false_alarm": {
+    "hit": 118,
+    "n": 914,
+    "pct": 12.91,
+    "ci95": [
+     10.89,
+     15.24
+    ]
+   }
+  }
+ },
+ "record_level_af_caught": {
+  "locked": [
+   265,
+   378
+  ],
+  "candidate": [
+   375,
+   378
+  ]
+ }
+}

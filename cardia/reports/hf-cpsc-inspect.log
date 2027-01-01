@@ -1,0 +1,71 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+recordings in index: 1425
+af_present counts: Counter({False: 743, True: 682})
+has_rhythm_annotations: Counter({False: 721, True: 704})
+num_rhythm_episodes>0: 704
+channel_names: Counter({('I', 'II'): 1425})
+original_sampling_rate: Counter({200: 1425})
+
+=== record data_10_1 af_present True
+top-level keys: ['recording_id', 'slice_index', 'annotation_source', 'target_sampling_rate', 'original_sampling_rate', 'beat_annotations', 'rhythm_episodes', 'delineation', 'labels']
+beat_annotations keys: ['positions', 'labels']
+beat symbol counts: [('N', 609)]
+rhythm_episodes count: 2
+  episode: {"start_sample": 0, "end_sample": 137960, "rhythm_type": "AF", "original_label": "(AFIB"}
+  episode: {"start_sample": 137960, "end_sample": 137961, "rhythm_type": "NSR", "original_label": "(N"}
+labels block: {"cpsc2021": {"annotation_file": "Training_set_I/data_10_1.atr", "annotation_extension": "atr", "source_label_convention": "wfdb_aux_note_token_and_header_comment", "canonical_mapping_version": "cpsc2021_rhythm_v1", "unmapped_source_labels": [], "header_global_rhythm_class": "persistent atrial fibrillation", "dataset_partition": "Training_set_I", "af_present_from_rhythm": true}}
+parquet columns: ['sample_index', 'channel_0_I', 'channel_1_II'] rows: 137962
+  footer pandas : {"index_columns": [], "column_indexes": [], "columns": [{"name": "sample_index", "field_name": "sample_index", "pandas_type": "int64", "numpy_type": "int64", "metadata": null}, {"name": "channel_0_I", "field_name": "channel_0_I", "pandas_type": "float64", "numpy_type": "float64", "metadata": null}, {"name": "channel_1_II", "field_name": "channel_1_II", "pandas_type": "float64", "numpy_type": "floa
+  footer recording_id : cpsc-2021-paroxysmal-af-event-detection-dataset/data_10_1
+  footer dataset_name : cpsc-2021-paroxysmal-af-event-detection-dataset
+  footer sampling_rate : 250
+  footer original_sampling_rate : 200
+  footer num_channels : 2
+  footer channel_names : ["I", "II"]
+  footer duration_seconds : 551.848
+  footer units : mV
+  footer source_format : wfdb
+  footer original_filename : Training_set_I/data_10_1.hea
+  footer slice_index : 
+
+=== record data_10_10 af_present True
+top-level keys: ['recording_id', 'slice_index', 'annotation_source', 'target_sampling_rate', 'original_sampling_rate', 'beat_annotations', 'rhythm_episodes', 'delineation', 'labels']
+beat_annotations keys: ['positions', 'labels']
+beat symbol counts: [('N', 2545), ('V', 6)]
+rhythm_episodes count: 2
+  episode: {"start_sample": 0, "end_sample": 712744, "rhythm_type": "AF", "original_label": "(AFIB"}
+  episode: {"start_sample": 712744, "end_sample": 712745, "rhythm_type": "NSR", "original_label": "(N"}
+labels block: {"cpsc2021": {"annotation_file": "Training_set_I/data_10_10.atr", "annotation_extension": "atr", "source_label_convention": "wfdb_aux_note_token_and_header_comment", "canonical_mapping_version": "cpsc2021_rhythm_v1", "unmapped_source_labels": [], "header_global_rhythm_class": "persistent atrial fibrillation", "dataset_partition": "Training_set_I", "af_present_from_rhythm": true}}
+parquet columns: ['sample_index', 'channel_0_I', 'channel_1_II'] rows: 712745
+  footer pandas : {"index_columns": [], "column_indexes": [], "columns": [{"name": "sample_index", "field_name": "sample_index", "pandas_type": "int64", "numpy_type": "int64", "metadata": null}, {"name": "channel_0_I", "field_name": "channel_0_I", "pandas_type": "float64", "numpy_type": "float64", "metadata": null}, {"name": "channel_1_II", "field_name": "channel_1_II", "pandas_type": "float64", "numpy_type": "floa
+  footer recording_id : cpsc-2021-paroxysmal-af-event-detection-dataset/data_10_10
+  footer dataset_name : cpsc-2021-paroxysmal-af-event-detection-dataset
+  footer sampling_rate : 250
+  footer original_sampling_rate : 200
+  footer num_channels : 2
+  footer channel_names : ["I", "II"]
+  footer duration_seconds : 2850.98
+  footer units : mV
+  footer source_format : wfdb
+  footer original_filename : Training_set_I/data_10_10.hea
+  footer slice_index : 
+
+=== record data_0_1 af_present False
+top-level keys: ['recording_id', 'slice_index', 'annotation_source', 'target_sampling_rate', 'original_sampling_rate', 'beat_annotations', 'rhythm_episodes', 'delineation', 'labels']
+beat_annotations keys: ['positions', 'labels']
+beat symbol counts: [('N', 1265), ('V', 1)]
+rhythm_episodes count: 0
+labels block: {"cpsc2021": {"annotation_file": "Training_set_I/data_0_1.atr", "annotation_extension": "atr", "source_label_convention": "wfdb_aux_note_token_and_header_comment", "canonical_mapping_version": "cpsc2021_rhythm_v1", "unmapped_source_labels": [], "header_global_rhythm_class": "non atrial fibrillation", "dataset_partition": "Training_set_I", "af_present_from_rhythm": false}}
+parquet columns: ['sample_index', 'channel_0_I', 'channel_1_II'] rows: 260477
+  footer pandas : {"index_columns": [], "column_indexes": [], "columns": [{"name": "sample_index", "field_name": "sample_index", "pandas_type": "int64", "numpy_type": "int64", "metadata": null}, {"name": "channel_0_I", "field_name": "channel_0_I", "pandas_type": "float64", "numpy_type": "float64", "metadata": null}, {"name": "channel_1_II", "field_name": "channel_1_II", "pandas_type": "float64", "numpy_type": "floa
+  footer recording_id : cpsc-2021-paroxysmal-af-event-detection-dataset/data_0_1
+  footer dataset_name : cpsc-2021-paroxysmal-af-event-detection-dataset
+  footer sampling_rate : 250
+  footer original_sampling_rate : 200
+  footer num_channels : 2
+  footer channel_names : ["I", "II"]
+  footer duration_seconds : 1041.908
+  footer units : mV
+  footer source_format : wfdb
+  footer original_filename : Training_set_I/data_0_1.hea
+  footer slice_index : 

@@ -1,0 +1,85 @@
+{
+ "frozen": {
+  "tc": 0.9,
+  "wr": 0.1
+ },
+ "existing": {
+  "af_n": 2168,
+  "af_hit": 1467,
+  "af_pct": 67.67,
+  "af_ci": [
+   65.67,
+   69.6
+  ],
+  "nsr_n": 140,
+  "nsr_fa": 5,
+  "nsr_pct": 3.57,
+  "nsr_ci": [
+   1.53,
+   8.09
+  ],
+  "accepted": 1613,
+  "accepted_odd": 66,
+  "af_recordings": 182,
+  "af_recs_ge50": 131
+ },
+ "candidate": {
+  "af_n": 2168,
+  "af_hit": 1531,
+  "af_pct": 70.62,
+  "af_ci": [
+   68.67,
+   72.5
+  ],
+  "nsr_n": 140,
+  "nsr_fa": 5,
+  "nsr_pct": 3.57,
+  "nsr_ci": [
+   1.53,
+   8.09
+  ],
+  "accepted": 1678,
+  "accepted_odd": 66,
+  "af_recordings": 182,
+  "af_recs_ge50": 138
+ },
+ "ungated": {
+  "af_n": 2168,
+  "af_hit": 1970,
+  "af_pct": 90.87,
+  "af_ci": [
+   89.58,
+   92.01
+  ],
+  "nsr_n": 140,
+  "nsr_fa": 7,
+  "nsr_pct": 5.0,
+  "nsr_ci": [
+   2.44,
+   9.96
+  ],
+  "accepted": 2303,
+  "accepted_odd": 438,
+  "af_recordings": 182,
+  "af_recs_ge50": 177
+ },
+ "cluster_bootstrap_B2000": {
+  "af_sens_diff_pts_95ci": [
+   1.66,
+   4.55
+  ],
+  "nsr_fa_diff_pts_95ci": [
+   0.0,
+   0.0
+  ]
+ },
+ "criteria": {
+  "1_af_detections_gt_existing": true,
+  "2_nsr_fa_rise_le_0.5pt_exact": true,
+  "3_accepted_odd_not_more": true,
+  "4_af_recordings_ge50_not_fewer": true
+ },
+ "sample_sufficient": true,
+ "result": "PASS",
+ "scope": "Retrospective screening evaluation, CPSC 2021 untouched recordings. Not clinical validation."
+}

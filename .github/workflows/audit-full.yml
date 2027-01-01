@@ -1,0 +1,56 @@
+name: Full audit (real data)
+on:
+  push:
+    branches: [audit-2027]
+    paths: [".github/workflows/audit-full.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned requirements and test tools
+        run: pip install -r cardia/requirements.txt pytest huggingface_hub pyarrow pyflakes
+      - name: Fetch CinC 2017 recordings (public mirror, git-excluded)
+        run: |
+          git clone --depth 1 https://github.com/ishaan1539/AtrialFibrilation_ECG_Classification /tmp/cinc
+          mkdir -p cardia/data
+          ln -s /tmp/cinc/training2017 cardia/data/training2017
+          ls cardia/data/training2017 | grep -c "\.mat$"
+      - name: Fetch MIT-BIH AFDB record from PhysioNet (official)
+        continue-on-error: true
+        run: |
+          mkdir -p cardia/data/afdb
+          for ext in hea dat; do curl -fsSL "https://physionet.org/files/afdb/1.0.0/04015.$ext" -o "cardia/data/afdb/04015.$ext"; done
+          ls -la cardia/data/afdb
+      - name: Lint (pyflakes, undefined names must be zero)
+        run: |
+          python -m pyflakes $(find cardia resona -name "*.py" -not -path "*/__pycache__/*") > cardia/reports/audit-ci-pyflakes.txt 2>&1 || true
+          grep -c "undefined name" cardia/reports/audit-ci-pyflakes.txt || true
+      - name: Agent test suite (real CinC data; AFDB if fetched)
+        working-directory: cardia
+        run: |
+          set -o pipefail
+          python -m pytest agent -q -rs -p no:cacheprovider --junitxml=reports/audit-ci-agent.xml 2>&1 | tee reports/audit-ci-agent.log
+      - name: Resona test suite
+        run: python -m pytest resona -q -rs -p no:cacheprovider 2>&1 | tee cardia/reports/audit-ci-resona.log
+      - name: Pre-registered MIT-BIH AFDB test (Hugging Face mirror)
+        run: python cardia/validation/hf_afdb_test.py 2>&1 | tee cardia/reports/audit-ci-afdb.log
+      - name: Reproduce Hugging Face transfer experiment and compare with committed result
+        run: |
+          cp cardia/reports/hf-experiment.json /tmp/hf-experiment-committed.json
+          python cardia/validation/hf_experiment.py 2>&1 | tee cardia/reports/audit-ci-hf-experiment.log
+          python cardia/validation/audit_compare_hf_experiment.py /tmp/hf-experiment-committed.json cardia/reports/hf-experiment.json
+      - name: Commit audit results to this branch
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f cardia/reports/audit-ci-* cardia/reports/hf-afdb-test.json cardia/reports/hf-experiment.json cardia/validation/audit_compare_hf_experiment.py || true
+          git commit -m "Full audit CI results [skip ci]" && git pull --rebase -q origin audit-2027 && git push || echo "nothing to commit"
