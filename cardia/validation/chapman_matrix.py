@@ -4,7 +4,7 @@ import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 src = open(os.path.join(HERE, "combine_chapman.py"), encoding="utf-8").read()
-files = re.findall(r'"(external-chapman[^"]*\.json)"', src)
+files = [f for f in re.findall(r'"(external-chapman[^"]*\.json)"', src) if "combined" not in f]
 rows = []
 for f in files:
     m = re.search(r"offset(\d+)\.json$", f)
