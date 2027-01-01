@@ -1,0 +1,72 @@
+# Pre-registration v3 run (qgate-preregistration-v3-chapman.md). Runs on push to chapman-override.
+name: Chapman override test (pre-registration v3)
+on:
+  push:
+    branches: [chapman-override]
+    paths: [".github/workflows/chapman-override.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: m
+        run: echo "matrix=$(python cardia/validation/chapman_matrix.py)" >> "$GITHUB_OUTPUT"
+
+  features:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r cardia/requirements.txt
+      - name: Per-record override features, offset ${{ matrix.offset }}
+        run: python cardia/validation/chapman_override_features.py --offset ${{ matrix.offset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: override-${{ matrix.offset }}
+          path: cardia/reports/chapman-override-${{ matrix.offset }}.json
+
+  evaluate:
+    needs: features
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r cardia/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: override-*
+          path: /tmp/override
+          merge-multiple: true
+      - name: Evaluate pre-registration v3
+        run: |
+          set -euo pipefail
+          cp /tmp/override/chapman-override-*.json cardia/reports/
+          python cardia/validation/chapman_override_eval.py | tee cardia/reports/qgate-v3-chapman.log
+      - name: Publish to a fresh results branch (fails loudly)
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -b "results/v3-${GITHUB_RUN_ID}"
+          git add -f cardia/reports/chapman-override-*.json cardia/reports/qgate-v3-chapman*
+          git commit -m "Pre-registration v3 results (run ${GITHUB_RUN_ID}) [skip ci]"
+          git push -u origin "results/v3-${GITHUB_RUN_ID}"
