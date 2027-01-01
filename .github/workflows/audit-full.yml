@@ -20,22 +20,24 @@ jobs:
       - name: Fetch CinC 2017 recordings (public mirror, git-excluded)
         run: |
           git clone --depth 1 https://github.com/ishaan1539/AtrialFibrilation_ECG_Classification /tmp/cinc
-          mkdir -p cardia/cardia/data
-          ln -s /tmp/cinc/training2017 cardia/cardia/data/training2017
-          ls cardia/cardia/data/training2017 | grep -c "\.mat$"
+          mkdir -p cardia/data
+          ln -s /tmp/cinc/training2017 cardia/data/training2017
+          ls cardia/data/training2017 | grep -c "\.mat$"
       - name: Fetch MIT-BIH AFDB record from PhysioNet (official)
         continue-on-error: true
         run: |
-          mkdir -p cardia/cardia/data/afdb
-          for ext in hea dat; do curl -fsSL "https://physionet.org/files/afdb/1.0.0/04015.$ext" -o "cardia/cardia/data/afdb/04015.$ext"; done
-          ls -la cardia/cardia/data/afdb
+          mkdir -p cardia/data/afdb
+          for ext in hea dat; do curl -fsSL "https://physionet.org/files/afdb/1.0.0/04015.$ext" -o "cardia/data/afdb/04015.$ext"; done
+          ls -la cardia/data/afdb
       - name: Lint (pyflakes, undefined names must be zero)
         run: |
           python -m pyflakes $(find cardia resona -name "*.py" -not -path "*/__pycache__/*") > cardia/reports/audit-ci-pyflakes.txt 2>&1 || true
           grep -c "undefined name" cardia/reports/audit-ci-pyflakes.txt || true
       - name: Agent test suite (real CinC data; AFDB if fetched)
-        working-directory: cardia/cardia
-        run: python -m pytest agent -q -rs -p no:cacheprovider --junitxml=../reports/audit-ci-agent.xml 2>&1 | tee ../reports/audit-ci-agent.log
+        working-directory: cardia
+        run: |
+          set -o pipefail
+          python -m pytest agent -q -rs -p no:cacheprovider --junitxml=reports/audit-ci-agent.xml 2>&1 | tee reports/audit-ci-agent.log
       - name: Resona test suite
         run: python -m pytest resona -q -rs -p no:cacheprovider 2>&1 | tee cardia/reports/audit-ci-resona.log
       - name: Pre-registered MIT-BIH AFDB test (Hugging Face mirror)
