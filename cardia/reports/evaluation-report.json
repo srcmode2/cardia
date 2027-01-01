@@ -1,0 +1,180 @@
+{
+ "protocol": {
+  "thresholds_locked": {
+   "quality_reject": 0.05,
+   "borderline": 0.05,
+   "high": 0.15
+  },
+  "bootstrap_B": 2000,
+  "seed": 7,
+  "speed_records": 200
+ },
+ "accuracy": {
+  "source": "reports/qgate-windows-untouched.csv (CPSC 2021 indices >= 1000, untouched holdout)",
+  "windows": 2308,
+  "recordings": 209,
+  "AF_windows": 2168,
+  "NSR_windows": 140,
+  "all_windows_unreadable_as_miss": {
+   "TP": 1467,
+   "FN": 701,
+   "FP": 5,
+   "TN": 135,
+   "sensitivity": 0.676660516605166,
+   "specificity": 0.9642857142857143,
+   "ppv": 0.9966032608695652,
+   "npv": 0.16148325358851676,
+   "sens_wilson95": [
+    0.6567,
+    0.696
+   ],
+   "spec_wilson95": [
+    0.9191,
+    0.9847
+   ]
+  },
+  "readable_only": {
+   "TP": 1467,
+   "FN": 25,
+   "FP": 5,
+   "TN": 116,
+   "sensitivity": 0.9832439678284183,
+   "specificity": 0.9586776859504132,
+   "ppv": 0.9966032608695652,
+   "npv": 0.8226950354609929,
+   "sens_wilson95": [
+    0.9754,
+    0.9886
+   ],
+   "spec_wilson95": [
+    0.9069,
+    0.9822
+   ]
+  },
+  "per_class_all": {
+   "AF": {
+    "n": 2168,
+    "flagged_high": 1467,
+    "borderline": 20,
+    "low": 5,
+    "unreadable": 676
+   },
+   "NSR": {
+    "n": 140,
+    "flagged_high": 5,
+    "borderline": 11,
+    "low": 105,
+    "unreadable": 19
+   }
+  },
+  "per_class_readable": {
+   "AF": {
+    "n": 1492,
+    "flagged_high": 1467,
+    "borderline": 20,
+    "low": 5,
+    "unreadable": 0
+   },
+   "NSR": {
+    "n": 121,
+    "flagged_high": 5,
+    "borderline": 11,
+    "low": 105,
+    "unreadable": 0
+   }
+  },
+  "sensitivity_cluster_bootstrap95_all": [
+   0.6225,
+   0.7274,
+   2000
+  ],
+  "specificity_cluster_bootstrap95_all": [
+   0.9124,
+   1.0,
+   2000
+  ],
+  "roc_auc_ungated_score": {
+   "windows_with_score": 2183,
+   "windows_without_score_excluded": 125,
+   "auc_windows_with_score": 0.988,
+   "auc_cluster_bootstrap95": [
+    0.9762,
+    0.9965,
+    2000
+   ]
+  },
+  "failure_analysis": {
+   "gate_reason_counts_all": {
+    "accepted": 1613,
+    "quality_reject": 690,
+    "too_few_beats": 5
+   },
+   "AF_misses_by_reason": {
+    "quality_reject": 671,
+    "accepted": 25,
+    "too_few_beats": 5
+   },
+   "AF_misses_by_band": {
+    "unreadable": 676,
+    "borderline": 20,
+    "low": 5
+   },
+   "AF_misses_quality_median": 0.6221984624862671,
+   "NSR_false_alarms": [
+    {
+     "recording": "data_90_1",
+     "quality": 0.0251,
+     "score": 0.672
+    },
+    {
+     "recording": "data_90_1",
+     "quality": 0.0014,
+     "score": 0.224
+    },
+    {
+     "recording": "data_90_1",
+     "quality": 0.0006,
+     "score": 0.6151
+    },
+    {
+     "recording": "data_96_8",
+     "quality": 0.0044,
+     "score": 0.2704
+    },
+    {
+     "recording": "data_96_9",
+     "quality": 0.0012,
+     "score": 0.2354
+    }
+   ],
+   "NSR_false_alarm_recordings": [
+    "data_90_1",
+    "data_96_8",
+    "data_96_9"
+   ],
+   "unreadable_windows": 695,
+   "unreadable_fraction": 0.3011
+  }
+ },
+ "speed": {
+  "source": "first 200 CinC 2017 recordings by name, data/training2017 (real), fs=300",
+  "records": 200,
+  "errors": 0,
+  "latency_ms_median": 4.93,
+  "latency_ms_p95": 7.65,
+  "latency_ms_max": 8.58,
+  "records_per_second_single_thread": 200.49,
+  "band_counts_on_these_records": {
+   "low": 138,
+   "unreadable": 33,
+   "high": 21,
+   "borderline": 8
+  },
+  "hardware": {
+   "platform": "Linux-6.18.44-fc-v5796-aarch64-with-glibc2.39",
+   "cpus": 2,
+   "python": "3.13.18"
+  },
+  "note": "Speed only. These recordings were used in training, so band counts are not an accuracy result."
+ }
+}
