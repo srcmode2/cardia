@@ -10,4 +10,4 @@ agent/test_interop.py::test_wfdb_real_record_metadata_preserved
     rec = wfdb.rdrecord(base, sampfrom=sampfrom, sampto=sampto,
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-367 passed, 1 warning in 21.89s
+367 passed, 1 warning in 52.82s
