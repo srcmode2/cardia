@@ -1,4 +1,13 @@
-ERROR: file or directory not found: agent
+........................................................................ [ 19%]
+........................................................................ [ 39%]
+........................................................................ [ 58%]
+........................................................................ [ 78%]
+........................................................................ [ 98%]
+.......                                                                  [100%]
+=============================== warnings summary ===============================
+agent/test_interop.py::test_wfdb_real_record_metadata_preserved
+  /home/runner/work/cardia/cardia/cardia/agent/interop.py:53: DeprecationWarning: rdrecord is deprecated; use read_record instead (see the migration guide). The legacy name will be removed in a future major release.
+    rec = wfdb.rdrecord(base, sampfrom=sampfrom, sampto=sampto,
 
-
-no tests ran in 0.00s
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+367 passed, 1 warning in 32.25s
