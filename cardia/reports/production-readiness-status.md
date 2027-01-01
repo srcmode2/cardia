@@ -9,6 +9,7 @@ Every number below comes from a committed, reproducible run on public data. Noth
 | Agent test suite, fixed working directory | CI `audit-full` run 53097358047 (commit 5063c4d) | 367 passed, 1 warning; resona 2 passed, 1 skipped | `reports/audit-ci-agent.log` |
 | Confusion matrix, ROC-AUC, per-class, speed, failure analysis | `validation/evaluation_report.py` on the untouched CPSC holdout | Sensitivity 67.7%, specificity 96.4%, AUC 0.988 (windows with a score); 200 real CinC records ~200/s on 1 thread | `reports/evaluation-report.md` |
 | API concurrency throughput | `validation/api_load_test.py`, uvicorn, real CinC recordings, 600 requests per level | 41–51 req/s from 1 to 16 clients, 100% success, p95 rises from 36 ms to 1.5 s at 16 clients; rate limit verified at 240 accepted, 20 rejected per key | `reports/api-load-test.md` |
+| CinC out-of-fold confusion reproduced from public data | CI run 53144377369 (`cinc-reproduce`), checksum-verified AFDB, seeded pipeline | CinC confusion matrix IDENTICAL to the committed file. `model-validation-results.json` differs only by float noise (max 2.4e-7) with no band changes | `reports/cinc-reproduction-check.md` |
 | Patient-level sensitivity and specificity, real-noise stress, full-length records | Pre-registered v4 (`patient-level-preregistration-v4.md`, amendment A), CI run 53140341294 | See below | `reports/physionet-suite.md` |
 
 ### Patient-level (PhysioNet AFDB and NSRDB, 30 s windows, product at locked thresholds)
@@ -40,9 +41,7 @@ Every number below comes from a committed, reproducible run on public data. Noth
 
 2. **Prospective clinician validation.** This needs clinicians, an ethics approval, enrolment of patients, and a pre-registered prospective protocol. Code cannot do any of it, and this document does not claim it.
 
-3. **Reproduce the CinC out-of-fold confusion.** Its inputs `data/features_v2.json` and `data/oof_scores_v2.json` are not in the repository. Restore them (or tell me where they live) and I can regenerate it.
-
-4. **Owner decision on the P1 alert rule.** See the P1 specificity above. Options are to keep per-reading alerts and accept the false tasks, or to aggregate before creating a task. Either way it needs clinical sign-off.
+3. **Owner decision on the P1 alert rule.** See the P1 specificity above. Options are to keep per-reading alerts and accept the false tasks, or to aggregate before creating a task. Either way it needs clinical sign-off.
 
 ## Limits of what was run
 
