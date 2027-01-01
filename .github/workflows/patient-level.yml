@@ -17,6 +17,13 @@ jobs:
           python-version: "3.12"
       - name: Install pinned requirements
         run: pip install -r cardia/requirements.txt requests
+      - name: Diagnostic - PhysioNet checksum file contents (no analysis)
+        run: |
+          for db in afdb nsrdb nstdb; do
+            echo "== $db"; curl -fsSL https://physionet.org/files/$db/1.0.0/SHA256SUMS.txt -o /tmp/$db.sums
+            wc -l /tmp/$db.sums; awk '{print $NF}' /tmp/$db.sums | sed 's/.*\.//' | sort | uniq -c
+            grep -n "00735\|^[0-9a-f]* .*em\b\|nsr001\|em\.dat\|ma\.dat" /tmp/$db.sums | head -12
+          done
       - name: Run pre-registered v4 analysis (PhysioNet AFDB, NSRDB, NSTDB; checksum-verified)
         working-directory: cardia
         run: |
