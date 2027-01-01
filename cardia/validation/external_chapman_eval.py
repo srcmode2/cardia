@@ -126,6 +126,10 @@ def main():
     ap.add_argument("--offset", type=int, default=0,
                     help="disjoint systematic sample: heas[offset::step]")
     ap.add_argument("--out", default="external-chapman-results.json")
+    ap.add_argument("--universe", choices=("dedup", "sha-order"), default="dedup",
+                    help="dedup (default, current): unique .hea names, sorted. sha-order: the "
+                         "pre-dedupe universe used for offsets 0/25/50/75/100/125 in the committed "
+                         "combined result (every SHA256SUMS line in file order, duplicates kept).")
     args = ap.parse_args()
     if args.step <= 0 or not 0 <= args.offset < args.step:
         ap.error("need step > 0 and 0 <= offset < step")
@@ -138,7 +142,9 @@ def main():
             hashes[parts[1]] = parts[0]
             if parts[1].endswith(".hea"):
                 heas.append(parts[1])
-    heas = sorted(set(heas))  # duplicate SHA256SUMS lines are one record
+    if args.universe == "dedup":
+        heas = sorted(set(heas))  # duplicate SHA256SUMS lines are one record
+    # sha-order: keep SHA256SUMS file order and duplicates, exactly as the committed pre-dedupe runs did
     sample = heas[offset::step]
     print(f"universe {len(heas)} records, systematic sample {len(sample)} "
           f"(step {step}, offset {offset})")

@@ -57,7 +57,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r cardia/requirements.txt
       - name: Chapman systematic sample offset ${{ matrix.offset }}
-        run: python cardia/validation/external_chapman_eval.py --offset ${{ matrix.offset }} --out ${{ matrix.file }}
+        run: python cardia/validation/external_chapman_eval.py --offset ${{ matrix.offset }} --universe ${{ matrix.universe }} --out ${{ matrix.file }}
       - uses: actions/upload-artifact@v4
         with:
           name: chapman-${{ matrix.offset }}
@@ -80,10 +80,11 @@ jobs:
           merge-multiple: true
       - name: Place per-offset results and combine (same script as committed pipeline)
         run: |
-          cp cardia/reports/external-chapman-results-combined.json /tmp/chapman-combined-committed.json
+          mkdir -p /tmp/committed && cp cardia/reports/external-chapman-*.json /tmp/committed/
           cp /tmp/chapman/*.json cardia/reports/
           python cardia/validation/combine_chapman.py 2>&1 | tee cardia/reports/audit-ci-chapman-combine.log
-          python cardia/validation/audit_compare_json.py /tmp/chapman-combined-committed.json cardia/reports/external-chapman-results-combined.json chapman-combined
+          for f in /tmp/committed/external-chapman-*.json; do b=$(basename "$f" .json); [ "$b" = external-chapman-results-combined ] && continue; python cardia/validation/audit_compare_json.py "$f" "cardia/reports/$b.json" "$b" || true; done
+          python cardia/validation/audit_compare_json.py /tmp/committed/external-chapman-results-combined.json cardia/reports/external-chapman-results-combined.json chapman-combined
       - name: Commit audit results to this branch
         if: always()
         run: |

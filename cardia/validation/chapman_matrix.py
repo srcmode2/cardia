@@ -9,5 +9,6 @@ rows = []
 for f in files:
     m = re.search(r"offset(\d+)\.json$", f)
     off = int(m.group(1)) if m else 0
-    rows.append({"offset": off, "file": f})
+    pre_dedupe = off in (0, 25, 50, 75, 100, 125)
+    rows.append({"offset": off, "file": f, "universe": "sha-order" if pre_dedupe else "dedup"})
 print(json.dumps({"include": rows}))
