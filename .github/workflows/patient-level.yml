@@ -38,3 +38,4 @@ jobs:
           git commit -m "Patient-level suite results (run ${GITHUB_RUN_ID}) [skip ci]"
           git push -u origin "results/physionet-${GITHUB_RUN_ID}"
 # run: checksum-parser fix (see physionet_suite.py history)
+# run: amendment A
