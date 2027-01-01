@@ -1,3 +1,4 @@
+import time
 """External real-data test: Chapman-Shaoxing + Ningbo 12-lead ECG database
 (PhysioNet ecg-arrhythmia 1.0.0, 45,152 unique .hea records, 10s, 500 Hz).
 SHA256SUMS.txt lists 46,277 .hea lines with duplicate paths; the
@@ -41,8 +42,18 @@ def fetch(rel):
         return path
     os.makedirs(os.path.dirname(path), exist_ok=True)
     req = urllib.request.Request(ROOT + rel, headers={"User-Agent": "cardia-eval"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        data = r.read()
+    # Transport retry only: a transient 5xx/timeout re-requests the same URL. The bytes
+    # are hash-verified against SHA256SUMS elsewhere, so retries cannot change results.
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = r.read()
+            break
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as ex:
+            transient = not isinstance(ex, urllib.error.HTTPError) or ex.code >= 500 or ex.code == 429
+            if not transient or attempt == 5:
+                raise
+            time.sleep(2 ** attempt * 5)
     with open(path + ".part", "wb") as f:
         f.write(data)
     os.replace(path + ".part", path)
