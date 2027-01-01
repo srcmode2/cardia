@@ -1,0 +1,41 @@
+name: Weekly drift guard (re-run pre-registered v4 on real data, compare with committed)
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned requirements
+        run: pip install -r cardia/requirements.txt requests
+      - name: Keep committed result
+        working-directory: cardia
+        run: cp reports/physionet-suite.json /tmp/committed-physionet-suite.json
+      - name: Re-run pre-registered v4 analysis (real PhysioNet data)
+        working-directory: cardia
+        run: |
+          set -o pipefail
+          PL_DATA=/tmp/pl-data python validation/physionet_suite.py > /tmp/drift-run.log 2>&1 || (tail -40 /tmp/drift-run.log; exit 1)
+          cp reports/physionet-suite.json /tmp/fresh-physionet-suite.json
+          git checkout -- reports/physionet-suite.json reports/physionet-suite.md 2>/dev/null || true
+      - name: Compare with committed result (fails on any drift)
+        working-directory: cardia
+        run: python validation/drift_guard.py /tmp/committed-physionet-suite.json /tmp/fresh-physionet-suite.json reports/drift-guard.md
+      - name: Publish guard report to a per-run branch
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -b "results/drift-${GITHUB_RUN_ID}"
+          git add -f cardia/reports/drift-guard.md || true
+          if git diff --cached --quiet; then echo "nothing to publish"; exit 0; fi
+          git commit -m "Weekly drift guard (run ${GITHUB_RUN_ID}) [skip ci]"
+          git push -u origin "results/drift-${GITHUB_RUN_ID}"
