@@ -1,0 +1,119 @@
+{
+ "server": {
+  "app": "agent.api:app",
+  "workers": 1,
+  "server": "uvicorn",
+  "db": "SQLite (CARDIA_DB outside repo)",
+  "platform": "Linux-6.18.44-fc-v5796-aarch64-with-glibc2.39",
+  "cpus": 2,
+  "python": "3.13.18"
+ },
+ "data": {
+  "source": "first 200 CinC 2017 recordings (real), fs=300",
+  "keys": "at least four ingest keys per level, spread across clients",
+  "requests_per_level": 600,
+  "levels": [
+   1,
+   4,
+   8,
+   16
+  ]
+ },
+ "levels": [
+  {
+   "concurrency": 1,
+   "requests": 600,
+   "wall_s": 14.63,
+   "throughput_rps": 41.01,
+   "ok_201": 600,
+   "success_rate": 1.0,
+   "status_codes": {
+    "201": 600
+   },
+   "error_types": {},
+   "latency_ms_p50": 23.2,
+   "latency_ms_p95": 35.6,
+   "latency_ms_p99": 37.6,
+   "latency_ms_max": 40.0
+  },
+  {
+   "concurrency": 4,
+   "requests": 600,
+   "wall_s": 12.32,
+   "throughput_rps": 48.68,
+   "ok_201": 600,
+   "success_rate": 1.0,
+   "status_codes": {
+    "201": 600
+   },
+   "error_types": {},
+   "latency_ms_p50": 53.1,
+   "latency_ms_p95": 224.5,
+   "latency_ms_p99": 410.1,
+   "latency_ms_max": 1226.8
+  },
+  {
+   "concurrency": 8,
+   "requests": 600,
+   "wall_s": 12.68,
+   "throughput_rps": 47.32,
+   "ok_201": 600,
+   "success_rate": 1.0,
+   "status_codes": {
+    "201": 600
+   },
+   "error_types": {},
+   "latency_ms_p50": 60.6,
+   "latency_ms_p95": 791.5,
+   "latency_ms_p99": 1581.7,
+   "latency_ms_max": 2199.2
+  },
+  {
+   "concurrency": 16,
+   "requests": 600,
+   "wall_s": 13.25,
+   "throughput_rps": 45.29,
+   "ok_201": 600,
+   "success_rate": 1.0,
+   "status_codes": {
+    "201": 600
+   },
+   "error_types": {},
+   "latency_ms_p50": 104.9,
+   "latency_ms_p95": 1487.2,
+   "latency_ms_p99": 3275.0,
+   "latency_ms_max": 5720.2
+  }
+ ],
+ "rate_limit_check": {
+  "key_requests": 260,
+  "status_codes": {
+   "201": 240,
+   "429": 20
+  },
+  "limit_per_min": 240
+ },
+ "server_stats_after": {
+  "tenant": "default",
+  "environment": "clinical",
+  "recordings": 6268,
+  "by_band": {
+   "borderline": 243,
+   "high": 673,
+   "low": 4319,
+   "unreadable": 1033
+  },
+  "by_state": {
+   "awaiting_clinician": 6268
+  },
+  "corrupt_outcomes_excluded": 0,
+  "outcomes_by_band": {},
+  "open_tasks": 16597,
+  "model_cv": {
+   "quality_auc": 0.9540532252222701,
+   "afib_auc": 0.9641053129829378
+  },
+  "tenant_recordings": 6268
+ },
+ "note": "Single-process server on a 2-CPU host. Client and server share the host, so client overhead is included."
+}
