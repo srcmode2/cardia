@@ -1,0 +1,2598 @@
+{
+ "protocol": "cardia/reports/ltafdb-preregistration-v5.md",
+ "seed": 7,
+ "bootstrap_B": 2000,
+ "window_s": 30,
+ "fs_analysis": 250,
+ "server_env": {
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "cpus": 4,
+  "python": "3.12.16"
+ },
+ "records": {
+  "total_listed": 84,
+  "analysed": 84,
+  "excluded": {
+   "no_published_checksum_for_dat": []
+  },
+  "hours_analysed": 1960.6,
+  "af_patients": 80,
+  "negative_patients": 4
+ },
+ "patient_level": {
+  "P1_sensitivity": [
+   80,
+   80,
+   1.0,
+   [
+    0.9542,
+    1.0
+   ]
+  ],
+  "P1_specificity": [
+   0,
+   4,
+   0.0,
+   [
+    0.0,
+    0.4899
+   ]
+  ],
+  "P2_sensitivity": [
+   43,
+   80,
+   0.5375,
+   [
+    0.429,
+    0.6425
+   ]
+  ],
+  "P2_note": "P2 sensitivity is over AF patients with at least 10 readable windows"
+ },
+ "window_level": {
+  "AF_windows": 119728,
+  "AF_high": 102354,
+  "AF_unreadable": 13538,
+  "AF_sensitivity": [
+   102354,
+   119728,
+   0.854887745556595,
+   [
+    0.8529,
+    0.8569
+   ]
+  ],
+  "AF_sensitivity_cluster_bootstrap95": [
+   0.8111,
+   0.8897
+  ],
+  "sinus_windows": 88317,
+  "sinus_high": 2847,
+  "sinus_unreadable": 10907,
+  "sinus_specificity_all_windows": [
+   85470,
+   88317,
+   0.9677638506742756,
+   [
+    0.9666,
+    0.9689
+   ]
+  ],
+  "sinus_specificity_readable_only": [
+   74563,
+   77410,
+   0.9632218059682212
+  ],
+  "sinus_flag_rate_cluster_bootstrap95": [
+   0.0164,
+   0.055
+  ],
+  "sinus_flags_per_hour": 3.868
+ },
+ "per_record": [
+  {
+   "record": "00",
+   "has_af_span": true,
+   "hours": 20.97,
+   "af_n": 227,
+   "af_hit": 3,
+   "af_unreadable": 224,
+   "sin_n": 2219,
+   "sin_flag": 2,
+   "sin_unreadable": 766,
+   "patient": {
+    "windows": 2516,
+    "readable": 1458,
+    "high": 6,
+    "unreadable_or_error": 1058,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 20.97
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 224,
+    "high": 3
+   },
+   "band_counts_sinus": {
+    "unreadable": 766,
+    "low": 1431,
+    "borderline": 20,
+    "high": 2
+   }
+  },
+  {
+   "record": "01",
+   "has_af_span": true,
+   "hours": 20.57,
+   "af_n": 1932,
+   "af_hit": 1879,
+   "af_unreadable": 1,
+   "sin_n": 199,
+   "sin_flag": 85,
+   "sin_unreadable": 2,
+   "patient": {
+    "windows": 2468,
+    "readable": 2464,
+    "high": 2090,
+    "unreadable_or_error": 4,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 20.57
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 1879,
+    "low": 26,
+    "borderline": 26,
+    "unreadable": 1
+   },
+   "band_counts_sinus": {
+    "high": 85,
+    "unreadable": 2,
+    "borderline": 52,
+    "low": 60
+   }
+  },
+  {
+   "record": "03",
+   "has_af_span": true,
+   "hours": 24.27,
+   "af_n": 149,
+   "af_hit": 144,
+   "af_unreadable": 2,
+   "sin_n": 1234,
+   "sin_flag": 52,
+   "sin_unreadable": 153,
+   "patient": {
+    "windows": 2912,
+    "readable": 2750,
+    "high": 226,
+    "unreadable_or_error": 162,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.27
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 144,
+    "borderline": 3,
+    "unreadable": 2
+   },
+   "band_counts_sinus": {
+    "low": 914,
+    "unreadable": 153,
+    "borderline": 115,
+    "high": 52
+   }
+  },
+  {
+   "record": "05",
+   "has_af_span": false,
+   "hours": 24.32,
+   "af_n": 0,
+   "af_hit": 0,
+   "af_unreadable": 0,
+   "sin_n": 2903,
+   "sin_flag": 9,
+   "sin_unreadable": 93,
+   "patient": {
+    "windows": 2918,
+    "readable": 2824,
+    "high": 13,
+    "unreadable_or_error": 94,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.32
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {},
+   "band_counts_sinus": {
+    "low": 2766,
+    "unreadable": 93,
+    "borderline": 35,
+    "high": 9
+   }
+  },
+  {
+   "record": "06",
+   "has_af_span": true,
+   "hours": 25.25,
+   "af_n": 81,
+   "af_hit": 51,
+   "af_unreadable": 30,
+   "sin_n": 2889,
+   "sin_flag": 216,
+   "sin_unreadable": 365,
+   "patient": {
+    "windows": 3030,
+    "readable": 2617,
+    "high": 291,
+    "unreadable_or_error": 413,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 25.25
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 30,
+    "high": 51
+   },
+   "band_counts_sinus": {
+    "high": 216,
+    "low": 2147,
+    "borderline": 161,
+    "unreadable": 365
+   }
+  },
+  {
+   "record": "07",
+   "has_af_span": true,
+   "hours": 25.53,
+   "af_n": 406,
+   "af_hit": 357,
+   "af_unreadable": 45,
+   "sin_n": 2214,
+   "sin_flag": 106,
+   "sin_unreadable": 216,
+   "patient": {
+    "windows": 3064,
+    "readable": 2795,
+    "high": 569,
+    "unreadable_or_error": 269,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 25.53
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 357,
+    "borderline": 4,
+    "unreadable": 45
+   },
+   "band_counts_sinus": {
+    "low": 1625,
+    "borderline": 267,
+    "high": 106,
+    "unreadable": 216
+   }
+  },
+  {
+   "record": "08",
+   "has_af_span": false,
+   "hours": 25.75,
+   "af_n": 0,
+   "af_hit": 0,
+   "af_unreadable": 0,
+   "sin_n": 3069,
+   "sin_flag": 1,
+   "sin_unreadable": 227,
+   "patient": {
+    "windows": 3090,
+    "readable": 2855,
+    "high": 1,
+    "unreadable_or_error": 235,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 25.75
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {},
+   "band_counts_sinus": {
+    "low": 2833,
+    "unreadable": 227,
+    "borderline": 8,
+    "high": 1
+   }
+  },
+  {
+   "record": "10",
+   "has_af_span": true,
+   "hours": 25.58,
+   "af_n": 2009,
+   "af_hit": 1959,
+   "af_unreadable": 0,
+   "sin_n": 881,
+   "sin_flag": 14,
+   "sin_unreadable": 227,
+   "patient": {
+    "windows": 3070,
+    "readable": 2842,
+    "high": 2009,
+    "unreadable_or_error": 228,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 25.58
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 1959,
+    "borderline": 44,
+    "low": 6
+   },
+   "band_counts_sinus": {
+    "low": 615,
+    "borderline": 25,
+    "high": 14,
+    "unreadable": 227
+   }
+  },
+  {
+   "record": "100",
+   "has_af_span": true,
+   "hours": 23.88,
+   "af_n": 114,
+   "af_hit": 10,
+   "af_unreadable": 98,
+   "sin_n": 2142,
+   "sin_flag": 27,
+   "sin_unreadable": 119,
+   "patient": {
+    "windows": 2866,
+    "readable": 2454,
+    "high": 144,
+    "unreadable_or_error": 412,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 23.88
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 98,
+    "low": 2,
+    "borderline": 4,
+    "high": 10
+   },
+   "band_counts_sinus": {
+    "unreadable": 119,
+    "low": 1834,
+    "borderline": 162,
+    "high": 27
+   }
+  },
+  {
+   "record": "101",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 328,
+   "af_hit": 261,
+   "af_unreadable": 65,
+   "sin_n": 1960,
+   "sin_flag": 33,
+   "sin_unreadable": 18,
+   "patient": {
+    "windows": 2880,
+    "readable": 2698,
+    "high": 400,
+    "unreadable_or_error": 182,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 261,
+    "unreadable": 65,
+    "borderline": 2
+   },
+   "band_counts_sinus": {
+    "low": 1802,
+    "high": 33,
+    "borderline": 107,
+    "unreadable": 18
+   }
+  },
+  {
+   "record": "102",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 84,
+   "af_hit": 84,
+   "af_unreadable": 0,
+   "sin_n": 2738,
+   "sin_flag": 1,
+   "sin_unreadable": 7,
+   "patient": {
+    "windows": 2880,
+    "readable": 2872,
+    "high": 106,
+    "unreadable_or_error": 8,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 84
+   },
+   "band_counts_sinus": {
+    "low": 2725,
+    "borderline": 5,
+    "high": 1,
+    "unreadable": 7
+   }
+  },
+  {
+   "record": "103",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 1493,
+   "af_hit": 1486,
+   "af_unreadable": 0,
+   "sin_n": 209,
+   "sin_flag": 140,
+   "sin_unreadable": 3,
+   "patient": {
+    "windows": 2880,
+    "readable": 2876,
+    "high": 2600,
+    "unreadable_or_error": 4,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 1486,
+    "borderline": 7
+   },
+   "band_counts_sinus": {
+    "low": 24,
+    "borderline": 42,
+    "high": 140,
+    "unreadable": 3
+   }
+  },
+  {
+   "record": "104",
+   "has_af_span": true,
+   "hours": 18.3,
+   "af_n": 42,
+   "af_hit": 25,
+   "af_unreadable": 15,
+   "sin_n": 2123,
+   "sin_flag": 130,
+   "sin_unreadable": 57,
+   "patient": {
+    "windows": 2196,
+    "readable": 2116,
+    "high": 170,
+    "unreadable_or_error": 80,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 18.3
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "low": 1,
+    "borderline": 1,
+    "unreadable": 15,
+    "high": 25
+   },
+   "band_counts_sinus": {
+    "low": 1583,
+    "borderline": 353,
+    "high": 130,
+    "unreadable": 57
+   }
+  },
+  {
+   "record": "105",
+   "has_af_span": true,
+   "hours": 20.82,
+   "af_n": 584,
+   "af_hit": 506,
+   "af_unreadable": 25,
+   "sin_n": 1479,
+   "sin_flag": 1,
+   "sin_unreadable": 17,
+   "patient": {
+    "windows": 2498,
+    "readable": 2433,
+    "high": 537,
+    "unreadable_or_error": 65,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 20.82
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "borderline": 38,
+    "high": 506,
+    "low": 15,
+    "unreadable": 25
+   },
+   "band_counts_sinus": {
+    "unreadable": 17,
+    "low": 1457,
+    "high": 1,
+    "borderline": 4
+   }
+  },
+  {
+   "record": "11",
+   "has_af_span": true,
+   "hours": 26.23,
+   "af_n": 3125,
+   "af_hit": 2258,
+   "af_unreadable": 734,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 3148,
+    "readable": 2392,
+    "high": 2259,
+    "unreadable_or_error": 756,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 26.23
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2258,
+    "borderline": 111,
+    "low": 22,
+    "unreadable": 734
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "110",
+   "has_af_span": true,
+   "hours": 23.83,
+   "af_n": 122,
+   "af_hit": 29,
+   "af_unreadable": 93,
+   "sin_n": 2657,
+   "sin_flag": 12,
+   "sin_unreadable": 308,
+   "patient": {
+    "windows": 2860,
+    "readable": 2400,
+    "high": 43,
+    "unreadable_or_error": 460,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 23.83
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 93,
+    "high": 29
+   },
+   "band_counts_sinus": {
+    "low": 2278,
+    "unreadable": 308,
+    "borderline": 59,
+    "high": 12
+   }
+  },
+  {
+   "record": "111",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 996,
+   "af_hit": 810,
+   "af_unreadable": 76,
+   "sin_n": 1806,
+   "sin_flag": 9,
+   "sin_unreadable": 8,
+   "patient": {
+    "windows": 2880,
+    "readable": 2776,
+    "high": 834,
+    "unreadable_or_error": 104,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 76,
+    "high": 810,
+    "low": 36,
+    "borderline": 74
+   },
+   "band_counts_sinus": {
+    "high": 9,
+    "low": 1759,
+    "borderline": 30,
+    "unreadable": 8
+   }
+  },
+  {
+   "record": "112",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 893,
+   "af_hit": 159,
+   "af_unreadable": 641,
+   "sin_n": 1028,
+   "sin_flag": 6,
+   "sin_unreadable": 4,
+   "patient": {
+    "windows": 2880,
+    "readable": 1889,
+    "high": 459,
+    "unreadable_or_error": 991,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 641,
+    "low": 68,
+    "borderline": 25,
+    "high": 159
+   },
+   "band_counts_sinus": {
+    "low": 998,
+    "unreadable": 4,
+    "high": 6,
+    "borderline": 20
+   }
+  },
+  {
+   "record": "113",
+   "has_af_span": true,
+   "hours": 23.85,
+   "af_n": 235,
+   "af_hit": 232,
+   "af_unreadable": 2,
+   "sin_n": 2585,
+   "sin_flag": 3,
+   "sin_unreadable": 10,
+   "patient": {
+    "windows": 2862,
+    "readable": 2825,
+    "high": 238,
+    "unreadable_or_error": 37,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 23.85
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 2,
+    "high": 232,
+    "borderline": 1
+   },
+   "band_counts_sinus": {
+    "low": 2563,
+    "unreadable": 10,
+    "borderline": 9,
+    "high": 3
+   }
+  },
+  {
+   "record": "114",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 21,
+   "af_hit": 11,
+   "af_unreadable": 7,
+   "sin_n": 2748,
+   "sin_flag": 22,
+   "sin_unreadable": 35,
+   "patient": {
+    "windows": 2880,
+    "readable": 2827,
+    "high": 51,
+    "unreadable_or_error": 53,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 7,
+    "low": 2,
+    "high": 11,
+    "borderline": 1
+   },
+   "band_counts_sinus": {
+    "low": 2643,
+    "borderline": 48,
+    "high": 22,
+    "unreadable": 35
+   }
+  },
+  {
+   "record": "115",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 2320,
+   "af_hit": 1978,
+   "af_unreadable": 73,
+   "sin_n": 295,
+   "sin_flag": 4,
+   "sin_unreadable": 2,
+   "patient": {
+    "windows": 2880,
+    "readable": 2767,
+    "high": 2148,
+    "unreadable_or_error": 113,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "low": 65,
+    "unreadable": 73,
+    "high": 1978,
+    "borderline": 204
+   },
+   "band_counts_sinus": {
+    "low": 285,
+    "unreadable": 2,
+    "borderline": 4,
+    "high": 4
+   }
+  },
+  {
+   "record": "116",
+   "has_af_span": true,
+   "hours": 23.77,
+   "af_n": 35,
+   "af_hit": 30,
+   "af_unreadable": 5,
+   "sin_n": 2394,
+   "sin_flag": 268,
+   "sin_unreadable": 8,
+   "patient": {
+    "windows": 2852,
+    "readable": 2819,
+    "high": 470,
+    "unreadable_or_error": 33,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 23.77
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 30,
+    "unreadable": 5
+   },
+   "band_counts_sinus": {
+    "low": 1916,
+    "borderline": 202,
+    "unreadable": 8,
+    "high": 268
+   }
+  },
+  {
+   "record": "117",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 1100,
+   "af_hit": 1088,
+   "af_unreadable": 12,
+   "sin_n": 1773,
+   "sin_flag": 0,
+   "sin_unreadable": 966,
+   "patient": {
+    "windows": 2880,
+    "readable": 1899,
+    "high": 1090,
+    "unreadable_or_error": 981,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 1088,
+    "unreadable": 12
+   },
+   "band_counts_sinus": {
+    "low": 805,
+    "borderline": 2,
+    "unreadable": 966
+   }
+  },
+  {
+   "record": "118",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 502,
+   "af_hit": 293,
+   "af_unreadable": 209,
+   "sin_n": 2341,
+   "sin_flag": 1,
+   "sin_unreadable": 259,
+   "patient": {
+    "windows": 2880,
+    "readable": 2381,
+    "high": 294,
+    "unreadable_or_error": 499,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 209,
+    "high": 293
+   },
+   "band_counts_sinus": {
+    "borderline": 14,
+    "unreadable": 259,
+    "low": 2067,
+    "high": 1
+   }
+  },
+  {
+   "record": "119",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 222,
+   "af_hit": 167,
+   "af_unreadable": 30,
+   "sin_n": 2249,
+   "sin_flag": 65,
+   "sin_unreadable": 14,
+   "patient": {
+    "windows": 2880,
+    "readable": 2786,
+    "high": 329,
+    "unreadable_or_error": 94,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 30,
+    "high": 167,
+    "borderline": 3,
+    "low": 22
+   },
+   "band_counts_sinus": {
+    "low": 2100,
+    "high": 65,
+    "unreadable": 14,
+    "borderline": 70
+   }
+  },
+  {
+   "record": "12",
+   "has_af_span": true,
+   "hours": 24.1,
+   "af_n": 2891,
+   "af_hit": 2803,
+   "af_unreadable": 51,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2892,
+    "readable": 2840,
+    "high": 2803,
+    "unreadable_or_error": 52,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.1
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 51,
+    "high": 2803,
+    "borderline": 33,
+    "low": 4
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "120",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 23,
+   "af_hit": 19,
+   "af_unreadable": 1,
+   "sin_n": 2777,
+   "sin_flag": 35,
+   "sin_unreadable": 11,
+   "patient": {
+    "windows": 2880,
+    "readable": 2847,
+    "high": 72,
+    "unreadable_or_error": 33,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 1,
+    "high": 19,
+    "low": 2,
+    "borderline": 1
+   },
+   "band_counts_sinus": {
+    "low": 2631,
+    "borderline": 100,
+    "high": 35,
+    "unreadable": 11
+   }
+  },
+  {
+   "record": "121",
+   "has_af_span": true,
+   "hours": 20.7,
+   "af_n": 338,
+   "af_hit": 322,
+   "af_unreadable": 9,
+   "sin_n": 791,
+   "sin_flag": 31,
+   "sin_unreadable": 4,
+   "patient": {
+    "windows": 2484,
+    "readable": 2439,
+    "high": 579,
+    "unreadable_or_error": 45,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 20.7
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 322,
+    "borderline": 4,
+    "low": 3,
+    "unreadable": 9
+   },
+   "band_counts_sinus": {
+    "low": 647,
+    "borderline": 109,
+    "high": 31,
+    "unreadable": 4
+   }
+  },
+  {
+   "record": "122",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 1036,
+   "af_hit": 829,
+   "af_unreadable": 154,
+   "sin_n": 956,
+   "sin_flag": 79,
+   "sin_unreadable": 212,
+   "patient": {
+    "windows": 2880,
+    "readable": 2339,
+    "high": 1011,
+    "unreadable_or_error": 541,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 829,
+    "borderline": 49,
+    "unreadable": 154,
+    "low": 4
+   },
+   "band_counts_sinus": {
+    "unreadable": 212,
+    "low": 509,
+    "borderline": 156,
+    "high": 79
+   }
+  },
+  {
+   "record": "13",
+   "has_af_span": true,
+   "hours": 19.93,
+   "af_n": 591,
+   "af_hit": 573,
+   "af_unreadable": 0,
+   "sin_n": 1160,
+   "sin_flag": 1,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2392,
+    "readable": 2391,
+    "high": 596,
+    "unreadable_or_error": 1,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 19.93
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 573,
+    "borderline": 15,
+    "low": 3
+   },
+   "band_counts_sinus": {
+    "low": 1151,
+    "borderline": 8,
+    "high": 1
+   }
+  },
+  {
+   "record": "15",
+   "has_af_span": true,
+   "hours": 24.58,
+   "af_n": 2243,
+   "af_hit": 2049,
+   "af_unreadable": 76,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2950,
+    "readable": 2862,
+    "high": 2679,
+    "unreadable_or_error": 88,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.58
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2049,
+    "unreadable": 76,
+    "borderline": 93,
+    "low": 25
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "16",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 25,
+   "af_hit": 7,
+   "af_unreadable": 12,
+   "sin_n": 2714,
+   "sin_flag": 18,
+   "sin_unreadable": 223,
+   "patient": {
+    "windows": 2880,
+    "readable": 2627,
+    "high": 47,
+    "unreadable_or_error": 253,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 7,
+    "unreadable": 12,
+    "low": 3,
+    "borderline": 3
+   },
+   "band_counts_sinus": {
+    "low": 2407,
+    "unreadable": 223,
+    "borderline": 66,
+    "high": 18
+   }
+  },
+  {
+   "record": "17",
+   "has_af_span": true,
+   "hours": 24.93,
+   "af_n": 2990,
+   "af_hit": 2828,
+   "af_unreadable": 156,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2992,
+    "readable": 2835,
+    "high": 2829,
+    "unreadable_or_error": 157,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.93
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2828,
+    "unreadable": 156,
+    "borderline": 5,
+    "low": 1
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "18",
+   "has_af_span": true,
+   "hours": 25.0,
+   "af_n": 2998,
+   "af_hit": 2828,
+   "af_unreadable": 163,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 3000,
+    "readable": 2836,
+    "high": 2829,
+    "unreadable_or_error": 164,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 25.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2828,
+    "unreadable": 163,
+    "borderline": 7
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "19",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 4,
+   "af_hit": 1,
+   "af_unreadable": 3,
+   "sin_n": 2789,
+   "sin_flag": 42,
+   "sin_unreadable": 106,
+   "patient": {
+    "windows": 2880,
+    "readable": 2767,
+    "high": 52,
+    "unreadable_or_error": 113,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 1,
+    "unreadable": 3
+   },
+   "band_counts_sinus": {
+    "low": 2510,
+    "unreadable": 106,
+    "borderline": 131,
+    "high": 42
+   }
+  },
+  {
+   "record": "20",
+   "has_af_span": true,
+   "hours": 24.33,
+   "af_n": 2917,
+   "af_hit": 2814,
+   "af_unreadable": 94,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2920,
+    "readable": 2824,
+    "high": 2815,
+    "unreadable_or_error": 96,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.33
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2814,
+    "unreadable": 94,
+    "borderline": 9
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "200",
+   "has_af_span": true,
+   "hours": 23.88,
+   "af_n": 2843,
+   "af_hit": 2233,
+   "af_unreadable": 48,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2866,
+    "readable": 2815,
+    "high": 2249,
+    "unreadable_or_error": 51,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 23.88
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2233,
+    "borderline": 466,
+    "low": 96,
+    "unreadable": 48
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "201",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 2871,
+   "af_hit": 2658,
+   "af_unreadable": 25,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2880,
+    "readable": 2852,
+    "high": 2663,
+    "unreadable_or_error": 28,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2658,
+    "borderline": 146,
+    "low": 42,
+    "unreadable": 25
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "202",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 2879,
+   "af_hit": 2524,
+   "af_unreadable": 355,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2880,
+    "readable": 2524,
+    "high": 2524,
+    "unreadable_or_error": 356,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2524,
+    "unreadable": 355
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "203",
+   "has_af_span": true,
+   "hours": 18.17,
+   "af_n": 2172,
+   "af_hit": 2104,
+   "af_unreadable": 11,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2180,
+    "readable": 2168,
+    "high": 2110,
+    "unreadable_or_error": 12,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 18.17
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2104,
+    "borderline": 52,
+    "low": 5,
+    "unreadable": 11
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "204",
+   "has_af_span": true,
+   "hours": 20.95,
+   "af_n": 2202,
+   "af_hit": 2066,
+   "af_unreadable": 125,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2514,
+    "readable": 2256,
+    "high": 2245,
+    "unreadable_or_error": 258,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 20.95
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2066,
+    "unreadable": 125,
+    "borderline": 11
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "205",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 2859,
+   "af_hit": 2791,
+   "af_unreadable": 58,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2880,
+    "readable": 2801,
+    "high": 2791,
+    "unreadable_or_error": 79,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2791,
+    "borderline": 10,
+    "unreadable": 58
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "206",
+   "has_af_span": true,
+   "hours": 20.97,
+   "af_n": 2489,
+   "af_hit": 2315,
+   "af_unreadable": 174,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2516,
+    "readable": 2318,
+    "high": 2318,
+    "unreadable_or_error": 198,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 20.97
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 174,
+    "high": 2315
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "207",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 2849,
+   "af_hit": 2658,
+   "af_unreadable": 179,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2880,
+    "readable": 2673,
+    "high": 2661,
+    "unreadable_or_error": 207,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2658,
+    "unreadable": 179,
+    "borderline": 11,
+    "low": 1
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "208",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 2870,
+   "af_hit": 1867,
+   "af_unreadable": 1000,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2880,
+    "readable": 1870,
+    "high": 1867,
+    "unreadable_or_error": 1010,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 1000,
+    "high": 1867,
+    "borderline": 2,
+    "low": 1
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "21",
+   "has_af_span": true,
+   "hours": 21.1,
+   "af_n": 2512,
+   "af_hit": 2445,
+   "af_unreadable": 15,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2532,
+    "readable": 2498,
+    "high": 2446,
+    "unreadable_or_error": 34,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 21.1
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2445,
+    "unreadable": 15,
+    "borderline": 48,
+    "low": 4
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "22",
+   "has_af_span": true,
+   "hours": 25.68,
+   "af_n": 10,
+   "af_hit": 4,
+   "af_unreadable": 6,
+   "sin_n": 1836,
+   "sin_flag": 786,
+   "sin_unreadable": 255,
+   "patient": {
+    "windows": 3082,
+    "readable": 2522,
+    "high": 1451,
+    "unreadable_or_error": 560,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 25.68
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 6,
+    "high": 4
+   },
+   "band_counts_sinus": {
+    "high": 786,
+    "low": 372,
+    "borderline": 423,
+    "unreadable": 255
+   }
+  },
+  {
+   "record": "23",
+   "has_af_span": true,
+   "hours": 25.65,
+   "af_n": 676,
+   "af_hit": 545,
+   "af_unreadable": 129,
+   "sin_n": 1415,
+   "sin_flag": 133,
+   "sin_unreadable": 295,
+   "patient": {
+    "windows": 3078,
+    "readable": 2586,
+    "high": 1020,
+    "unreadable_or_error": 492,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 25.65
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 545,
+    "unreadable": 129,
+    "borderline": 2
+   },
+   "band_counts_sinus": {
+    "low": 846,
+    "borderline": 141,
+    "high": 133,
+    "unreadable": 295
+   }
+  },
+  {
+   "record": "24",
+   "has_af_span": true,
+   "hours": 23.97,
+   "af_n": 2,
+   "af_hit": 1,
+   "af_unreadable": 1,
+   "sin_n": 2222,
+   "sin_flag": 30,
+   "sin_unreadable": 1190,
+   "patient": {
+    "windows": 2876,
+    "readable": 1472,
+    "high": 44,
+    "unreadable_or_error": 1404,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 23.97
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 1,
+    "unreadable": 1
+   },
+   "band_counts_sinus": {
+    "unreadable": 1190,
+    "low": 958,
+    "high": 30,
+    "borderline": 44
+   }
+  },
+  {
+   "record": "25",
+   "has_af_span": true,
+   "hours": 18.33,
+   "af_n": 1948,
+   "af_hit": 1896,
+   "af_unreadable": 8,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2200,
+    "readable": 2174,
+    "high": 2122,
+    "unreadable_or_error": 26,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 18.33
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 1896,
+    "unreadable": 8,
+    "borderline": 41,
+    "low": 3
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "26",
+   "has_af_span": true,
+   "hours": 18.35,
+   "af_n": 1854,
+   "af_hit": 1645,
+   "af_unreadable": 28,
+   "sin_n": 77,
+   "sin_flag": 6,
+   "sin_unreadable": 2,
+   "patient": {
+    "windows": 2202,
+    "readable": 2154,
+    "high": 1844,
+    "unreadable_or_error": 48,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 18.35
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 1645,
+    "unreadable": 28,
+    "borderline": 152,
+    "low": 29
+   },
+   "band_counts_sinus": {
+    "low": 59,
+    "unreadable": 2,
+    "high": 6,
+    "borderline": 10
+   }
+  },
+  {
+   "record": "28",
+   "has_af_span": true,
+   "hours": 21.05,
+   "af_n": 524,
+   "af_hit": 520,
+   "af_unreadable": 4,
+   "sin_n": 1774,
+   "sin_flag": 1,
+   "sin_unreadable": 2,
+   "patient": {
+    "windows": 2526,
+    "readable": 2500,
+    "high": 590,
+    "unreadable_or_error": 26,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 21.05
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 520,
+    "unreadable": 4
+   },
+   "band_counts_sinus": {
+    "low": 1769,
+    "high": 1,
+    "unreadable": 2,
+    "borderline": 2
+   }
+  },
+  {
+   "record": "30",
+   "has_af_span": false,
+   "hours": 6.13,
+   "af_n": 0,
+   "af_hit": 0,
+   "af_unreadable": 0,
+   "sin_n": 720,
+   "sin_flag": 27,
+   "sin_unreadable": 124,
+   "patient": {
+    "windows": 736,
+    "readable": 604,
+    "high": 28,
+    "unreadable_or_error": 132,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 6.13
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {},
+   "band_counts_sinus": {
+    "low": 512,
+    "unreadable": 124,
+    "borderline": 57,
+    "high": 27
+   }
+  },
+  {
+   "record": "32",
+   "has_af_span": true,
+   "hours": 20.47,
+   "af_n": 3,
+   "af_hit": 0,
+   "af_unreadable": 3,
+   "sin_n": 2098,
+   "sin_flag": 5,
+   "sin_unreadable": 244,
+   "patient": {
+    "windows": 2456,
+    "readable": 2152,
+    "high": 136,
+    "unreadable_or_error": 304,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 20.47
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 3
+   },
+   "band_counts_sinus": {
+    "low": 1828,
+    "unreadable": 244,
+    "borderline": 21,
+    "high": 5
+   }
+  },
+  {
+   "record": "33",
+   "has_af_span": true,
+   "hours": 24.42,
+   "af_n": 2792,
+   "af_hit": 2373,
+   "af_unreadable": 117,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2930,
+    "readable": 2811,
+    "high": 2480,
+    "unreadable_or_error": 119,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.42
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2373,
+    "unreadable": 117,
+    "borderline": 235,
+    "low": 67
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "34",
+   "has_af_span": true,
+   "hours": 24.57,
+   "af_n": 2941,
+   "af_hit": 2744,
+   "af_unreadable": 179,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2948,
+    "readable": 2766,
+    "high": 2748,
+    "unreadable_or_error": 182,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.57
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2744,
+    "unreadable": 179,
+    "borderline": 16,
+    "low": 2
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "35",
+   "has_af_span": true,
+   "hours": 24.37,
+   "af_n": 461,
+   "af_hit": 444,
+   "af_unreadable": 0,
+   "sin_n": 2230,
+   "sin_flag": 1,
+   "sin_unreadable": 75,
+   "patient": {
+    "windows": 2924,
+    "readable": 2848,
+    "high": 447,
+    "unreadable_or_error": 76,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.37
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "borderline": 17,
+    "high": 444
+   },
+   "band_counts_sinus": {
+    "low": 2145,
+    "borderline": 9,
+    "high": 1,
+    "unreadable": 75
+   }
+  },
+  {
+   "record": "37",
+   "has_af_span": true,
+   "hours": 19.92,
+   "af_n": 1,
+   "af_hit": 1,
+   "af_unreadable": 0,
+   "sin_n": 1331,
+   "sin_flag": 9,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2390,
+    "readable": 2390,
+    "high": 24,
+    "unreadable_or_error": 0,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 19.92
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 1
+   },
+   "band_counts_sinus": {
+    "low": 1276,
+    "borderline": 46,
+    "high": 9
+   }
+  },
+  {
+   "record": "38",
+   "has_af_span": true,
+   "hours": 24.47,
+   "af_n": 51,
+   "af_hit": 45,
+   "af_unreadable": 5,
+   "sin_n": 1874,
+   "sin_flag": 0,
+   "sin_unreadable": 49,
+   "patient": {
+    "windows": 2936,
+    "readable": 2871,
+    "high": 47,
+    "unreadable_or_error": 65,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.47
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 45,
+    "borderline": 1,
+    "unreadable": 5
+   },
+   "band_counts_sinus": {
+    "low": 1817,
+    "borderline": 8,
+    "unreadable": 49
+   }
+  },
+  {
+   "record": "39",
+   "has_af_span": true,
+   "hours": 25.0,
+   "af_n": 2465,
+   "af_hit": 1590,
+   "af_unreadable": 122,
+   "sin_n": 352,
+   "sin_flag": 90,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 3000,
+    "readable": 2877,
+    "high": 1789,
+    "unreadable_or_error": 123,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 25.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 1590,
+    "borderline": 122,
+    "unreadable": 122,
+    "low": 631
+   },
+   "band_counts_sinus": {
+    "high": 90,
+    "borderline": 123,
+    "low": 139
+   }
+  },
+  {
+   "record": "42",
+   "has_af_span": true,
+   "hours": 21.07,
+   "af_n": 587,
+   "af_hit": 520,
+   "af_unreadable": 60,
+   "sin_n": 1787,
+   "sin_flag": 0,
+   "sin_unreadable": 1,
+   "patient": {
+    "windows": 2528,
+    "readable": 2434,
+    "high": 629,
+    "unreadable_or_error": 94,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 21.07
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "low": 5,
+    "high": 520,
+    "unreadable": 60,
+    "borderline": 2
+   },
+   "band_counts_sinus": {
+    "low": 1786,
+    "unreadable": 1
+   }
+  },
+  {
+   "record": "43",
+   "has_af_span": true,
+   "hours": 25.6,
+   "af_n": 3069,
+   "af_hit": 2788,
+   "af_unreadable": 245,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 3072,
+    "readable": 2826,
+    "high": 2790,
+    "unreadable_or_error": 246,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 25.6
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2788,
+    "borderline": 30,
+    "unreadable": 245,
+    "low": 6
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "44",
+   "has_af_span": true,
+   "hours": 25.38,
+   "af_n": 3041,
+   "af_hit": 1788,
+   "af_unreadable": 1235,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 3046,
+    "readable": 1807,
+    "high": 1789,
+    "unreadable_or_error": 1239,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 25.38
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 1235,
+    "high": 1788,
+    "low": 8,
+    "borderline": 10
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "45",
+   "has_af_span": true,
+   "hours": 25.77,
+   "af_n": 256,
+   "af_hit": 50,
+   "af_unreadable": 206,
+   "sin_n": 2533,
+   "sin_flag": 0,
+   "sin_unreadable": 1949,
+   "patient": {
+    "windows": 3092,
+    "readable": 757,
+    "high": 60,
+    "unreadable_or_error": 2335,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 25.77
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 206,
+    "high": 50
+   },
+   "band_counts_sinus": {
+    "unreadable": 1949,
+    "borderline": 3,
+    "low": 581
+   }
+  },
+  {
+   "record": "47",
+   "has_af_span": false,
+   "hours": 24.5,
+   "af_n": 0,
+   "af_hit": 0,
+   "af_unreadable": 0,
+   "sin_n": 2150,
+   "sin_flag": 55,
+   "sin_unreadable": 84,
+   "patient": {
+    "windows": 2940,
+    "readable": 2851,
+    "high": 243,
+    "unreadable_or_error": 89,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.5
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {},
+   "band_counts_sinus": {
+    "low": 1945,
+    "high": 55,
+    "borderline": 66,
+    "unreadable": 84
+   }
+  },
+  {
+   "record": "48",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 2868,
+   "af_hit": 2429,
+   "af_unreadable": 438,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2880,
+    "readable": 2435,
+    "high": 2434,
+    "unreadable_or_error": 445,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2429,
+    "unreadable": 438,
+    "borderline": 1
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "49",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 2873,
+   "af_hit": 2464,
+   "af_unreadable": 162,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2880,
+    "readable": 2716,
+    "high": 2466,
+    "unreadable_or_error": 164,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "low": 43,
+    "borderline": 204,
+    "high": 2464,
+    "unreadable": 162
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "51",
+   "has_af_span": true,
+   "hours": 24.32,
+   "af_n": 150,
+   "af_hit": 128,
+   "af_unreadable": 22,
+   "sin_n": 2464,
+   "sin_flag": 113,
+   "sin_unreadable": 261,
+   "patient": {
+    "windows": 2918,
+    "readable": 2588,
+    "high": 287,
+    "unreadable_or_error": 330,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.32
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 128,
+    "unreadable": 22
+   },
+   "band_counts_sinus": {
+    "unreadable": 261,
+    "low": 1815,
+    "borderline": 275,
+    "high": 113
+   }
+  },
+  {
+   "record": "53",
+   "has_af_span": true,
+   "hours": 20.07,
+   "af_n": 134,
+   "af_hit": 100,
+   "af_unreadable": 30,
+   "sin_n": 25,
+   "sin_flag": 0,
+   "sin_unreadable": 5,
+   "patient": {
+    "windows": 2408,
+    "readable": 2065,
+    "high": 293,
+    "unreadable_or_error": 343,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 20.07
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 30,
+    "high": 100,
+    "low": 1,
+    "borderline": 3
+   },
+   "band_counts_sinus": {
+    "unreadable": 5,
+    "borderline": 2,
+    "low": 18
+   }
+  },
+  {
+   "record": "54",
+   "has_af_span": true,
+   "hours": 25.15,
+   "af_n": 2998,
+   "af_hit": 2737,
+   "af_unreadable": 249,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 3018,
+    "readable": 2749,
+    "high": 2737,
+    "unreadable_or_error": 269,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 25.15
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2737,
+    "borderline": 12,
+    "unreadable": 249
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "55",
+   "has_af_span": true,
+   "hours": 25.63,
+   "af_n": 480,
+   "af_hit": 470,
+   "af_unreadable": 10,
+   "sin_n": 2565,
+   "sin_flag": 7,
+   "sin_unreadable": 213,
+   "patient": {
+    "windows": 3076,
+    "readable": 2852,
+    "high": 481,
+    "unreadable_or_error": 224,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 25.63
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 470,
+    "unreadable": 10
+   },
+   "band_counts_sinus": {
+    "unreadable": 213,
+    "low": 2311,
+    "borderline": 34,
+    "high": 7
+   }
+  },
+  {
+   "record": "56",
+   "has_af_span": true,
+   "hours": 24.08,
+   "af_n": 1052,
+   "af_hit": 0,
+   "af_unreadable": 1052,
+   "sin_n": 1833,
+   "sin_flag": 20,
+   "sin_unreadable": 1718,
+   "patient": {
+    "windows": 2890,
+    "readable": 115,
+    "high": 20,
+    "unreadable_or_error": 2775,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.08
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 1052
+   },
+   "band_counts_sinus": {
+    "unreadable": 1718,
+    "low": 72,
+    "high": 20,
+    "borderline": 23
+   }
+  },
+  {
+   "record": "58",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 749,
+   "af_hit": 745,
+   "af_unreadable": 1,
+   "sin_n": 1260,
+   "sin_flag": 139,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2880,
+    "readable": 2871,
+    "high": 1112,
+    "unreadable_or_error": 9,
+    "P1_any_high": true,
+    "P2_majority_high": false,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 745,
+    "low": 3,
+    "unreadable": 1
+   },
+   "band_counts_sinus": {
+    "borderline": 272,
+    "low": 849,
+    "high": 139
+   }
+  },
+  {
+   "record": "60",
+   "has_af_span": true,
+   "hours": 22.57,
+   "af_n": 2678,
+   "af_hit": 2623,
+   "af_unreadable": 17,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2708,
+    "readable": 2663,
+    "high": 2625,
+    "unreadable_or_error": 45,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 22.57
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2623,
+    "unreadable": 17,
+    "borderline": 34,
+    "low": 4
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "62",
+   "has_af_span": true,
+   "hours": 24.83,
+   "af_n": 2936,
+   "af_hit": 1812,
+   "af_unreadable": 1083,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2980,
+    "readable": 1886,
+    "high": 1843,
+    "unreadable_or_error": 1094,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.83
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 1083,
+    "high": 1812,
+    "borderline": 38,
+    "low": 3
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "64",
+   "has_af_span": true,
+   "hours": 24.58,
+   "af_n": 685,
+   "af_hit": 539,
+   "af_unreadable": 121,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2950,
+    "readable": 2792,
+    "high": 2537,
+    "unreadable_or_error": 158,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.58
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 539,
+    "low": 6,
+    "borderline": 19,
+    "unreadable": 121
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "65",
+   "has_af_span": true,
+   "hours": 25.85,
+   "af_n": 3088,
+   "af_hit": 2814,
+   "af_unreadable": 226,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 3102,
+    "readable": 2863,
+    "high": 2815,
+    "unreadable_or_error": 239,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 25.85
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2814,
+    "low": 8,
+    "borderline": 40,
+    "unreadable": 226
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "68",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 2866,
+   "af_hit": 1755,
+   "af_unreadable": 1109,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2880,
+    "readable": 1761,
+    "high": 1759,
+    "unreadable_or_error": 1119,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 1109,
+    "high": 1755,
+    "borderline": 2
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "69",
+   "has_af_span": true,
+   "hours": 24.0,
+   "af_n": 2840,
+   "af_hit": 2167,
+   "af_unreadable": 673,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2880,
+    "readable": 2167,
+    "high": 2167,
+    "unreadable_or_error": 713,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.0
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2167,
+    "unreadable": 673
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "70",
+   "has_af_span": true,
+   "hours": 26.35,
+   "af_n": 3130,
+   "af_hit": 2625,
+   "af_unreadable": 501,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 3162,
+    "readable": 2629,
+    "high": 2625,
+    "unreadable_or_error": 533,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 26.35
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2625,
+    "unreadable": 501,
+    "borderline": 4
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "71",
+   "has_af_span": true,
+   "hours": 24.3,
+   "af_n": 2884,
+   "af_hit": 2803,
+   "af_unreadable": 74,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2916,
+    "readable": 2810,
+    "high": 2803,
+    "unreadable_or_error": 106,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.3
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2803,
+    "unreadable": 74,
+    "borderline": 7
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "72",
+   "has_af_span": true,
+   "hours": 24.28,
+   "af_n": 2405,
+   "af_hit": 2400,
+   "af_unreadable": 4,
+   "sin_n": 449,
+   "sin_flag": 12,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2914,
+    "readable": 2908,
+    "high": 2447,
+    "unreadable_or_error": 6,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 24.28
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "high": 2400,
+    "unreadable": 4,
+    "borderline": 1
+   },
+   "band_counts_sinus": {
+    "low": 396,
+    "borderline": 41,
+    "high": 12
+   }
+  },
+  {
+   "record": "74",
+   "has_af_span": true,
+   "hours": 25.37,
+   "af_n": 2113,
+   "af_hit": 1764,
+   "af_unreadable": 304,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 3044,
+    "readable": 2715,
+    "high": 2596,
+    "unreadable_or_error": 329,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 25.37
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 304,
+    "high": 1764,
+    "borderline": 42,
+    "low": 3
+   },
+   "band_counts_sinus": {}
+  },
+  {
+   "record": "75",
+   "has_af_span": true,
+   "hours": 20.97,
+   "af_n": 2496,
+   "af_hit": 2471,
+   "af_unreadable": 18,
+   "sin_n": 0,
+   "sin_flag": 0,
+   "sin_unreadable": 0,
+   "patient": {
+    "windows": 2516,
+    "readable": 2478,
+    "high": 2471,
+    "unreadable_or_error": 38,
+    "P1_any_high": true,
+    "P2_majority_high": true,
+    "hours": 20.97
+   },
+   "nonfinite_windows": 0,
+   "band_counts_af": {
+    "unreadable": 18,
+    "high": 2471,
+    "borderline": 7
+   },
+   "band_counts_sinus": {}
+  }
+ ],
+ "seconds": 2162.3
+}

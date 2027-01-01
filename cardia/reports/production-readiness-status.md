@@ -30,6 +30,15 @@ Every number below comes from a committed, reproducible run on public data. Noth
 - AFDB records 00735 and 03665 have no `.dat` checksum in PhysioNet's `SHA256SUMS.txt`, so they were excluded by name under amendment A. AF patients analysed: 23 of 25.
 - No scoring errors and no non-finite windows in any record.
 
+### Longer real ambulatory monitoring (PhysioNet LTAFDB, pre-registered v5)
+
+- 84 real long-term ambulatory patients, 1,961 hours, all files checksum-verified, none excluded (`reports/ltafdb-suite.md`).
+- P1 (any high-band reading flags the patient): AF sensitivity 80/80 (95% CI 0.95–1.00). Non-AF patients flagged: 4/4, so specificity is 0/4. Four patients is too few for a stable estimate, but it matches the NSRDB result.
+- Window level: AF-window sensitivity 0.855 (cluster bootstrap 0.81–0.89). Sinus-window specificity 0.968, with 2,847 high-band windows across 88,317 sinus windows (about 3.9 per sinus hour).
+- P2 (at least 50% of readable windows high): AF-patient sensitivity 43/80.
+
+This reinforces the alert-rule concern above. During sinus rhythm in real ambulatory recordings, single high-band readings are common.
+
 ## Blocked: needs your action
 
 1. **Real patient wearable data (real-world recordings).** Two public sets fit the need:
