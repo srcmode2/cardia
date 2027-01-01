@@ -182,6 +182,10 @@ def main():
 
     for group, db, recs in (("AF", "afdb", afdb_recs), ("NSR", "nsrdb", nsrdb_recs)):
         for rec in recs:
+            # Amendment A: a record whose .dat has no published checksum is excluded by name.
+            if f"{rec}.dat" not in _sums(db):
+                excluded.setdefault("no_published_checksum_for_dat", []).append(f"{db}/{rec}")
+                continue
             base = fetch_record(db, rec)
             sig = wfdb.rdrecord(base, channels=[0])
             ann = wfdb.rdann(base, "atr")

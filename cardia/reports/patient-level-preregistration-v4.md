@@ -40,3 +40,9 @@ P2 gives the same two endpoints as secondary.
 - Descriptive only. There is no PASS or FAIL threshold in this version.
 - Not clinical validation. No claim about population prevalence, PPV or NPV from these case mixes.
 - Data, logs and any intermediate files are kept in CI artifacts or the results branch only. No patient identifiers beyond the public record names are written.
+
+## Amendment A (committed before any analysis result was seen)
+- Reason: the first CI run stopped because PhysioNet's AFDB `SHA256SUMS.txt` has no `.dat` entry for some records (23 `.dat` lines for 25 records). Those signal files cannot be checksum-verified against PhysioNet's published list.
+- Rule added: an AFDB or NSRDB record whose `.dat` file has no entry in its database's `SHA256SUMS.txt` is excluded by name, counted in the report under `exclusions`, and is NOT scored. Every other file is still verified, and any download or checksum mismatch on a listed file still stops the run.
+- No outcome (flag, band or window count) had been computed when this amendment was written. The run that stopped on the missing checksum produced no patient results.
+- Effect: AF patients analysed will be fewer than 25, and the report states the exact count.
