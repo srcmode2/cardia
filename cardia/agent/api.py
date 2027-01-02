@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field, StrictInt, BeforeValidator
 from typing import Annotated
 from typing import Optional
 from . import core, clinical, human_response, integrity, jobs, notify
+from . import tracing, guardrails, plans
+from starlette.responses import Response
 
 _docs = os.environ.get("CARDIA_ENABLE_DOCS") == "1"
 app = FastAPI(title="Cardia autonomous screening agent", version="2.2.0",
@@ -145,6 +147,7 @@ ROUTE_ROLES = [  # specific suffixes first: generic prefixes must not shadow the
     ("POST", "/decision", {"clinician", "admin"}),
     ("POST", "/tasks/", {"clinician", "admin"}),
     ("POST", "/sweep", {"admin"}),
+    ("POST", "/plans", {"admin"}),  # propose + approve (two-person rule)
     ("GET", "/stats", {"clinician", "readonly", "admin"}),
     ("GET", "/patients/", {"clinician", "admin"}),
     ("GET", "/audit-export", {"admin"}),
@@ -208,16 +211,56 @@ def _lookup_key(presented):
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
-    response = await _guard(request, call_next)
+    # One trace ID per request (agentic gap 1): accepted from a valid
+    # X-Request-ID or generated. Set before call_next so the handler and
+    # any worker it starts inherit it.
+    trace = tracing.set_trace(request.headers.get("x-request-id", ""))
+    request.state.trace = trace
+    # Input guardrail (gap 2): writes must be JSON.
+    refusal = guardrails.check_request(request.method,
+                                       request.headers.get("content-type"),
+                                       request.headers.get("content-length"))
+    if refusal is not None:
+        response = JSONResponse(status_code=refusal[0], content={"detail": refusal[1]})
+    else:
+        response = await _guard(request, call_next)
+        response = await _inspect_output(request, response)
     # PHI-bearing API: no caching, no sniffing, no framing.
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
-    rid = request.headers.get("x-request-id", "")[:64]
-    import re as _re
-    response.headers["X-Request-ID"] = rid if _re.fullmatch(r"[A-Za-z0-9-]{1,64}", rid) else uuid.uuid4().hex[:16]
+    response.headers["X-Request-ID"] = trace
     return response
+
+async def _inspect_output(request: Request, response):
+    """Output guardrail (gap 2): withhold, never edit, a JSON response that
+    asserts an automated diagnosis or treatment, or that waives the
+    clinician decision. The violation is audited under the trace ID."""
+    ct = response.headers.get("content-type", "")
+    if not ct.startswith("application/json"):
+        return response
+    if hasattr(response, "body_iterator"):
+        body = b""
+        async for chunk in response.body_iterator:
+            body += chunk
+    else:  # responses built directly (e.g. JSONResponse) carry their body
+        body = response.body
+    obj, reason = guardrails.inspect_body(ct, body)
+    violations = guardrails.check_output(obj) if obj is not None else []
+    if reason or violations:
+        label = reason or ",".join(violations)
+        c = core.db()
+        core.audit(c, getattr(request.state, "actor", None) or "system",
+                   "guardrail.output_withheld", request.url.path[:100],
+                   label[:150], tenant_id=getattr(request.state, "tenant", None))
+        c.commit()
+        return JSONResponse(status_code=500,
+                            content={"detail": "response withheld by output guardrail"})
+    return Response(content=body, status_code=response.status_code,
+                    headers={k: v for k, v in response.headers.items()
+                             if k.lower() != "content-length"},
+                    media_type=response.media_type)
 
 async def _guard(request: Request, call_next):
     if request.url.path == "/ready":
@@ -417,9 +460,51 @@ def complete(tid: str, request: Request, body: Optional[TaskComplete] = None):
     except ValueError as e:
         raise HTTPException(404, str(e))
 
+def _plan_gate(request: Request, kind: str):
+    """Plan review (gap 3). Production: a bulk run needs an approved,
+    unexpired, unconsumed plan of the same kind and tenant (X-Plan-Id).
+    Development and test are unchanged. Returns the approved scope count,
+    or None when the gate is not active."""
+    if ENVIRONMENT != "production":
+        return None
+    pid = request.headers.get("x-plan-id", "")[:64]
+    if not pid:
+        raise HTTPException(409, "bulk run needs an approved plan (X-Plan-Id)")
+    tenant = getattr(request.state, "tenant", "default")
+    actor = getattr(request.state, "actor", "admin")
+    try:
+        return plans.consume(pid, kind, tenant, actor)
+    except core.InputError as e:
+        raise HTTPException(409, str(e))
+    except ValueError:
+        raise HTTPException(404, "plan not found")
+
 @app.post("/sweep")
 def sweep(request: Request):
+    _plan_gate(request, "sweep")
     return core.sweep(tenant_id=getattr(request.state, "tenant", "default"))
+
+class PlanBody(BaseModel):
+    model_config = {"extra": "forbid"}
+    kind: str = Field(max_length=16)
+
+@app.post("/plans", status_code=201)
+def create_plan(body: PlanBody, request: Request):
+    try:
+        return plans.propose(body.kind, getattr(request.state, "tenant", "default"),
+                             getattr(request.state, "actor", "admin"))
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+
+@app.post("/plans/{pid}/approve")
+def approve_plan(pid: str, request: Request):
+    try:
+        return plans.approve(pid, getattr(request.state, "tenant", "default"),
+                             getattr(request.state, "actor", "admin"))
+    except core.InputError as e:
+        raise HTTPException(409, str(e))
+    except ValueError:
+        raise HTTPException(404, "plan not found")
 
 @app.get("/stats")
 def stats(request: Request):
@@ -648,8 +733,16 @@ def sync_status(request: Request):
 
 @app.post("/programme/notifications/dispatch")
 def dispatch_notifications(request: Request):
-    return notify.dispatch_outbox(getattr(request.state, "tenant", "default"),
-                                  actor=getattr(request.state, "actor", "admin"))
+    bound = _plan_gate(request, "dispatch")
+    tenant = getattr(request.state, "tenant", "default")
+    actor = getattr(request.state, "actor", "admin")
+    if bound is None:
+        return notify.dispatch_outbox(tenant, actor=actor)
+    if bound == 0:
+        # The reviewed scope was empty: send nothing. (dispatch_outbox
+        # clamps its limit to at least 1, so it must not be called here.)
+        return {"sent": 0, "scope": 0, "reason": "approved scope was empty"}
+    return notify.dispatch_outbox(tenant, limit=bound, actor=actor)
 
 
 class RosterClinician(BaseModel):
