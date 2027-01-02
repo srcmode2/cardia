@@ -260,15 +260,19 @@ def verify(tenant_id="default", now=None):
                        "severity": "critical: provenance registry disagrees "
                                    "with the recording it proves"})
     def _no_inference(r):
-        # held (governance) and out-of-envelope unreadable never ran inference:
-        # absent provenance is correct, not a gap
+        # held (governance) and pre-inference rejections never ran a model, so
+        # absent provenance is correct, not a gap. The ingest path stamps
+        # _no_inference on every such rejection (fs envelope, duration envelope,
+        # flatline). Previously only the fs envelope was recognised, so a
+        # sub-10 s recording was reported as missing provenance.
         if r["band"] == "held": return True
-        try: return json.loads(r["detail"] or "{}").get("fs_envelope", {}).get("scored") is False
+        try: return json.loads(r["detail"] or "{}").get("_no_inference") is True
         except Exception: return False
     missing_prov = [r["id"] for r in recs if r["id"] not in prov and not _no_inference(r)]
     if missing_prov:
         issues.append({"check": "provenance_missing", "count": len(missing_prov),
-                       "note": "pre-registry recordings; not reconstructed"})
+                       "note": "recordings scored by a model with no provenance row; "
+                               "not reconstructed"})
     bad_hash = []
     for r in c.execute("""SELECT w.recording_id,w.sha256,w.compressed
         FROM waveforms w JOIN recordings r ON r.id=w.recording_id

@@ -461,15 +461,15 @@ def complete(tid: str, request: Request, body: Optional[TaskComplete] = None):
         raise HTTPException(404, str(e))
 
 def _plan_gate(request: Request, kind: str):
-    """Plan review (gap 3). Production: a bulk run needs an approved,
-    unexpired, unconsumed plan of the same kind and tenant (X-Plan-Id).
-    Development and test are unchanged. Returns the approved scope count,
-    or None when the gate is not active."""
+    """Plan review (gap 3). Production: patient-facing dispatch needs an
+    approved, unexpired, unconsumed plan of the same kind and tenant
+    (X-Plan-Id). Development and test are unchanged. Returns the snapshotted
+    notification IDs the run is bound to, or None when the gate is inactive."""
     if ENVIRONMENT != "production":
         return None
     pid = request.headers.get("x-plan-id", "")[:64]
     if not pid:
-        raise HTTPException(409, "bulk run needs an approved plan (X-Plan-Id)")
+        raise HTTPException(409, "dispatch needs an approved plan (X-Plan-Id)")
     tenant = getattr(request.state, "tenant", "default")
     actor = getattr(request.state, "actor", "admin")
     try:
@@ -481,7 +481,8 @@ def _plan_gate(request: Request, kind: str):
 
 @app.post("/sweep")
 def sweep(request: Request):
-    _plan_gate(request, "sweep")
+    # Not plan-gated: the runbook runs this unattended on a cron schedule.
+    # It only escalates and audits; it changes no band, result or message.
     return core.sweep(tenant_id=getattr(request.state, "tenant", "default"))
 
 class PlanBody(BaseModel):
@@ -733,16 +734,16 @@ def sync_status(request: Request):
 
 @app.post("/programme/notifications/dispatch")
 def dispatch_notifications(request: Request):
-    bound = _plan_gate(request, "dispatch")
+    ids = _plan_gate(request, "dispatch")
     tenant = getattr(request.state, "tenant", "default")
     actor = getattr(request.state, "actor", "admin")
-    if bound is None:
+    if ids is None:
         return notify.dispatch_outbox(tenant, actor=actor)
-    if bound == 0:
+    if not ids:
         # The reviewed scope was empty: send nothing. (dispatch_outbox
-        # clamps its limit to at least 1, so it must not be called here.)
+        # requires a non-empty id list, so it is not called here.)
         return {"sent": 0, "scope": 0, "reason": "approved scope was empty"}
-    return notify.dispatch_outbox(tenant, limit=bound, actor=actor)
+    return notify.dispatch_outbox(tenant, limit=len(ids), actor=actor, only_ids=ids)
 
 
 class RosterClinician(BaseModel):

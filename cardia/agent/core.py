@@ -61,7 +61,12 @@ def db():
     try:
         cols = {r[1] for r in c.execute("PRAGMA table_info(recordings)")}
         acols = {r[1] for r in c.execute("PRAGMA table_info(audit)")}
-        if {"environment", "model_version", "lead_config"} <= cols and "entry_hash" in acols:
+        # Every migrated audit column must be present, or the fast path
+        # skips the migration and existing databases fail on first write
+        # (found by validation/legacy_chain_check.py: the 'trace' column
+        # was missing on a pre-change database).
+        if ({"environment", "model_version", "lead_config"} <= cols
+                and {"entry_hash", "prev_hash", "tenant_id", "trace"} <= acols):
             c.execute("PRAGMA journal_mode=WAL")
             # Pin durability: WAL+NORMAL can lose the last committed
             # transaction on power loss; a committed screening result
