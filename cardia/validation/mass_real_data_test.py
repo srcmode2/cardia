@@ -112,9 +112,30 @@ def cinc_worker(args):
     return rows
 
 
+def require_afdb_data():
+    """Fail fast with the real reason instead of a bare FileNotFoundError
+    deep into the run. AFDB is not in git (ODC-By 1.0, attribution:
+    Moody & Mark 1983; PhysioNet AFDB v1.0.0, doi:10.13026/C2MW2D).
+    Local sandboxes may block physionet.org; CI fetches it checksum-
+    verified (.github/workflows/mass-harness.yml)."""
+    if not os.path.isfile("data/afdb/RECORDS"):
+        raise SystemExit(
+            "AFDB data missing: data/afdb/RECORDS not found. Fetch it with "
+            "`python validation/fetch_physionet.py afdb data/afdb` "
+            "(checksum-verified from physionet.org), or run the GitHub "
+            "workflow 'Mass harness (CinC + AFDB)' if this sandbox blocks "
+            "PhysioNet. The AFDB section is NOT skipped silently.")
+    if not os.path.isfile("data/training2017/REFERENCE.csv"):
+        raise SystemExit(
+            "CinC 2017 data missing: data/training2017/REFERENCE.csv not "
+            "found. See .github/workflows/mass-harness.yml for the fetch "
+            "steps used in CI.")
+
+
 def afdb_windows_spec():
     """Window spec only (record, rhythm, start); signals loaded in workers."""
     import wfdb
+    require_afdb_data()
     spec, skipped = [], []
     for rec_name in open("data/afdb/RECORDS").read().split():
         try:
@@ -360,11 +381,25 @@ def chunks(items, k=4):
 def main():
     import numpy as np
     t_start = time.time()
+    require_afdb_data()
     meta = json.load(open("data/model_v2_meta.json"))
     labels = [(r[0], r[1]) for r in csv.reader(
         open("data/training2017/REFERENCE.csv"))]
     assert len(labels) == 8528, len(labels)
     print(f"CinC records: {len(labels)}", flush=True)
+    # AFDB spec first: fail in seconds, not after the CinC pipeline, if the
+    # PhysioNet fetch is incomplete. AFDB lists 25 records, 2 without
+    # signal files, so 23 usable is the full usable set.
+    spec, skipped = afdb_windows_spec()
+    print(f"AFDB windows: {len(spec)} skipped records: {skipped}", flush=True)
+    if os.environ.get("CARDIA_MASS_REQUIRE_AFDB") == "1":
+        usable = len({it["record"] for it in spec})
+        if not spec or usable < 23:
+            raise SystemExit(
+                f"CI AFDB gate failed: {usable} usable records, "
+                f"{len(spec)} windows, skipped={skipped}. Expected >=23 "
+                "usable of 25 listed (2 have no signal file). Refusing "
+                "to report a partial AFDB section as a pass.")
 
     cinc_rows = _ckpt("cinc_rows")
     if cinc_rows is None:
@@ -375,8 +410,6 @@ def main():
     cinc_rows.sort(key=lambda r: r["name"])
     print(f"CinC pipeline done {time.time()-t_start:.0f}s", flush=True)
 
-    spec, skipped = afdb_windows_spec()
-    print(f"AFDB windows: {len(spec)} skipped records: {skipped}", flush=True)
     # group by record into shards to keep signal cache useful
     by_rec = collections.defaultdict(list)
     for it in spec:

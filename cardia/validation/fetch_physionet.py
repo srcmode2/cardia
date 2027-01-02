@@ -31,7 +31,11 @@ def main(db, dest):
             while name.startswith("./"):
                 name = name[2:]
             sums[name] = p[0]
-    names = [x.strip() for x in requests.get(base + "RECORDS", timeout=120).text.splitlines() if x.strip()]
+    rr = requests.get(base + "RECORDS", timeout=120)
+    rr.raise_for_status()  # blocked/404 must fail loudly, never an empty set
+    names = [x.strip() for x in rr.text.splitlines() if x.strip()]
+    if not names:
+        raise SystemExit(f"failed: {db}/RECORDS is empty")
     wanted = []
     for rec in names:
         for ext in ("hea", "dat", "atr"):
@@ -64,6 +68,11 @@ def main(db, dest):
                 time.sleep(2 ** attempt)
         if last is not None and last != "404":
             raise SystemExit(f"failed: {db}/{name}: {last}")
+    if db == "afdb":
+        print("AFDB licence: ODC-By 1.0. Cite Moody & Mark, Computers in "
+              "Cardiology 1983;10:227-230, and MIT-BIH Atrial Fibrillation "
+              "Database v1.0.0, PhysioNet, doi:10.13026/C2MW2D. Data is "
+              "fetched for evaluation only and is not committed to git.")
     print(f"{db}: {len(wanted)} files requested, {len(sums)} checksum entries")
     print(f"unverified (no published checksum, downloaded but not verified): {unverified}")
 
