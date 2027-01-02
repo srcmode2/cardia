@@ -112,9 +112,30 @@ def cinc_worker(args):
     return rows
 
 
+def require_afdb_data():
+    """Fail fast with the real reason instead of a bare FileNotFoundError
+    deep into the run. AFDB is not in git (ODC-By 1.0, attribution:
+    Moody & Mark 1983; PhysioNet AFDB v1.0.0, doi:10.13026/C2MW2D).
+    Local sandboxes may block physionet.org; CI fetches it checksum-
+    verified (.github/workflows/mass-harness.yml)."""
+    if not os.path.isfile("data/afdb/RECORDS"):
+        raise SystemExit(
+            "AFDB data missing: data/afdb/RECORDS not found. Fetch it with "
+            "`python validation/fetch_physionet.py afdb data/afdb` "
+            "(checksum-verified from physionet.org), or run the GitHub "
+            "workflow 'Mass harness (CinC + AFDB)' if this sandbox blocks "
+            "PhysioNet. The AFDB section is NOT skipped silently.")
+    if not os.path.isfile("data/training2017/REFERENCE.csv"):
+        raise SystemExit(
+            "CinC 2017 data missing: data/training2017/REFERENCE.csv not "
+            "found. See .github/workflows/mass-harness.yml for the fetch "
+            "steps used in CI.")
+
+
 def afdb_windows_spec():
     """Window spec only (record, rhythm, start); signals loaded in workers."""
     import wfdb
+    require_afdb_data()
     spec, skipped = [], []
     for rec_name in open("data/afdb/RECORDS").read().split():
         try:
@@ -357,14 +378,61 @@ def chunks(items, k=4):
     return [items[i::k] for i in range(k)]
 
 
+
+def _oof_section(labels, meta):
+    feats = {r["name"]: r for r in json.load(open("data/features_v2.json"))}
+    oof = json.load(open("data/oof_scores_v2.json"))
+    oof_q = {r["name"]: r["oof"] for r in oof["quality"]}
+    oof_a = {r["name"]: r["oof"] for r in oof["afib"]}
+    oof_rows = []
+    for name, lab in labels:
+        if oof_q.get(name, 1) >= meta["quality_reject_t"] \
+                or not feats[name]["rhy"] or name not in oof_a:
+            band, score = "unreadable", None
+        else:
+            score = oof_a[name]
+            band = ("high" if score >= meta["afib_high_t"] else
+                    "borderline" if score >= meta["afib_borderline_t"]
+                    else "low")
+        oof_rows.append({"name": name, "label": lab, "band": band,
+                         "afib_score": score})
+    oof_conf = confusion(oof_rows)
+    oof_scored = [r for r in oof_rows if r["afib_score"] is not None]
+    return {
+        "band_table": band_table(oof_rows),
+        "binary_metrics": binary_metrics(oof_conf),
+        "auc_scored_afib_vs_normal_other": round(auc(
+            [r["afib_score"] for r in oof_scored if r["label"] == "A"],
+            [r["afib_score"] for r in oof_scored if r["label"] in "NO"]), 4),
+        "coverage_overall": round(len(oof_scored) / len(oof_rows), 4),
+        "calibration_scored": calibration(
+            [(r["afib_score"], 1 if r["label"] == "A" else 0)
+             for r in oof_scored]),
+    }
+
+
 def main():
     import numpy as np
     t_start = time.time()
+    require_afdb_data()
     meta = json.load(open("data/model_v2_meta.json"))
     labels = [(r[0], r[1]) for r in csv.reader(
         open("data/training2017/REFERENCE.csv"))]
     assert len(labels) == 8528, len(labels)
     print(f"CinC records: {len(labels)}", flush=True)
+    # AFDB spec first: fail in seconds, not after the CinC pipeline, if the
+    # PhysioNet fetch is incomplete. AFDB lists 25 records, 2 without
+    # signal files, so 23 usable is the full usable set.
+    spec, skipped = afdb_windows_spec()
+    print(f"AFDB windows: {len(spec)} skipped records: {skipped}", flush=True)
+    if os.environ.get("CARDIA_MASS_REQUIRE_AFDB") == "1":
+        usable = len({it["record"] for it in spec})
+        if not spec or usable < 23:
+            raise SystemExit(
+                f"CI AFDB gate failed: {usable} usable records, "
+                f"{len(spec)} windows, skipped={skipped}. Expected >=23 "
+                "usable of 25 listed (2 have no signal file). Refusing "
+                "to report a partial AFDB section as a pass.")
 
     cinc_rows = _ckpt("cinc_rows")
     if cinc_rows is None:
@@ -375,8 +443,6 @@ def main():
     cinc_rows.sort(key=lambda r: r["name"])
     print(f"CinC pipeline done {time.time()-t_start:.0f}s", flush=True)
 
-    spec, skipped = afdb_windows_spec()
-    print(f"AFDB windows: {len(spec)} skipped records: {skipped}", flush=True)
     # group by record into shards to keep signal cache useful
     by_rec = collections.defaultdict(list)
     for it in spec:
@@ -495,36 +561,18 @@ def main():
         for lab in CLASSES}
 
     # ---------------- OOF unbiased record-level
-    feats = {r["name"]: r for r in json.load(open("data/features_v2.json"))}
-    oof = json.load(open("data/oof_scores_v2.json"))
-    oof_q = {r["name"]: r["oof"] for r in oof["quality"]}
-    oof_a = {r["name"]: r["oof"] for r in oof["afib"]}
-    oof_rows = []
-    for name, lab in labels:
-        if oof_q.get(name, 1) >= meta["quality_reject_t"] \
-                or not feats[name]["rhy"] or name not in oof_a:
-            band, score = "unreadable", None
-        else:
-            score = oof_a[name]
-            band = ("high" if score >= meta["afib_high_t"] else
-                    "borderline" if score >= meta["afib_borderline_t"]
-                    else "low")
-        oof_rows.append({"name": name, "label": lab, "band": band,
-                         "afib_score": score})
-    oof_conf = confusion(oof_rows)
-    oof_scored = [r for r in oof_rows if r["afib_score"] is not None]
-    oof_res = {
-        "band_table": band_table(oof_rows),
-        "binary_metrics": binary_metrics(oof_conf),
-        "auc_scored_afib_vs_normal_other": round(auc(
-            [r["afib_score"] for r in oof_scored if r["label"] == "A"],
-            [r["afib_score"] for r in oof_scored if r["label"] in "NO"]), 4),
-        "coverage_overall": round(len(oof_scored) / len(oof_rows), 4),
-        "calibration_scored": calibration(
-            [(r["afib_score"], 1 if r["label"] == "A" else 0)
-             for r in oof_scored]),
-    }
-
+    # OOF inputs are untracked training artifacts; in CI they are absent.
+    # Report that explicitly instead of crashing after CinC+AFDB ran.
+    if not (os.path.exists("data/features_v2.json")
+            and os.path.exists("data/oof_scores_v2.json")):
+        oof_res = {"status": "not_run",
+                   "reason": "data/features_v2.json and/or "
+                             "data/oof_scores_v2.json absent (untracked "
+                             "training artifacts, not committed); OOF "
+                             "section not reproduced in this run"}
+        print("OOF section not_run: features/oof artifacts absent", flush=True)
+    else:
+        oof_res = _oof_section(labels, meta)
     # ---------------- AFDB external
     afdb_scored = [r for r in afdb_rows if r["afib_score"] is not None]
     units_map = collections.defaultdict(list)
@@ -758,15 +806,23 @@ def write_report(R):
     A("")
     A("## 2. CinC out-of-fold (unbiased record-level, locked thresholds)")
     A("")
-    L += _band_md(oof["band_table"], CLASSES)
-    A("")
-    A(f"Coverage {oof['coverage_overall']:.1%}; AUC scored "
-      f"{oof['auc_scored_afib_vs_normal_other']}.")
-    L += _metrics_md(oof["binary_metrics"])
-    A("")
+    if oof.get("status") == "not_run":
+        A(f"NOT RUN in this run: {oof['reason']}.")
+        A("")
+    else:
+        L += _band_md(oof["band_table"], CLASSES)
+        A("")
+        A(f"Coverage {oof['coverage_overall']:.1%}; AUC scored "
+          f"{oof['auc_scored_afib_vs_normal_other']}.")
+        L += _metrics_md(oof["binary_metrics"])
+        A("")
     A("## 3. Calibration")
-    for name, cal in (("OOF (unbiased)", oof["calibration_scored"]),
-                      ("Pipeline in-sample", cinc["calibration_in_sample_scored"])):
+    _cals = [("Pipeline in-sample", cinc["calibration_in_sample_scored"])]
+    if oof.get("status") != "not_run":
+        _cals.insert(0, ("OOF (unbiased)", oof["calibration_scored"]))
+    else:
+        A("OOF calibration NOT RUN: OOF artifacts absent in this run.")
+    for name, cal in _cals:
         A(f"### {name}: n={cal['n_scored']} Brier={cal['brier']} ECE={cal['ece']}")
         A("| bin | n | mean predicted | observed AFib rate |")
         A("|---|---:|---:|---:|")

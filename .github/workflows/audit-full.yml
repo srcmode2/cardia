@@ -23,11 +23,10 @@ jobs:
           mkdir -p cardia/data
           ln -s /tmp/cinc/training2017 cardia/data/training2017
           ls cardia/data/training2017 | grep -c "\.mat$"
-      - name: Fetch MIT-BIH AFDB record from PhysioNet (official)
-        continue-on-error: true
+      - name: Fetch MIT-BIH AFDB record from PhysioNet (official, must succeed)
         run: |
           mkdir -p cardia/data/afdb
-          for ext in hea dat; do curl -fsSL "https://physionet.org/files/afdb/1.0.0/04015.$ext" -o "cardia/data/afdb/04015.$ext"; done
+          for ext in hea dat atr; do curl -fsSL --retry 3 "https://physionet.org/files/afdb/1.0.0/04015.$ext" -o "cardia/data/afdb/04015.$ext"; done
           ls -la cardia/data/afdb
       - name: Lint (pyflakes, undefined names must be zero)
         run: |
