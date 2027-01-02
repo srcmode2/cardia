@@ -6,7 +6,7 @@ workers cannot run the same job; a claim stale >15 min (crashed worker)
 returns to pending. On completion the waveform payload is cleared from
 the job row (data minimisation; the recording store keeps the trace)."""
 import hashlib, json, time, uuid
-from . import core, clinical
+from . import core, clinical, tracing
 from .protocol import normalize_lead_config
 
 def _validate_lead(lead_config):
@@ -56,7 +56,7 @@ def _ensure(c):
         payload TEXT, state TEXT, attempts INT, max_attempts INT,
         last_error TEXT, result TEXT, created REAL, updated REAL)""")
     cols = {r[1] for r in c.execute("PRAGMA table_info(jobs)")}
-    for col in ("tenant_id", "idempotency_key", "payload_hash"):
+    for col in ("tenant_id", "idempotency_key", "payload_hash", "stage"):
         if col not in cols:
             try:
                 c.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT")
@@ -103,7 +103,10 @@ def enqueue_ingest(patient_id, samples, fs=300, symptoms=None, tenant_id="defaul
     payload = {"patient_id": patient_id, "samples": samples, "fs": fs,
                "symptoms": symptoms, "lead_config": lead_config,
                "tenant_id": tenant_id,
-               "idempotency_key": key}
+               "idempotency_key": key,
+               # Trace ID of the accepting request, so the worker's audit
+               # rows link back to it (agentic gap 1).
+               "trace": tracing.current()}
     # BEGIN IMMEDIATE serialises check-then-insert: a duplicate offline
     # upload (same tenant + local_id) returns the original job instead
     # of creating a second one. Same key under another tenant is a
@@ -196,6 +199,23 @@ def _claim_next(c):
             return job
         # another worker claimed it first; try the next one
 
+def _checkpoint(c, job, tenant):
+    """Stored ingest result for a job that reached stage 'ingested' and
+    whose recording still exists for this tenant; otherwise None."""
+    if job["stage"] != "ingested":
+        return None
+    try:
+        data = json.loads(job["result"] or "null")
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or "recording_id" not in data or "band" not in data:
+        return None
+    row = c.execute("SELECT 1 FROM recordings WHERE id=? AND COALESCE(tenant_id,'default')=?",
+                    (data["recording_id"], tenant)).fetchone()
+    if not row:
+        return None
+    return {"recording_id": data["recording_id"], "band": data["band"]}
+
 def run_worker_once():
     c = core.db(); _ensure(c); c.commit()
     job = _claim_next(c)
@@ -212,16 +232,33 @@ def run_worker_once():
         p = json.loads(job["payload"] or "{}")
         if not isinstance(p, dict):
             raise core.InputError("job payload is not an object")
-        res = clinical.ingest_with_safety(p["patient_id"], p["samples"], p["fs"],
-            idempotency_key=p.get("idempotency_key") or job["id"],
-            symptoms=p.get("symptoms"),
-            tenant_id=p.get("tenant_id") or job["tenant_id"] or "default",
-            lead_config=p.get("lead_config"))
+        tenant = p.get("tenant_id") or job["tenant_id"] or "default"
+        tracing.set_trace(p.get("trace") or tracing.new_trace_id())
+        # Checkpoint (agentic gap 4). After a crash, a job whose ingest
+        # already completed resumes from the stored result instead of
+        # re-running the analysis, provided the recording still exists
+        # for this tenant. Otherwise ingest runs again; it is idempotent
+        # on (patient, key), so a repeat returns the same recording.
+        ckpt = _checkpoint(c, job, tenant)
+        resumed = ckpt is not None
+        if ckpt is None:
+            c.execute("UPDATE jobs SET stage='ingesting', updated=? WHERE id=?",
+                      (time.time(), job["id"]))
+            c.commit()
+            res = clinical.ingest_with_safety(p["patient_id"], p["samples"], p["fs"],
+                idempotency_key=p.get("idempotency_key") or job["id"],
+                symptoms=p.get("symptoms"),
+                tenant_id=tenant,
+                lead_config=p.get("lead_config"))
+            ckpt = {"recording_id": res["recording_id"], "band": res["band"]}
+            c.execute("UPDATE jobs SET stage='ingested', result=?, updated=? WHERE id=?",
+                      (json.dumps(ckpt), time.time(), job["id"]))
+            c.commit()
         base = core.sane_attempts(job["attempts"])
-        c.execute("UPDATE jobs SET state='done', attempts=?, result=?, "
+        c.execute("UPDATE jobs SET state='done', stage='done', attempts=?, result=?, "
                   "payload='{}', updated=? WHERE id=?",
                   ((base or 0) + 1,
-                   json.dumps({"recording_id": res["recording_id"], "band": res["band"]}),
+                   json.dumps({**ckpt, "resumed": resumed}),
                    time.time(), job["id"]))
         c.commit(); return {"ran": True, "job_id": job["id"], "state": "done"}
     except Exception as e:

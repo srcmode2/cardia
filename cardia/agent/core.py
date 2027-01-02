@@ -129,7 +129,8 @@ def db():
                             ("tasks", "ack_escalation_level", "INT DEFAULT 0"),
                             ("audit", "tenant_id", "TEXT DEFAULT 'default'"),
                             ("audit", "prev_hash", "TEXT"),
-                            ("audit", "entry_hash", "TEXT")]:
+                            ("audit", "entry_hash", "TEXT"),
+                            ("audit", "trace", "TEXT")]:
         if col not in cols[table]:
             try:  # concurrent fresh-DB connections race migrations
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
@@ -190,6 +191,16 @@ def _audit_clean(v, cap):
     return "".join(ch if 32 <= ord(ch) != 127 else " "
                    for ch in str(v or ""))[:cap]
 
+def audit_entry_hash(prev_hash, ts, actor, action, entity, detail, tenant_id, trace=None):
+    """Chain hash for one audit row. Rows without a trace hash exactly as
+    before (legacy and request-less rows stay verifiable); a trace is
+    appended so altering it breaks the chain. Shared by the writer, the
+    integrity verifier and the backup verifier so they cannot drift."""
+    base = f"{prev_hash}|{ts:.6f}|{actor}|{action}|{entity}|{detail}|{tenant_id or 'default'}"
+    if trace:
+        base += f"|trace={trace}"
+    return hashlib.sha256(base.encode()).hexdigest()
+
 def audit(c, actor, action, entity, detail="", tenant_id=None):
     actor = _audit_clean(actor, 64); action = _audit_clean(action, 64)
     entity = _audit_clean(entity, 128)
@@ -218,6 +229,11 @@ def audit(c, actor, action, entity, detail="", tenant_id=None):
                 break
         tenant_id = (row["tenant_id"] if row and row["tenant_id"] else "default")
     detail = _audit_clean(detail, 200)  # cap PHI leakage + log injection
+    # Trace ID (agent/tracing.py) goes in its own column, never in detail:
+    # core reads audit detail structurally (consent copies, task history),
+    # so a prefix would break those reads. It is covered by the hash.
+    from . import tracing
+    trace = tracing.current()
     ts = time.time()
     # Tamper-evident chain: each entry hashes the previous entry hash +
     # its own fields. Legacy rows (pre-chain) stay unchained and are
@@ -233,12 +249,11 @@ def audit(c, actor, action, entity, detail="", tenant_id=None):
     prev = c.execute("SELECT entry_hash FROM audit WHERE entry_hash IS NOT NULL "
                      "ORDER BY id DESC LIMIT 1").fetchone()
     prev_hash = prev["entry_hash"] if prev else "GENESIS"
-    entry_hash = hashlib.sha256(
-        f"{prev_hash}|{ts:.6f}|{actor}|{action}|{entity}|{detail}|{tenant_id}"
-        .encode()).hexdigest()
-    c.execute("INSERT INTO audit(ts,actor,action,entity,detail,tenant_id,prev_hash,entry_hash) "
-              "VALUES(?,?,?,?,?,?,?,?)",
-              (ts, actor, action, entity, detail, tenant_id, prev_hash, entry_hash))
+    entry_hash = audit_entry_hash(prev_hash, ts, actor, action, entity, detail,
+                                  tenant_id, trace)
+    c.execute("INSERT INTO audit(ts,actor,action,entity,detail,tenant_id,prev_hash,entry_hash,trace) "
+              "VALUES(?,?,?,?,?,?,?,?,?)",
+              (ts, actor, action, entity, detail, tenant_id, prev_hash, entry_hash, trace))
 
 # PHI field encryption at rest when CARDIA_PHI_KEY(S) set.
 # Rotation: CARDIA_PHI_KEYS="new,old" (comma-separated, newest first):

@@ -157,3 +157,46 @@ exit, clinician and ethics approval, and a signed pilot gate.
 - Virtualization of clinician lists. No virtualization code exists on master;
   the owner has not yet said where it lives.
 - Any market-readiness or clinical-validation claim.
+
+## 7. Status of the four gaps
+
+All four are closed in code, with tests. No clinical output, band, threshold,
+score or alert rule changed. Full agent suite: 384 passed, 1 skipped
+(370 existing plus 14 new in `agent/test_agentic_gaps.py`).
+
+1. **Trace IDs: closed.** `agent/tracing.py`. One ID per request, taken from a
+   valid X-Request-ID or generated. It is stored in the audit row's own
+   `trace` column and is covered by the hash chain
+   (`core.audit_entry_hash`). Jobs carry it from enqueue to worker.
+   Rows without a trace hash exactly as before, so existing chains still verify.
+   An earlier attempt put the trace into `detail`; that broke core's structural
+   reads of audit detail, and the tests caught it.
+2. **Guardrail layer: closed.** `agent/guardrails.py`, applied in the API
+   middleware to every route. Input: writes must be JSON (415 otherwise).
+   Output: a JSON response asserting `diagnosis_made` or `treatment_ordered`
+   true, or waiving `clinician_decision_required`, is withheld (500) and audited
+   under the trace ID. Uninspectable JSON is withheld, not passed. Cost on a
+   maximum-size waveform response (2.16 MB): about 46 ms per check.
+3. **Plan review: closed for bulk runs.** `agent/plans.py` and the `/plans`
+   routes. Dispatch and sweep require an approved plan in production
+   (X-Plan-Id, 409 otherwise). Two-person rule (the approver must differ from
+   the proposer). Plans expire after one hour and are consumed once. Dispatch
+   is bounded to the approved count; an empty approved scope sends nothing.
+   Development and test are unchanged.
+   Operational note: in production an admin must propose and a second admin must
+   approve before each bulk run. Owner sign-off on that workflow is needed.
+4. **Checkpoints: closed for ingest jobs.** `jobs.py` records a `stage`
+   (ingesting, ingested, done) and stores the ingest result as the checkpoint.
+   After a crash, a job that reached `ingested` resumes from the stored result if
+   the recording still exists for that tenant. Ingest is also idempotent on
+   (patient, key), so a repeat is safe even without the checkpoint.
+   Not covered: notification dispatch has its own stale-claim handling, and
+   sweep is stateless; neither has a step checkpoint.
+
+Remaining limits, stated plainly:
+- The plan count is a snapshot. New items after approval wait for the next plan.
+- If a plan-bound run fails after consumption, the plan stays consumed. A new
+  plan is needed. Nothing retries silently.
+- The output guardrail checks invariants the product already promises. It does
+  not judge clinical content, and it cannot catch a clinical error that does not
+  assert a diagnosis or treatment. Clinical review is still required.

@@ -47,7 +47,7 @@ _REQUIRED = {
     "tasks": {"id", "recording_id", "patient_id", "kind", "state",
               "tenant_id", "acknowledged_by"},
     "audit": {"id", "ts", "actor", "action", "entity", "detail", "tenant_id",
-              "prev_hash", "entry_hash"},
+              "prev_hash", "entry_hash", "trace"},
     "outcomes": {"recording_id", "clinician_label"},
     "outcome_history": {"recording_id", "clinician_label"},
     "waveforms": {"recording_id", "fs", "sha256", "compressed"},
@@ -110,10 +110,9 @@ def verify_restore(path):
                 ts = core.finite_number(r["ts"])
                 if ts is None:
                     chain_breaks += 1; prev_hash = r["entry_hash"]; continue
-                expect = hashlib.sha256(
-                    f"{r['prev_hash']}|{ts:.6f}|{r['actor']}|{r['action']}|"
-                    f"{r['entity']}|{r['detail']}|"
-                    f"{r['tenant_id'] or 'default'}".encode()).hexdigest()
+                expect = core.audit_entry_hash(r["prev_hash"], ts, r["actor"], r["action"],
+                                               r["entity"], r["detail"], r["tenant_id"],
+                                               r["trace"] if "trace" in r.keys() else None)
                 if r["prev_hash"] != prev_hash or expect != r["entry_hash"]:
                     chain_breaks += 1
                 prev_hash = r["entry_hash"]
