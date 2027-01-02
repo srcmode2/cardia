@@ -8,7 +8,6 @@ The legacy code writes the first DB in a subprocess; the current code verifies i
 and then extends it. Writes reports/legacy-chain-check.{json,md}.
 """
 import json, os, subprocess, sys, tempfile
-from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)

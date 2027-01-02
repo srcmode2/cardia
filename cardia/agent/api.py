@@ -5,7 +5,7 @@ Auth: CARDIA_API_KEYS="key:role:actor,key2:role:actor" roles:
 Production fails closed without keys (each >=32 chars). Rate limit
 240 req/min/key, failed-auth throttle 30/min/source, body cap 20MB.
 Errors: 401 auth, 403 role, 404 unknown, 413 too large, 422 invalid, 429 rate."""
-import hmac, os, time, uuid
+import hmac, os, time
 from collections import defaultdict, deque
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError

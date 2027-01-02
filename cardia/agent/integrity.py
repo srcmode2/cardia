@@ -1,7 +1,6 @@
 """Clinical integrity verifier: checks the record can prove what happened.
 Read-only. Reports gaps honestly; never repairs silently."""
 import hashlib, json, time, zlib
-import numpy as np
 from . import core
 
 def verify(tenant_id="default", now=None):

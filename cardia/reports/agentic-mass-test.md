@@ -4,7 +4,7 @@ Records on disk: 8528. HTTP requests made: 26397.
 
 ```json
 {
-  "run": "06d3ad",
+  "run": "06b723",
   "data": "CinC 2017 public records (data/training2017), all .mat files",
   "records_on_disk": 8528,
   "ingested_direct": 8028,
@@ -55,15 +55,8 @@ Records on disk: 8528. HTTP requests made: 26397.
     "late_notification_attempts": 0,
     "note": "no SMS/WhatsApp provider is configured in this environment, so the bound run reports queued_no_provider; nothing was sent"
   },
-  "fault_injection": {
-    "label": "LABELLED FAULT INJECTION: job rows rewound to the post-ingest checkpoint, as a crash would leave them",
-    "jobs_rewound": 100,
-    "re_run_done": 100,
-    "resumed_true": 100,
-    "new_recordings_created": 0
-  },
   "audit": {
-    "chained": 50342,
+    "chained": 50363,
     "chain_breaks": 0,
     "distinct_request_traces": 18066,
     "guardrail_withheld_responses": 0,
@@ -73,6 +66,11 @@ Records on disk: 8528. HTTP requests made: 26397.
   },
   "http_requests": 26397,
   "rate_limited_retries": 0,
+  "output_guardrail_on_real_responses": {
+    "json_200_responses_checked": 10036,
+    "violations": 0,
+    "uninspectable": {}
+  },
   "http_status_counts": {
     "GET recordings 200": 10035,
     "GET recordings 404": 300,
@@ -84,8 +82,8 @@ Records on disk: 8528. HTTP requests made: 26397.
     "POST recordings 201": 8028
   },
   "timing_seconds": {
-    "ingest": 218.2,
-    "total": 306.0
+    "ingest": 226.9,
+    "total": 321.7
   }
 }
 ```

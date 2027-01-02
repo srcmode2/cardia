@@ -177,6 +177,11 @@ score or alert rule changed. Full agent suite: 388 passed, 1 skipped
    true, or waiving `clinician_decision_required`, is withheld (500) and audited
    under the trace ID. Uninspectable JSON is withheld, not passed. Cost on a
    maximum-size waveform response (2.16 MB): about 46 ms per check.
+   Evidence: the invariant check ran on 10,036 real JSON 200 responses from the
+   mass test, with zero violations and zero uninspectable bodies.
+   Not exercised by real data: the WITHHOLD branch. The product never produces a
+   response that asserts a diagnosis or treatment, and I will not construct one,
+   so that branch has no real-data test. It is covered only by code review.
 3. **Plan review: closed for patient-facing dispatch.** `agent/plans.py` and the
    `/plans` routes. In production, notification dispatch needs an approved plan
    (X-Plan-Id, 409 otherwise). The plan snapshots the exact notification IDs that
@@ -200,6 +205,14 @@ score or alert rule changed. Full agent suite: 388 passed, 1 skipped
    (patient, key), so a repeat is safe even without the checkpoint.
    Not covered: notification dispatch has its own stale-claim handling, and
    sweep is stateless; neither has a step checkpoint.
+   Evidence: `validation/real_crash_recovery.py` runs 300 real SIGKILLs against
+   a worker processing real CinC recordings, then recovers after the real
+   900 s stale-claim window. 273 jobs were interrupted; 4 were killed after the
+   ingest checkpoint and all 4 resumed from it without re-ingesting. All 400 jobs
+   finished, with exactly one recording per patient. Report:
+   `reports/real-crash-recovery.{json,md}`.
+   The checkpoint window is well under a millisecond, so only 4 of 300 kills
+   landed in it. That is why a large campaign was needed.
 
 Remaining limits, stated plainly:
 - The plan count is a snapshot. New items after approval wait for the next plan.

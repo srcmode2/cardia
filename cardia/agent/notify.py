@@ -6,7 +6,7 @@ on failure. Production wires a real SMS/WhatsApp provider via
 register_provider(); until then dispatch is an honest no-op reporting
 queued_no_provider. Delivery success never closes clinical tasks.
 """
-import os, time
+import time
 from . import core
 
 _PROVIDERS = {}
