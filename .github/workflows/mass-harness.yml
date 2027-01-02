@@ -1,0 +1,64 @@
+name: Mass harness (CinC + AFDB)
+# Full harness: all 8,528 CinC 2017 records + all usable MIT-BIH AFDB
+# records through the product pipeline (cardia/validation/mass_real_data_test.py).
+# AFDB comes from PhysioNet (official, checksum-verified, ODC-By 1.0;
+# cite Moody & Mark 1983 and doi:10.13026/C2MW2D). Data is cached in
+# Actions cache only, never committed. A failed/incomplete AFDB fetch
+# fails this workflow: the AFDB section is never silently skipped.
+on:
+  workflow_dispatch:
+  push:
+    branches: [unblock-afdb-code-2027-01-02]
+    paths:
+      - ".github/workflows/mass-harness.yml"
+      - "cardia/validation/mass_real_data_test.py"
+      - "cardia/validation/fetch_physionet.py"
+permissions:
+  contents: write
+jobs:
+  mass-harness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned requirements
+        run: pip install -r cardia/requirements.txt requests
+      - name: Cache AFDB (PhysioNet, ODC-By 1.0, not committed)
+        uses: actions/cache@v4
+        with:
+          path: cardia/data/afdb
+          key: physionet-afdb-1.0.0-v1
+      - name: Fetch AFDB from PhysioNet (checksum-verified, must succeed)
+        working-directory: cardia
+        run: |
+          set -euo pipefail
+          python validation/fetch_physionet.py afdb data/afdb
+          test -s data/afdb/RECORDS
+          echo "AFDB records listed: $(wc -l < data/afdb/RECORDS)"
+          ls data/afdb | wc -l
+      - name: Fetch CinC 2017 recordings (public mirror, git-excluded)
+        run: |
+          git clone --depth 1 https://github.com/ishaan1539/AtrialFibrilation_ECG_Classification /tmp/cinc
+          mkdir -p cardia/data
+          ln -s /tmp/cinc/training2017 cardia/data/training2017
+          ls cardia/data/training2017 | grep -c "\.mat$"
+      - name: Run full mass harness (CinC + AFDB, AFDB required)
+        working-directory: cardia
+        env:
+          CARDIA_MASS_REQUIRE_AFDB: "1"
+        run: |
+          set -o pipefail
+          python -m validation.mass_real_data_test 2>&1 | tee reports/mass-harness-ci.log
+      - name: Publish results to a per-run branch
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -b "results/mass-harness-${GITHUB_RUN_ID}"
+          git add -f cardia/reports/mass-harness-ci.log cardia/reports/mass-real-data-results.json cardia/reports/mass-real-data-test-2026-12-31.md || true
+          if git diff --cached --quiet; then echo "nothing new to publish"; exit 0; fi
+          git commit -m "Mass harness results (run ${GITHUB_RUN_ID}) [skip ci]"
+          git push -u origin "results/mass-harness-${GITHUB_RUN_ID}"
