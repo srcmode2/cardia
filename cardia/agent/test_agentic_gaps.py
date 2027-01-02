@@ -190,3 +190,32 @@ def test_dispatch_rejects_malformed_only_ids():
         notify.dispatch_outbox("default", only_ids="not-a-list")
 
 
+
+
+def test_coverage_counts_unreadable_as_not_screened_on_real_records(monkeypatch):
+    """Real data only: a real AF recording (readable) and the first real CinC
+    recording the quality gate rejects (found by ingesting real records)."""
+    import os
+    from . import clinical, coverage as cov
+    from scipy.io import loadmat
+    monkeypatch.setenv("CARDIA_DB", os.environ["CARDIA_DB"])
+    afib = list(np.loadtxt("data/ecg_afib_real.csv", delimiter=",", skiprows=1))
+    pa = core.add_patient("cov-afib", 70, "F", consent_status="granted", consent_version="v1")
+    ra = clinical.ingest_with_safety(pa, afib, 300)
+    assert ra["band"] in ("low", "borderline", "high")
+    data = "data/training2017"
+    pb = None
+    for nm in sorted(f[:-4] for f in os.listdir(data) if f.endswith(".mat"))[:200]:
+        sig = loadmat(os.path.join(data, nm + ".mat"))["val"][0].astype(float).tolist()
+        cand = core.add_patient(f"cov-{nm}", 70, "F", consent_status="granted", consent_version="v1")
+        r = clinical.ingest_with_safety(cand, sig, 300)
+        if r["band"] == "unreadable":
+            pb = cand
+            break
+    assert pb is not None, "no unreadable real record in the first 200 CinC records"
+    out = cov.coverage("default")
+    assert out["patients_total"] >= 2
+    assert out["patients_never_successfully_screened"] >= 1
+    assert out["patients_with_readable_screening"] >= 1
+    assert out["open_rerecord_tasks"] >= 1
+    assert out["readable_share"] is not None and 0 < out["readable_share"] < 1

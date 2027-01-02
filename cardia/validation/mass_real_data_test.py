@@ -56,9 +56,26 @@ def _setup(db_path, pooled=True):
             pass
     from agent import core, clinical
     if pooled:
-        conn = core.db()
+        conn = _NoCloseConn(core.db())
         core.db = lambda: conn
     return core, clinical
+
+
+class _NoCloseConn:
+    """Shared connection for pooled mode. Current core closes the handle
+    it gets from db() when a call finishes; on a shared handle that left the
+    next call on a closed connection ('Cannot operate on a closed database',
+    found by running the pooled scenario). Closing is ignored here; the one
+    real connection is closed by the worker when it exits. SQL is unchanged."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    def close(self):
+        pass
 
 
 def _ingest_one(core, clinical, patient_id, x, fs, source):
