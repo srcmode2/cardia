@@ -1,0 +1,38 @@
+{
+ "data": "CinC 2017 public recordings (all .mat in data/training2017)",
+ "records_listed": 8528,
+ "ingested": 8528,
+ "ingest_errors": {},
+ "case_views_built": 8528,
+ "bands": {
+  "low": 5828,
+  "unreadable": 1310,
+  "high": 956,
+  "borderline": 434
+ },
+ "heart_rate_check": {
+  "match": 7218,
+  "mismatch": 0,
+  "not_performed": 1310
+ },
+ "mismatch_examples": [],
+ "hr_abs_difference_bpm": {
+  "max": 0.0,
+  "p99": 0.0,
+  "median": 0.0,
+  "n": 7218
+ },
+ "withheld": 0,
+ "withheld_reasons": {},
+ "reasoning_exceptions": 0,
+ "seconds": {
+  "ingest": 138.5,
+  "case_views": 28.0
+ },
+ "hardware": {
+  "platform": "Linux-6.18.44-fc-v5796-aarch64-with-glibc2.39",
+  "cpus": 2,
+  "python": "3.13.18"
+ },
+ "note": "Ingest uses the product's own pipeline, so results describe the shipped code on public data. CinC records were used to train the shipped model, so band counts are not accuracy results."
+}
