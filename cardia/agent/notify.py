@@ -45,17 +45,25 @@ def _ensure(c):
             except Exception as e:
                 if "duplicate column" not in str(e): raise
 
-def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
+PENDING_STATES = ("queued_no_provider", "failed_retry_pending")
+
+def dispatch_outbox(tenant_id="default", limit=50, actor="agent", only_ids=None):
     """Send queued notifications through registered providers only.
     Destination is the patient's decrypted phone, passed to the provider
     and never written to audit/logs. Failures retry-bounded via
-    clinical.notification_failed semantics (3 attempts, then escalated)."""
+    clinical.notification_failed semantics (3 attempts, then escalated).
+    only_ids, when given, restricts the batch to those notification IDs
+    (used by plan-bound runs, so exactly the reviewed items are eligible)."""
     from .clinical import notification_failed
     tenant_id = core.validate_tenant_id(tenant_id)
     actor = core.require_actor(actor)
     if isinstance(limit, bool) or not isinstance(limit, int):
         raise core.InputError("limit must be an integer")
     limit = max(1, min(limit, 500))
+    if only_ids is not None:
+        if (not isinstance(only_ids, list) or not only_ids or len(only_ids) > 500
+                or any(not isinstance(i, str) or not i or len(i) > 64 for i in only_ids)):
+            raise core.InputError("only_ids must be a non-empty list of up to 500 ids")
     c = core.db(); _ensure(c)
     # Recover stale claims (dispatcher died mid-send) after 10 min.
     # The crashed send may already have been accepted by the provider,
@@ -118,17 +126,22 @@ def dispatch_outbox(tenant_id="default", limit=50, actor="agent"):
         id TEXT PRIMARY KEY, tenant_id TEXT, name TEXT, role TEXT,
         channel TEXT, phone TEXT, escalation_order INT,
         active INT DEFAULT 1, created REAL, created_by TEXT)""")
+    state_ph = ",".join("?" * len(PENDING_STATES))
+    id_clause, id_args = "", []
+    if only_ids is not None:
+        id_clause = " AND n.id IN (" + ",".join("?" * len(only_ids)) + ")"
+        id_args = list(only_ids)
     rows = c.execute(
-        """SELECT n.*, p.phone, p.tenant_id patient_tenant,
+        f"""SELECT n.*, p.phone, p.tenant_id patient_tenant,
                   r.phone roster_phone, r.active roster_active,
                   r.tenant_id roster_tenant, r.name roster_name
            FROM notifications n
            LEFT JOIN patients p ON p.id=n.patient_id
            LEFT JOIN clinician_roster r
              ON r.id=n.recipient_clinician_id
-           WHERE n.tenant_id=? AND n.state IN
-             ('queued_no_provider','failed_retry_pending')
-           ORDER BY n.created LIMIT ?""", (tenant_id, limit)).fetchall()
+           WHERE n.tenant_id=? AND n.state IN ({state_ph}){id_clause}
+           ORDER BY n.created LIMIT ?""",
+        (tenant_id, *PENDING_STATES, *id_args, limit)).fetchall()
     # Pilot gate chained to dispatch (round 4, verified live):
     # gate expiry/NO-GO blocked ingest but queued PATIENT outreach
     # still dispatched -- operating the pilot without GO.

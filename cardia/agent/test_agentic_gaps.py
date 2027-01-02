@@ -149,25 +149,34 @@ def test_plan_needs_a_different_approver_and_is_consumed_once(monkeypatch):
 
 
 def test_plan_expires_and_refuses_the_wrong_kind_or_tenant():
-    p = plans.propose("sweep", "default", "root", now=1000.0)
+    p = plans.propose("dispatch", "default", "root", now=1000.0)
     with pytest.raises(core.InputError, match="expired"):
         plans.approve(p["plan_id"], "default", "second", now=1000.0 + plans.PLAN_WINDOW_S + 1)
-    q = plans.propose("sweep", "default", "root", now=2000.0)
+    q = plans.propose("dispatch", "default", "root", now=2000.0)
     plans.approve(q["plan_id"], "default", "second", now=2001.0)
-    with pytest.raises(core.InputError, match="not sweep|dispatch"):
-        plans.consume(q["plan_id"], "dispatch", "default", "root", now=2002.0)
+    with pytest.raises(core.InputError, match="plan is for dispatch"):
+        plans.consume(q["plan_id"], "sweep", "default", "root", now=2002.0)
     with pytest.raises(ValueError):
-        plans.consume(q["plan_id"], "sweep", "other", "root", now=2002.0)
+        plans.consume(q["plan_id"], "dispatch", "other", "root", now=2002.0)
+    with pytest.raises(core.InputError, match="plan kind"):
+        plans.propose("sweep", "default", "root", now=2003.0)
 
 
-def test_production_bulk_run_refuses_without_an_approved_plan(monkeypatch):
+def test_production_sweep_stays_unattended_and_dispatch_needs_a_plan(monkeypatch):
     _, cl = _client(monkeypatch, env="production")
-    assert cl.post("/sweep", headers={"X-API-Key": "ak"}).status_code == 409
-    pid = cl.post("/plans", json={"kind": "sweep"}, headers={"X-API-Key": "ak"}).json()["plan_id"]
+    # the cron sweep is not plan-gated (runbook: unattended escalation)
+    assert cl.post("/sweep", headers={"X-API-Key": "ak"}).status_code == 200
+    # patient-facing dispatch is gated
+    assert cl.post("/programme/notifications/dispatch", headers={"X-API-Key": "ak"}).status_code == 409
+
+
+def test_production_dispatch_plan_is_consumed_once(monkeypatch):
+    _, cl = _client(monkeypatch, env="production")
+    pid = cl.post("/plans", json={"kind": "dispatch"}, headers={"X-API-Key": "ak"}).json()["plan_id"]
     cl.post(f"/plans/{pid}/approve", headers={"X-API-Key": "ak2"})
-    assert cl.post("/sweep", headers={"X-API-Key": "ak", "X-Plan-Id": pid}).status_code == 200
-    again = cl.post("/sweep", headers={"X-API-Key": "ak", "X-Plan-Id": pid})
-    assert again.status_code == 409  # consumed once
+    url = "/programme/notifications/dispatch"
+    assert cl.post(url, headers={"X-API-Key": "ak", "X-Plan-Id": pid}).status_code == 200
+    assert cl.post(url, headers={"X-API-Key": "ak", "X-Plan-Id": pid}).status_code == 409
 
 
 def test_dispatch_with_empty_approved_scope_sends_nothing(monkeypatch):
@@ -200,3 +209,60 @@ def test_crashed_job_resumes_from_its_checkpoint_without_reingesting(monkeypatch
     res = json.loads(c.execute("SELECT result FROM jobs WHERE id=?", (jid,)).fetchone()["result"])
     assert res["resumed"] is True
     assert json.loads(first)["recording_id"] == res["recording_id"]
+
+
+def test_dispatch_plan_binds_to_the_reviewed_notifications(monkeypatch):
+    """Real outbox: notifications queued through clinical.queue_notification.
+    A notification queued AFTER the plan snapshot must not be dispatched."""
+    from . import clinical, notify
+    api, cl = _client(monkeypatch)
+    pids = []
+    for i in range(3):
+        pid = _patient(cl)
+        pids.append(pid)
+        clinical.queue_notification(pid, "result_ready", clinic="Clinic", ref=f"R{i}")
+    plan = plans.propose("dispatch", "default", "root")
+    assert plan["scope_count"] == 3 and plan["pending_total"] == 3
+    late_pid = _patient(cl)
+    clinical.queue_notification(late_pid, "result_ready", clinic="Clinic", ref="LATE")
+    plans.approve(plan["plan_id"], "default", "second")
+    ids = plans.consume(plan["plan_id"], "dispatch", "default", "root")
+    assert len(ids) == 3
+    c = core.db()
+    late_id = c.execute("SELECT id FROM notifications WHERE patient_id=? ", (late_pid,)).fetchone()["id"]
+    assert late_id not in ids
+    out = notify.dispatch_outbox("default", actor="root", only_ids=ids)
+    # the late notification was not touched by the plan-bound run
+    late_state = c.execute("SELECT state, attempts FROM notifications WHERE id=?", (late_id,)).fetchone()
+    assert late_state["state"] in notify.PENDING_STATES
+    assert (late_state["attempts"] or 0) == 0
+    processed = [x.get("notification_id", x) if isinstance(x, dict) else x
+                 for x in out["skipped_no_provider"]]
+    assert len(processed) == 3, out
+    assert late_id not in processed
+
+
+def test_dispatch_rejects_malformed_only_ids():
+    from . import notify
+    with pytest.raises(core.InputError):
+        notify.dispatch_outbox("default", only_ids=[])
+    with pytest.raises(core.InputError):
+        notify.dispatch_outbox("default", only_ids=["x" * 65])
+    with pytest.raises(core.InputError):
+        notify.dispatch_outbox("default", only_ids="not-a-list")
+
+
+def test_database_missing_trace_column_is_migrated_on_first_write(monkeypatch, tmp_path):
+    """Regression: the db() fast path used to skip migrations when only
+    entry_hash was present, so a pre-trace database failed every audit write
+    with 'no such column: trace'. Reproduced on real legacy data by
+    validation/legacy_chain_check.py."""
+    monkeypatch.setenv("CARDIA_DB", str(tmp_path / "old.db"))
+    c = core.db()
+    c.execute("ALTER TABLE audit DROP COLUMN trace")  # an older database shape
+    c.commit()
+    c = core.db()  # must re-run the migration, not take the fast path
+    core.audit(c, "root", "regression_probe", "x", "detail")
+    c.commit()
+    cols = {r[1] for r in c.execute("PRAGMA table_info(audit)")}
+    assert "trace" in cols

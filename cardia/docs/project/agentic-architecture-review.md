@@ -161,8 +161,8 @@ exit, clinician and ethics approval, and a signed pilot gate.
 ## 7. Status of the four gaps
 
 All four are closed in code, with tests. No clinical output, band, threshold,
-score or alert rule changed. Full agent suite: 384 passed, 1 skipped
-(370 existing plus 14 new in `agent/test_agentic_gaps.py`).
+score or alert rule changed. Full agent suite: 388 passed, 1 skipped
+(370 existing plus 18 new in `agent/test_agentic_gaps.py`).
 
 1. **Trace IDs: closed.** `agent/tracing.py`. One ID per request, taken from a
    valid X-Request-ID or generated. It is stored in the audit row's own
@@ -177,14 +177,22 @@ score or alert rule changed. Full agent suite: 384 passed, 1 skipped
    true, or waiving `clinician_decision_required`, is withheld (500) and audited
    under the trace ID. Uninspectable JSON is withheld, not passed. Cost on a
    maximum-size waveform response (2.16 MB): about 46 ms per check.
-3. **Plan review: closed for bulk runs.** `agent/plans.py` and the `/plans`
-   routes. Dispatch and sweep require an approved plan in production
-   (X-Plan-Id, 409 otherwise). Two-person rule (the approver must differ from
-   the proposer). Plans expire after one hour and are consumed once. Dispatch
-   is bounded to the approved count; an empty approved scope sends nothing.
-   Development and test are unchanged.
-   Operational note: in production an admin must propose and a second admin must
-   approve before each bulk run. Owner sign-off on that workflow is needed.
+3. **Plan review: closed for patient-facing dispatch.** `agent/plans.py` and the
+   `/plans` routes. In production, notification dispatch needs an approved plan
+   (X-Plan-Id, 409 otherwise). The plan snapshots the exact notification IDs that
+   are pending (up to 500, oldest first) and the total pending count. The run is
+   bound to those IDs (`dispatch_outbox(only_ids=...)`), so anything queued after
+   the snapshot is not touched. Two-person rule, one-hour window, consumed once.
+   Pending states are one shared list (`notify.PENDING_STATES`).
+   Correction to the earlier version of this section: the overdue sweep is NOT
+   plan-gated. The runbook runs it unattended on a cron schedule; it only escalates
+   and audits, and it changes no band, result or message. Gating it would have
+   broken the schedule.
+   Earlier versions of this change also had two defects, both found in this pass:
+   the plan counted only one of the two pending states, and it bound the run to a
+   count rather than to the reviewed items.
+   Operational note: in production, dispatch needs a propose by one admin and an
+   approval by a second admin. Owner sign-off on that workflow is still needed.
 4. **Checkpoints: closed for ingest jobs.** `jobs.py` records a `stage`
    (ingesting, ingested, done) and stores the ingest result as the checkpoint.
    After a crash, a job that reached `ingested` resumes from the stored result if

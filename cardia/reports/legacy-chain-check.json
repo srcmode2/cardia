@@ -1,0 +1,29 @@
+{
+  "db": "/tmp/legacy-chain-6kof56di/chain.db",
+  "legacy_written": 300,
+  "legacy_verify": {
+    "tenant": "default",
+    "recordings": 300,
+    "audit_chained": 1274,
+    "audit_chain_breaks": 0,
+    "audit_scope": "global chain (all tenants); counts are chain-wide",
+    "provenance_coverage": 1.0,
+    "undecided_high_band": 33,
+    "issues": [],
+    "verdict": "clean"
+  },
+  "current_extended": 300,
+  "mixed_verify": {
+    "tenant": "default",
+    "recordings": 600,
+    "audit_chained": 2538,
+    "audit_chain_breaks": 0,
+    "audit_scope": "global chain (all tenants); counts are chain-wide",
+    "provenance_coverage": 1.0,
+    "undecided_high_band": 60,
+    "issues": [],
+    "verdict": "clean"
+  },
+  "traced_rows": 1264,
+  "ok": true
+}
