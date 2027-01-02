@@ -1,6 +1,6 @@
 # Cardia mass real-data test — 2026-12-31
 
-Model `cardia-v2-onnx-3583d4962b34`, locked thresholds quality-reject >= 0.05, borderline >= 0.05, high >= 0.15 (unchanged). Screening only, clinician-supervised; no autonomous diagnosis or treatment. Runtime 8.9s, 4 parallel shards. Raw aggregates + per-record CinC rows: `reports/mass-real-data-results.json`. Reproduce: `.venv/bin/python -m validation.mass_real_data_test`.
+Model `cardia-v2-onnx-3583d4962b34`, locked thresholds quality-reject >= 0.05, borderline >= 0.05, high >= 0.15 (unchanged). Screening only, clinician-supervised; no autonomous diagnosis or treatment. Runtime 141.9s, 4 parallel shards. Raw aggregates + per-record CinC rows: `reports/mass-real-data-results.json`. Reproduce: `.venv/bin/python -m validation.mass_real_data_test`.
 
 ## Honesty frame
 - Shipped ONNX was trained on ALL CinC2017: CinC pipeline numbers are **in-sample (optimistic)**. The OOF section is the unbiased record-level read. AFDB is external, never trained on.
@@ -23,7 +23,7 @@ Overall coverage 84.6%, rejection 15.4%. AUC scored AFib vs Normal+Other 0.993 (
 - ppv_high_dataset_prevalence: 632/956 = 0.661 (Wilson 95% CI [0.6305, 0.6904])
 - npv_not_high_readable: 6242/6262 = 0.997 (Wilson 95% CI [0.9951, 0.9979])
 - afib_high_frac_of_all_afib_incl_unreadable: 632/738 = 0.856 (Wilson 95% CI [0.8292, 0.8798])
-- safety-flagged recordings: 8528; urgent HR (>130/<40) escalations: 133; low-band audit sampled: 292
+- safety-flagged recordings: 8528; urgent HR (>130/<40) escalations: 133; low-band audit sampled: 297
 - final states: {'awaiting_clinician': 8528}
 
 Score quantiles by class (scored only):
@@ -32,12 +32,12 @@ Score quantiles by class (scored only):
 - Other rhythm: n=2156 p5=0.0001 p25=0.0014 median=0.0095 p75=0.0512 p95=0.3368
 
 ### Queue task multiplicity (full CinC, distinct unknown-risk shells)
-- 22697 tasks from 8528 recordings (2.661 per recording); 0 recordings generated zero tasks, 7644 generated multiple.
-- by kind: {'repeat_recording': 12434, 'clinician_confirm': 8528, 'rerecord': 1310, 'low_band_audit': 292, 'urgent_symptom_review': 133}
-- per-recording distribution: {'1': 884, '2': 1424, '3': 5915, '4': 305}
+- 22702 tasks from 8528 recordings (2.662 per recording); 0 recordings generated zero tasks, 7644 generated multiple.
+- by kind: {'repeat_recording': 12434, 'clinician_confirm': 8528, 'rerecord': 1310, 'low_band_audit': 297, 'urgent_symptom_review': 133}
+- per-recording distribution: {'1': 884, '2': 1426, '3': 5906, '4': 312}
 - borderline: 1318 tasks / 434 recordings {'repeat_recording': 868, 'clinician_confirm': 434, 'urgent_symptom_review': 16}
 - high: 1028 tasks / 956 recordings {'clinician_confirm': 956, 'urgent_symptom_review': 72}
-- low: 17731 tasks / 5828 recordings {'repeat_recording': 11566, 'clinician_confirm': 5828, 'low_band_audit': 292, 'urgent_symptom_review': 45}
+- low: 17736 tasks / 5828 recordings {'repeat_recording': 11566, 'clinician_confirm': 5828, 'low_band_audit': 297, 'urgent_symptom_review': 45}
 - unreadable: 2620 tasks / 1310 recordings {'clinician_confirm': 1310, 'rerecord': 1310}
 - UPDATE 2027-01-02 (repeat protocol): the float-boundary finding in the 2026-12-31 committed report is resolved. Sequential 0.2 additions gave 1.9999999999999998 < 2.0, so unknown-risk low-band repeat tasks never fired (low repeat_recording = 0 then; all 870 repeats were borderline protocol). `core.risk_weight` now rounds (`round(w, 10)`), restoring exactly 2.0 for the age-60 shell with 5 unknown factors, and the intended low-band repeat +2/+4 protocol fires: low repeat_recording = 11566 in this run. Unknown-risk shells therefore now generate materially more tasks than known-no-risk shells (section 6); no threshold was changed.
 
@@ -56,35 +56,10 @@ Median duration by class (s): {'N': 30.0, 'A': 30.0, 'O': 30.0, '~': 30.0}
 
 ## 2. CinC out-of-fold (unbiased record-level, locked thresholds)
 
-| class | n | unreadable | low | borderline | high | held | coverage |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Normal (N) | 5050 | 653 (12.9%) | 4191 (83.0%) | 142 (2.8%) | 64 (1.3%) | 0 | 87.1% |
-| AFib (A) | 738 | 87 (11.8%) | 51 (6.9%) | 40 (5.4%) | 560 (75.9%) | 0 | 88.2% |
-| Other rhythm (O) | 2456 | 311 (12.7%) | 1593 (64.9%) | 252 (10.3%) | 300 (12.2%) | 0 | 87.3% |
-| Noisy (~) | 284 | 284 (100.0%) | 0 (0.0%) | 0 (0.0%) | 0 (0.0%) | 0 | 0.0% |
-
-Coverage 84.4%; AUC scored 0.9671.
-- sensitivity_high_readable_afib: 560/651 = 0.860 (Wilson 95% CI [0.8315, 0.8847])
-- specificity_not_high_readable_non_afib: 6178/6542 = 0.944 (Wilson 95% CI [0.9385, 0.9497])
-- ppv_high_dataset_prevalence: 560/924 = 0.606 (Wilson 95% CI [0.5742, 0.6371])
-- npv_not_high_readable: 6178/6269 = 0.986 (Wilson 95% CI [0.9822, 0.9882])
-- afib_high_frac_of_all_afib_incl_unreadable: 560/738 = 0.759 (Wilson 95% CI [0.7267, 0.7883])
+NOT RUN in this run: data/features_v2.json and/or data/oof_scores_v2.json absent (untracked training artifacts, not committed); OOF section not reproduced in this run.
 
 ## 3. Calibration
-### OOF (unbiased): n=7193 Brier=0.03416 ECE=0.00675
-| bin | n | mean predicted | observed AFib rate |
-|---|---:|---:|---:|
-| 0.0-0.1 | 6128 | 0.0083 | 0.0121 |
-| 0.1-0.2 | 222 | 0.1423 | 0.1532 |
-| 0.2-0.3 | 113 | 0.2468 | 0.2478 |
-| 0.3-0.4 | 96 | 0.3484 | 0.4583 |
-| 0.4-0.5 | 85 | 0.4517 | 0.4706 |
-| 0.5-0.6 | 62 | 0.552 | 0.4516 |
-| 0.6-0.7 | 80 | 0.6551 | 0.6625 |
-| 0.7-0.8 | 102 | 0.7508 | 0.7353 |
-| 0.8-0.9 | 159 | 0.8568 | 0.8553 |
-| 0.9-1.0 | 146 | 0.9363 | 0.9521 |
-
+OOF calibration NOT RUN: OOF artifacts absent in this run.
 ### Pipeline in-sample: n=7218 Brier=0.0197 ECE=0.017
 | bin | n | mean predicted | observed AFib rate |
 |---|---:|---:|---:|
@@ -112,7 +87,7 @@ Note: calibration is at CinC dataset prevalence (~9.7% AFib among scored N/A/O);
 Coverage 95.1%; window AUC scored 0.9794; record x rhythm units 44, unit AUC (median score) 1.0, unit sensitivity 100.0%, unit specificity 95.2%.
 - worst normal units (highest median): [('04015', 0.2774), ('06995', 0.1172), ('08219', 0.0736), ('05121', 0.0077), ('04126', 0.0073)]
 - worst AFIB units (lowest median): [('06453', 0.4629), ('07859', 0.5065), ('08215', 0.5429), ('08378', 0.699), ('04936', 0.7128)]
-- tasks: 3804 from 1861 windows {'clinician_confirm': 1861, 'repeat_recording': 1774, 'rerecord': 92, 'low_band_audit': 42, 'urgent_symptom_review': 35}; zero-task windows 0, multiple-task 1014
+- tasks: 3808 from 1861 windows {'clinician_confirm': 1861, 'repeat_recording': 1774, 'rerecord': 92, 'low_band_audit': 46, 'urgent_symptom_review': 35}; zero-task windows 0, multiple-task 1014
 - Limit: pure-rhythm windows only; same patient can contribute AFIB and N units; ambulatory 250 Hz Holter lead, not clinic single-lead device. Unit AUC on 44 units must not be read as certainty.
 
 ## 5. Robustness (stratified 200/class N/A/O, >=30s records, in-sample)
@@ -135,10 +110,10 @@ Paired flips vs native (AFib high->low/unreadable / non-AFib ->high):
 
 ## 6. Task multiplicity scenarios (same 160 records, first 40/class)
 
-- single_patient_unknown: 349 tasks, by kind {'clinician_confirm': 217, 'repeat_recording': 128, 'low_band_audit': 2, 'rerecord': 1, 'urgent_symptom_review': 1}, zero-task 0, multiple-task 123, per-recording {'1': 37, '2': 59, '3': 62, '4': 2}
-- distinct_known_no_risk: 231 tasks, by kind {'clinician_confirm': 160, 'rerecord': 58, 'repeat_recording': 10, 'low_band_audit': 2, 'urgent_symptom_review': 1}, zero-task 0, multiple-task 66, per-recording {'1': 94, '2': 61, '3': 5}
-- stock_distinct_unknown: 348 tasks, by kind {'clinician_confirm': 160, 'repeat_recording': 128, 'rerecord': 58, 'low_band_audit': 1, 'urgent_symptom_review': 1}, zero-task 0, multiple-task 123, per-recording {'1': 37, '2': 59, '3': 63, '4': 1}
-- pooled_distinct_unknown: 352 tasks, by kind {'clinician_confirm': 160, 'repeat_recording': 128, 'rerecord': 58, 'low_band_audit': 5, 'urgent_symptom_review': 1}, zero-task 0, multiple-task 123, per-recording {'1': 37, '2': 59, '3': 59, '4': 5}
+- single_patient_unknown: 348 tasks, by kind {'clinician_confirm': 217, 'repeat_recording': 128, 'rerecord': 1, 'urgent_symptom_review': 1, 'low_band_audit': 1}, zero-task 0, multiple-task 123, per-recording {'1': 37, '2': 59, '3': 63, '4': 1}
+- distinct_known_no_risk: 232 tasks, by kind {'clinician_confirm': 160, 'rerecord': 58, 'repeat_recording': 10, 'low_band_audit': 3, 'urgent_symptom_review': 1}, zero-task 0, multiple-task 67, per-recording {'1': 93, '2': 62, '3': 5}
+- stock_distinct_unknown: 349 tasks, by kind {'clinician_confirm': 160, 'repeat_recording': 128, 'rerecord': 58, 'low_band_audit': 2, 'urgent_symptom_review': 1}, zero-task 0, multiple-task 123, per-recording {'1': 37, '2': 59, '3': 62, '4': 2}
+- pooled_distinct_unknown: 350 tasks, by kind {'clinician_confirm': 160, 'repeat_recording': 128, 'rerecord': 58, 'low_band_audit': 3, 'urgent_symptom_review': 1}, zero-task 0, multiple-task 123, per-recording {'1': 37, '2': 59, '3': 61, '4': 3}
 - governance_hold_unknown: 160 tasks, by kind {'governance_hold': 160}, zero-task 0, multiple-task 0, per-recording {'1': 160}
 
 Reading: borderline = clinician + repeat +2/+4 (3 tasks); high = clinician (1, +urgent if HR extreme); unreadable = rerecord first time per patient, clinician_confirm on repeats (single-patient scenario shows the escalation); low = clinician_confirm plus, for high-risk/unknown-risk shells, repeat +2/+4, plus audit-sampled (~1-in-20) and urgent-HR tasks where flagged; unknown-risk repeat +2/+4 fires for unknown-risk shells since the rounding fix (40a1ccb) (section 1), so unknown-risk scenarios carry the full low-band repeat load while known-no-risk shells do not. Task counts exceeding readable recordings are therefore expected workflow multiplicity, now documented per kind/band.
