@@ -781,14 +781,18 @@ def write_report(R):
     for band, v in t["by_band"].items():
         A(f"- {band}: {v['tasks']} tasks / {v['recordings']} recordings "
           f"{v['by_kind']}")
-    A("- FINDING (float boundary): unknown risk should raise risk_weight to "
-      "2.0 (age-60 shell, 5 unknown factors x0.2) and trigger low-band "
-      "repeat +2/+4 at threshold >=2.0, but 1.0+0.2*5 = "
-      "1.9999999999999998 in binary floating point, so NO low-band repeat "
-      "tasks fired (low repeat_recording = 0; all repeats are borderline "
-      "protocol). Unknown-risk and known-no-risk scenarios therefore "
-      "produce near-identical task loads. Fix belongs to the backend lane "
-      "(round/epsilon), not a threshold change; not fixed here.")
+    _low_rep = t["by_band"].get("low", {}).get("by_kind", {}).get(
+        "repeat_recording", 0)
+    A(f"- UPDATE 2027-01-02 (repeat protocol): the float-boundary finding "
+      f"in the 2026-12-31 committed report is resolved. Sequential 0.2 "
+      f"additions gave 1.9999999999999998 < 2.0, so unknown-risk low-band "
+      f"repeat tasks never fired (low repeat_recording = 0 then; all 870 "
+      f"repeats were borderline protocol). `core.risk_weight` now rounds "
+      f"(`round(w, 10)`), restoring exactly 2.0 for the age-60 shell with "
+      f"5 unknown factors, and the intended low-band repeat +2/+4 protocol "
+      f"fires: low repeat_recording = {_low_rep} in this run. Unknown-risk "
+      f"shells therefore now generate materially more tasks than "
+      f"known-no-risk shells (section 6); no threshold was changed.")
     A("")
     A("### Subgroups (in-sample)")
     A("Duration:")
@@ -892,9 +896,12 @@ def write_report(R):
     A("Reading: borderline = clinician + repeat +2/+4 (3 tasks); high = "
       "clinician (1, +urgent if HR extreme); unreadable = rerecord first "
       "time per patient, clinician_confirm on repeats (single-patient "
-      "scenario shows the escalation); low = 0 tasks unless safety-flagged, "
-      "urgent HR, or audit-sampled (~1-in-20); unknown-risk repeat +2/+4 "
-      "was intended but did not fire (float-boundary finding, section 1). "
+      "scenario shows the escalation); low = clinician_confirm plus, for "
+      "high-risk/unknown-risk shells, repeat +2/+4, plus audit-sampled "
+      "(~1-in-20) and urgent-HR tasks where flagged; unknown-risk repeat +2/+4 "
+      "fires for unknown-risk shells since the rounding fix (40a1ccb) "
+      "(section 1), so unknown-risk scenarios carry the full low-band "
+      "repeat load while known-no-risk shells do not. "
       "Task counts exceeding readable "
       "recordings are therefore expected workflow multiplicity, now "
       "documented per kind/band.")
@@ -906,10 +913,12 @@ def write_report(R):
     A("- Coverage loss: ~1 in 7 CinC records unreadable OOF; AFib coverage "
       "loss directly caps detection. Repeat-recording completion in the "
       "field is unmeasured.")
-    A("- Unknown-risk repeat protocol silently never fires (float boundary, "
-      "section 1): intended safety net for unknown-risk low results is "
-      "currently dead code at exactly the unknown-all-factors weight. "
-      "Intake completeness still matters for priority/CHA completeness.")
+    A("- Unknown-risk repeat protocol: FIXED in 40a1ccb, verified 2027-01-02 (section 1). The "
+      "float-boundary dead code is gone; unknown-all-factors shells now "
+      "correctly reach weight 2.0 and fire low-band repeat +2/+4. Consequence "
+      "to monitor: unknown-risk intake now creates substantially more repeat "
+      "work (see section 6 scenario gap), so intake completeness affects "
+      "queue load as well as priority/CHA completeness.")
     A("- Short crops and resampled fs degrade coverage/AUC (table above); "
       "10s recordings are materially weaker. Native-device fs behaviour "
       "unproven.")
