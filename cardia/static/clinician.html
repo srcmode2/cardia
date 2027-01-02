@@ -12,6 +12,10 @@ button.alt{background:#fff;color:#111;border:1px solid #111}
 canvas{width:100%;height:180px;border:1px solid #ddd;background:#fff}
 input{padding:10px;font-size:15px;width:280px}
 .meta{font-size:14px;color:#333;line-height:1.5}
+.case{border-left:3px solid #111;margin:10px 0;padding:8px 12px;background:#fafafa;font-size:14px;line-height:1.5}
+.case h3{font-size:15px;margin:12px 0 4px} .case ul{margin:4px 0 4px 18px;padding:0}
+.case .warn{color:#8a5a00;font-weight:700} .case .ok{color:#185a2b} .case .no{color:#b00020}
+.case small{color:#555}
 </style></head><body>
 <h1>Cardia — clinician review</h1>
 <p class="sub">Screening support only. Diagnosis is yours, on the waveform.</p>
@@ -32,6 +36,8 @@ async function loadQueue(){
       <br>${esc(t.patient_name)} · score ${t.afib_score??'—'}<br><small>${esc(t.model_version||'model unknown (pre-registry)')} · protocol ${esc(t.protocol_version||'unknown')} · ${esc(t.environment||'clinical')} · lead ${esc(t.lead_config||'unknown')}</small>${t.ectopy_pattern_observed?'<br><strong>Ectopy pattern observed</strong> — descriptive flag, frequent ectopy mimics AFib; clinician interpretation required':''}<br>${esc(t.detail)}</div>
       <canvas id="cv-${esc(t.recording_id)}"></canvas><div class="meta" id="wm-${esc(t.recording_id)}"></div>
       <button onclick="trace('${esc(t.recording_id)}')">View waveform</button>
+      <button class="alt" onclick="caseReview('${esc(t.recording_id)}')">Case review</button>
+      <div class="case" id="case-${esc(t.recording_id)}" hidden></div>
       <button onclick="decide('${esc(t.recording_id)}','afib_confirmed')">Confirm AFib</button>
       <button class="alt" onclick="decide('${esc(t.recording_id)}','not_afib')">Not AFib</button>
       <button class="alt" onclick="decide('${esc(t.recording_id)}','inconclusive')">Inconclusive</button>`;
@@ -71,6 +77,52 @@ async function trace(rid){
     ctx.moveTo(px, y(lo)); ctx.lineTo(px, y(hi));
   }
   ctx.stroke();
+}
+// Case review: shows the deterministic reasoning already computed for this recording.
+// Display only. Nothing here changes a band, score, alert, task or decision.
+function el(tag, text, cls){const e=document.createElement(tag); if(cls)e.className=cls; e.textContent=text??''; return e;}
+function list(items){const u=document.createElement('ul'); for(const i of items){u.appendChild(el('li', typeof i==='string'?i:JSON.stringify(i)));} return u;}
+async function caseReview(rid){
+  const box=document.getElementById('case-'+rid);
+  box.hidden=false; box.innerHTML=''; box.appendChild(el('small','Loading case review…'));
+  const r=await fetch('/recordings/'+rid+'/case',{headers:H()});
+  box.innerHTML='';
+  if(r.status===404){box.appendChild(el('div','Case review is switched off for this deployment (CARDIA_CASE_VIEW is not enabled).','warn'));return;}
+  if(!r.ok){box.appendChild(el('div','Case review unavailable (error '+r.status+').','no'));return;}
+  const c=await r.json(), g=c.reasoning, chk=c.recompute_check||{};
+  if(!g){box.appendChild(el('div', c.withheld||'Reasoning withheld.','no')); return;}
+  box.appendChild(el('div','Displayed from stored data. Screening support, not a diagnosis. Clinician decision required.','warn'));
+  box.appendChild(el('h3','Assessment'));
+  box.appendChild(el('div', g.assessment||''));
+  box.appendChild(el('div', g.uncertainty||''));
+  if(g.score_context){const sc=g.score_context; box.appendChild(el('small',
+    `AI score ${sc.afib_score!=null?Number(sc.afib_score).toFixed(3):'—'} · high threshold ${sc.locked_thresholds?.high} · margin ${sc.margin_to_nearest_threshold!=null?Number(sc.margin_to_nearest_threshold).toFixed(3):'—'} · ${sc.near_threshold?'near threshold':'not near threshold'}`));}
+  box.appendChild(el('h3','Trace verification'));
+  if(chk.performed){box.appendChild(el('div', chk.match
+      ? `Stored heart rate ${chk.stored_hr_bpm} bpm matches the recomputed ${Number(chk.recomputed_hr_bpm).toFixed(1)} bpm (tolerance ${chk.tolerance_bpm} bpm).`
+      : 'Stored and recomputed heart rate disagree.', chk.match?'ok':'no'));}
+  else box.appendChild(el('div','No waveform check (band held or unreadable).'));
+  if(g.measured_features){box.appendChild(el('h3','Measured from this trace'));
+    box.appendChild(list(Object.entries(g.measured_features).map(([k,v])=>`${k}: ${v.value} ${v.unit}`)));}
+  if(g.not_measured){box.appendChild(el('h3','Not measured by a single lead'));box.appendChild(list(g.not_measured));}
+  if(g.differential&&g.differential.length){box.appendChild(el('h3','Differential (heuristic order, not probabilities)'));
+    for(const d of g.differential){
+      box.appendChild(el('div', d.condition+' — '+(d.evidence_strength_note||''), 'warn'));
+      if(d.evidence_for&&d.evidence_for.length){box.appendChild(el('small','For:'));box.appendChild(list(d.evidence_for));}
+      if(d.evidence_against&&d.evidence_against.length){box.appendChild(el('small','Against:'));box.appendChild(list(d.evidence_against));}
+      if(d.indistinguishable_from&&d.indistinguishable_from.length){box.appendChild(el('small','Cannot be separated on this trace from: '+d.indistinguishable_from.join(', ')));}
+      if(d.what_would_change_mind){box.appendChild(el('small','What would change this: '+d.what_would_change_mind));}
+      if(d.discriminating_test){box.appendChild(el('small','Discriminating test: '+d.discriminating_test));}
+    }}
+  if(g.red_flags){box.appendChild(el('h3','Red flags'));box.appendChild(el('div', g.red_flags));
+    if(g.red_flag_questions){box.appendChild(list(g.red_flag_questions));}}
+  if(g.next_tests&&g.next_tests.length){box.appendChild(el('h3','Next tests'));
+    box.appendChild(list(g.next_tests.map(t=>`${t.test} — ${t.why} (${t.trigger})`)));}
+  if(g.stroke_risk){const sr=g.stroke_risk; box.appendChild(el('h3','Stroke risk (CHA2DS2-VA)'));
+    box.appendChild(el('div', sr.interpretation||'', sr.status==='incomplete'?'warn':''));}
+  if(g.pre_referral_questions&&g.pre_referral_questions.length){box.appendChild(el('h3','Ask and record before any referral decision'));
+    box.appendChild(list(g.pre_referral_questions)); box.appendChild(el('small', g.pre_referral_note||''));}
+  if(g.longitudinal&&g.longitudinal.note){box.appendChild(el('small', 'History: '+(g.longitudinal.note)));}
 }
 async function decide(rid,label){
   const r=await fetch('/recordings/'+rid+'/decision',{method:'POST',

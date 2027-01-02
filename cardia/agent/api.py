@@ -472,6 +472,19 @@ def timeline(pid: str, request: Request, limit: int = 1000):
         raise HTTPException(404, "unknown patient")
     return clinical.patient_timeline(pid, limit=limit)
 
+@app.get("/recordings/{rid}/case")
+def case_view_endpoint(rid: str, request: Request):
+    """Read-only clinician case view. Off unless CARDIA_CASE_VIEW=1."""
+    from . import case_view
+    if not case_view.enabled():
+        raise HTTPException(404, "not found")
+    try:
+        return case_view.build_case(rid, getattr(request.state, "tenant", "default"))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    except core.InputError as e:
+        raise HTTPException(422, str(e))
+
 @app.get("/recordings/{rid}/provenance")
 def provenance(rid: str, request: Request):
     try:
