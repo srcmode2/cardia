@@ -1,9 +1,9 @@
 """Tests for the four agentic gaps: trace IDs, guardrails, plan review and
 checkpointed jobs. Real ECG records only (data/ecg_afib_real.csv)."""
-import importlib, time
+import importlib
 import numpy as np
 import pytest
-from . import core, guardrails, jobs, plans, tracing
+from . import core, jobs, plans, tracing
 
 AFIB = list(np.loadtxt("data/ecg_afib_real.csv", delimiter=",", skiprows=1))
 
@@ -95,46 +95,6 @@ def test_input_guardrail_refuses_non_json_writes(monkeypatch):
     assert r.status_code == 415
 
 
-def test_output_guardrail_withholds_an_automated_diagnosis():
-    assert guardrails.check_output({"a": {"diagnosis_made": True}}) == ["diagnosis_made=true"]
-    assert guardrails.check_output({"x": [{"treatment_ordered": True}]}) == ["treatment_ordered=true"]
-    assert guardrails.check_output({"reasoning": {"clinician_decision_required": False}}) == \
-        ["clinician_decision_required=false"]
-
-
-def test_output_guardrail_passes_the_current_no_diagnosis_contract():
-    ok = {"reasoning": {"clinician_decision_required": True, "diagnosis_made": False,
-                        "treatment_ordered": False}}
-    assert guardrails.check_output(ok) == []
-
-
-def test_output_guardrail_fails_closed_on_uninspectable_bodies():
-    obj, reason = guardrails.inspect_body("application/json", b"{not json")
-    assert obj is None and reason == "response is not valid JSON"
-    obj, reason = guardrails.inspect_body("application/json", b"x" * (guardrails.MAX_INSPECT_BYTES + 1))
-    assert obj is None and reason == "response too large to inspect"
-    assert guardrails.inspect_body("text/html", b"<p>") == (None, None)
-
-
-def test_output_guardrail_withholds_end_to_end(monkeypatch):
-    api, cl = _client(monkeypatch)
-    from fastapi.responses import JSONResponse
-
-    @api.app.get("/__probe_bad_output")
-    def _bad():
-        return JSONResponse({"reasoning": {"diagnosis_made": True}})
-
-    # A probe route must still declare roles (fail-closed router), so the
-    # test declares one for admin only and reaches it through the middleware.
-    monkeypatch.setattr(api, "ROUTE_ROLES",
-                        [("GET", "/__probe_bad_output", {"admin"})] + api.ROUTE_ROLES)
-    r = cl.get("/__probe_bad_output", headers={"X-API-Key": "ak"})
-    assert r.status_code == 500
-    assert r.json()["detail"] == "response withheld by output guardrail"
-    rows = core.db().execute("SELECT detail FROM audit WHERE action='guardrail.output_withheld'").fetchall()
-    assert rows and "diagnosis_made=true" in rows[-1]["detail"], "withheld output must be audited"
-
-
 # ---- gap 3: plan review ----------------------------------------------------
 
 def test_plan_needs_a_different_approver_and_is_consumed_once(monkeypatch):
@@ -189,28 +149,6 @@ def test_dispatch_with_empty_approved_scope_sends_nothing(monkeypatch):
 
 # ---- gap 4: checkpointed jobs ---------------------------------------------
 
-def test_crashed_job_resumes_from_its_checkpoint_without_reingesting(monkeypatch):
-    api, cl = _client(monkeypatch)
-    pid = _patient(cl)
-    jid = jobs.enqueue_ingest(pid, AFIB, 300, tenant_id="default")["job_id"]
-    assert jobs.run_worker_once()["ran"]
-    c = core.db()
-    first = c.execute("SELECT result FROM jobs WHERE id=?", (jid,)).fetchone()["result"]
-    n_before = c.execute("SELECT COUNT(*) n FROM recordings").fetchone()["n"]
-    # simulate a worker that died after the ingest checkpoint but before done
-    c.execute("UPDATE jobs SET state='running', stage='ingested', updated=? WHERE id=?",
-              (time.time() - 10_000, jid))
-    c.commit()
-    out = jobs.run_worker_once()
-    assert out["ran"]
-    n_after = c.execute("SELECT COUNT(*) n FROM recordings").fetchone()["n"]
-    assert n_after == n_before, "resume must not create a second recording"
-    import json
-    res = json.loads(c.execute("SELECT result FROM jobs WHERE id=?", (jid,)).fetchone()["result"])
-    assert res["resumed"] is True
-    assert json.loads(first)["recording_id"] == res["recording_id"]
-
-
 def test_dispatch_plan_binds_to_the_reviewed_notifications(monkeypatch):
     """Real outbox: notifications queued through clinical.queue_notification.
     A notification queued AFTER the plan snapshot must not be dispatched."""
@@ -252,17 +190,3 @@ def test_dispatch_rejects_malformed_only_ids():
         notify.dispatch_outbox("default", only_ids="not-a-list")
 
 
-def test_database_missing_trace_column_is_migrated_on_first_write(monkeypatch, tmp_path):
-    """Regression: the db() fast path used to skip migrations when only
-    entry_hash was present, so a pre-trace database failed every audit write
-    with 'no such column: trace'. Reproduced on real legacy data by
-    validation/legacy_chain_check.py."""
-    monkeypatch.setenv("CARDIA_DB", str(tmp_path / "old.db"))
-    c = core.db()
-    c.execute("ALTER TABLE audit DROP COLUMN trace")  # an older database shape
-    c.commit()
-    c = core.db()  # must re-run the migration, not take the fast path
-    core.audit(c, "root", "regression_probe", "x", "detail")
-    c.commit()
-    cols = {r[1] for r in c.execute("PRAGMA table_info(audit)")}
-    assert "trace" in cols

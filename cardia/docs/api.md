@@ -25,6 +25,28 @@ Errors: 401 bad/missing key, 403 role, 404 unknown id, 422 invalid input.
 | POST | `/tasks/{tid}/complete` | clinician, admin | — | `{task_id, state:done}` (idempotent replay flagged); 404 |
 | POST | `/sweep` | admin | — | `{escalated:[{task_id,kind,overdue_days,tier}]}` original due preserved |
 | GET | `/stats` | clinician, readonly, admin | — | recordings, by_band, by_state, outcomes_by_band with Wilson 95% CI, open_tasks, model_cv |
+| GET | `/recordings/{rid}/case` | clinician, admin | — | display-only case review; 404 unless `CARDIA_CASE_VIEW=1` |
+| POST | `/plans` | admin | `{kind: "dispatch"}` | 201 `{plan_id, scope_count, pending_total, status: proposed, expires_at}`; snapshots the pending notifications (up to 500) |
+| POST | `/plans/{pid}/approve` | admin | — | `{status: approved}`; 409 if the approver is the proposer, the plan is not proposed, or it has expired |
+| POST | `/programme/notifications/dispatch` | admin | header `X-Plan-Id` (production) | dispatch result; in production 409 without an approved, unexpired, unconsumed plan; bound to the plan's snapshotted IDs |
+
+## Bulk dispatch in production (plan review)
+Patient-facing dispatch is plan-gated when `CARDIA_ENV=production`:
+1. An admin calls `POST /plans` with `{"kind":"dispatch"}`.
+2. A different admin calls `POST /plans/{pid}/approve` within one hour.
+3. The admin calls dispatch with header `X-Plan-Id: {pid}`. The plan is consumed
+   and only the snapshotted notifications are eligible. Anything queued after the
+   snapshot waits for the next plan. A plan can be used once.
+The overdue sweep (`POST /sweep`) is not plan-gated, so the cron schedule keeps
+running unattended.
+
+## Tracing and guardrails
+- Every response carries `X-Request-ID`. A valid caller-supplied value
+  (`[A-Za-z0-9-]{1,64}`) is kept; anything else is replaced. The same ID is stored
+  on audit rows (`trace` column, covered by the audit hash chain) and on ingest jobs.
+- Writes must be `application/json` (415 otherwise).
+- A JSON response that asserts `diagnosis_made` or `treatment_ordered` true, or
+  waives `clinician_decision_required`, is withheld (500) and audited.
 
 ## Notes
 - Idempotency scoped per patient + payload hash; same key + different payload = 422.

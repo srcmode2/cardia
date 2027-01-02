@@ -1,9 +1,7 @@
 """Deep mass test of the agentic changes, on REAL public ECG records.
 
 Inputs: every CinC 2017 record in data/training2017 (8,528 real recordings,
-public PhysioNet data). Nothing is generated or simulated, except one
-labelled fault injection (section F) that rewinds a job's state the way a
-crash would leave it.
+public PhysioNet data). Nothing is generated, simulated or mocked.
 
 The product runs in its PRODUCTION configuration: CARDIA_ENV=production
 (fail-closed keys, PHI key, plan gate active), the case view enabled, and the
@@ -21,8 +19,8 @@ Sections:
      dispatch refused without a plan, then a plan approved by a second admin
      dispatches exactly the snapshotted set. Notifications queued after the
      snapshot must not be touched.
-  F. Fault injection (labelled): 100 job rows rewound to the post-ingest
-     checkpoint, re-run; must resume with no second recording.
+  (Crash recovery is NOT here: it is validation/real_crash_recovery.py, which
+   uses real SIGKILLs. This script contains no simulated state.)
   G. Audit: full-chain verification, traced-row coverage, zero withheld outputs.
 
 Counts are reported exactly as observed. Run from cardia/:
@@ -63,7 +61,7 @@ os.environ["CARDIA_API_KEYS"] = ",".join(role_spec)
 os.environ["CARDIA_PHI_KEY"] = Fernet.generate_key().decode()
 os.environ["CARDIA_CASE_VIEW"] = "1"
 
-from agent import api, core, clinical, jobs, integrity, tracing  # noqa: E402
+from agent import api, core, clinical, jobs, integrity, tracing, guardrails  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 client = TestClient(api.app)
@@ -77,6 +75,8 @@ req_count = 0
 status = Counter()
 withheld = 0
 rate_limited = 0  # 429s the harness waited out (Retry-After) and retried
+guard_checked = [0]
+guard_violations, guard_uninspectable = [], Counter()
 key_rr = {"ingest": 0, "clinician": 0, "other": 0}
 trace_ids = []
 
@@ -99,6 +99,14 @@ def call(method, path, key_or_role, **kw):
     status[(method, path.split("/")[1] if "/" in path else path, r.status_code)] += 1
     if r.status_code == 500 and "withheld by output guardrail" in r.text:
         withheld += 1
+    if r.status_code == 200 and r.headers.get("content-type", "").startswith("application/json"):
+        # the output guardrail's invariant check, run on every REAL JSON response
+        obj, reason = guardrails.inspect_body(r.headers["content-type"], r.content)
+        if reason:
+            guard_uninspectable[reason] += 1
+        elif guardrails.check_output(obj):
+            guard_violations.append((path, guardrails.check_output(obj)))
+        guard_checked[0] += 1
     return r
 
 
@@ -216,25 +224,6 @@ plan_row = c_.execute("SELECT status, scope_count, pending_total FROM plans WHER
 processed = len(disp_body.get("skipped_no_provider", []))
 api.ENVIRONMENT = "development"
 
-# ---- F. fault injection (labelled): rewind 100 jobs to the checkpoint -------
-rewound = resumed_ok = recs_before = recs_after = 0
-done_jobs = [r["id"] for r in c_.execute(
-    "SELECT id FROM jobs WHERE state='done' AND stage='done' ORDER BY created LIMIT 100").fetchall()]
-recs_before = c_.execute("SELECT COUNT(*) n FROM recordings").fetchone()["n"]
-for jid in done_jobs:
-    c_.execute("UPDATE jobs SET state='running', stage='ingested', updated=? WHERE id=?",
-               (time.time() - 10_000, jid))
-c_.commit()
-for _ in done_jobs:
-    out = jobs.run_worker_once()
-    if out.get("ran") and out.get("state") == "done":
-        rewound += 1
-recs_after = c_.execute("SELECT COUNT(*) n FROM recordings").fetchone()["n"]
-for jid in done_jobs:
-    res = json.loads(c_.execute("SELECT result FROM jobs WHERE id=?", (jid,)).fetchone()["result"])
-    if res.get("resumed") is True:
-        resumed_ok += 1
-
 # ---- G. audit ---------------------------------------------------------------
 report_integrity = integrity.verify("default")
 traced_ingest = c_.execute("SELECT COUNT(DISTINCT trace) n FROM audit WHERE trace LIKE ?",
@@ -272,11 +261,6 @@ result = {
                   "late_notification_attempts": late_row["attempts"] if late_row else None,
                   "note": "no SMS/WhatsApp provider is configured in this environment, so "
                           "the bound run reports queued_no_provider; nothing was sent"},
-    "fault_injection": {"label": "LABELLED FAULT INJECTION: job rows rewound to the post-ingest "
-                                 "checkpoint, as a crash would leave them",
-                        "jobs_rewound": len(done_jobs), "re_run_done": rewound,
-                        "resumed_true": resumed_ok,
-                        "new_recordings_created": recs_after - recs_before},
     "audit": {"chained": report_integrity["audit_chained"],
               "chain_breaks": report_integrity["audit_chain_breaks"],
               "distinct_request_traces": traced_ingest,
@@ -286,6 +270,9 @@ result = {
               "integrity_issues": report_integrity["issues"]},
     "http_requests": req_count,
     "rate_limited_retries": rate_limited,
+    "output_guardrail_on_real_responses": {"json_200_responses_checked": guard_checked[0],
+                                           "violations": len(guard_violations),
+                                           "uninspectable": dict(guard_uninspectable)},
     "http_status_counts": {f"{m} {p} {s}": n for (m, p, s), n in sorted(status.items())},
     "timing_seconds": {"ingest": round(t_ingest, 1), "total": round(elapsed, 1)},
 }
