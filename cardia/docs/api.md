@@ -83,3 +83,12 @@ running unattended.
 - `POST /programme/notifications/dispatch` (admin): sends only through
   a registered real provider; honest no-provider result otherwise,
   nothing fake-sent.
+
+## Programme coverage
+
+`GET /programme/coverage` (roles: clinician, admin) reports, for the caller's
+tenant, how many patients have a successful screening and how many do not.
+Recordings rejected by the quality gate (band `unreadable`) are counted as
+**not screened**, not as negative. Governance holds are excluded from the
+readable share. The response includes a statement that an unreadable recording
+is not a screening result. Implementation: `agent/coverage.py`.

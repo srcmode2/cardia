@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, StrictInt, BeforeValidator
 from typing import Annotated
 from typing import Optional
 from . import core, clinical, human_response, integrity, jobs, notify
-from . import tracing, guardrails, plans
+from . import tracing, guardrails, plans, coverage
 from starlette.responses import Response
 
 _docs = os.environ.get("CARDIA_ENABLE_DOCS") == "1"
@@ -163,6 +163,7 @@ ROUTE_ROLES = [  # specific suffixes first: generic prefixes must not shadow the
     ("POST", "/roster", {"admin"}),
     ("GET", "/roster", {"clinician", "admin"}),
     ("GET", "/sequence", {"clinician", "admin"}),
+    ("GET", "/programme/coverage", {"clinician", "admin"}),
     ("GET", "/programme/", {"clinician", "readonly", "admin"}),
     ("POST", "/referrals", {"clinician", "admin"}),
 ]
@@ -676,6 +677,12 @@ def set_consent(pid: str, cbody: Consent, request: Request):
         raise HTTPException(422, str(e))
     except ValueError as e:
         raise HTTPException(404, str(e))
+
+@app.get("/programme/coverage")
+def programme_coverage(request: Request):
+    """Screening coverage: readable share, patients never successfully
+    screened, open re-record tasks. Read-only; unreadable is not a screening."""
+    return coverage.coverage(getattr(request.state, "tenant", "default"))
 
 @app.get("/programme/integrity")
 def programme_integrity(request: Request):
